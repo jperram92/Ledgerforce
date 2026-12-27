@@ -3,7 +3,9 @@
  * (T-0503, DL-1767), against a real PostgreSQL as lf_app.
  *
  * `GET /tax/bas/oldest-unrecorded-period?company_id` (tax.read, the preparation's permission)
- * returns `{period: {from, to, frequency} | null, today, time_zone}`. No settings: period null.
+ * returns `{period: {from, to, frequency, bas_period, recorded_in_period, part_of_period,
+ * settings_change_on, settings_start_on, recorded_before} | null, today, time_zone}`: the oldest
+ * days no recorded lodgement covers (DL-1826, accounting review 1 M1). No settings: period null.
  * Bad company id 400, without permission 403, another tenant's company 404.
  */
 import 'reflect-metadata';
@@ -93,9 +95,43 @@ describe('SS-PLAT-550 GET /tax/bas/oldest-unrecorded-period [T-0503]', () => {
     const r = await get(f.companyId);
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({
-      period: { from: '2025-10-01', to: '2025-12-31', frequency: 'quarterly' },
+      period: {
+        from: '2025-10-01',
+        to: '2025-12-31',
+        frequency: 'quarterly',
+        bas_period: { from: '2025-10-01', to: '2025-12-31' },
+        recorded_in_period: [],
+        part_of_period: false,
+        settings_change_on: null,
+        settings_start_on: null,
+        recorded_before: true,
+      },
       today: sydneyToday(),
       time_zone: 'Australia/Sydney',
+    });
+  });
+
+  it('SS-PLAT-550 review M1: a partly recorded quarter names its uncovered days and the part recorded', async () => {
+    await f.inTenant((trx) =>
+      recordBasLodgement(trx, {
+        companyId: f.companyId,
+        from: '2025-10-01',
+        to: '2025-11-30',
+        lodgedOn: '2025-12-20',
+      }),
+    );
+    const r = await get(f.companyId);
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { period: unknown }).period).toEqual({
+      from: '2025-12-01',
+      to: '2025-12-31',
+      frequency: 'quarterly',
+      bas_period: { from: '2025-10-01', to: '2025-12-31' },
+      recorded_in_period: [{ from: '2025-10-01', to: '2025-11-30' }],
+      part_of_period: false,
+      settings_change_on: null,
+      settings_start_on: null,
+      recorded_before: true,
     });
   });
 

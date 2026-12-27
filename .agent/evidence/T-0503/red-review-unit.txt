@@ -1,0 +1,321 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+ ❯ |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts (10 tests | 9 failed) 115ms
+     × SS-PLAT-550 skips the recorded periods and finds the first gap 23ms
+     × SS-PLAT-550 none when every ended period is recorded; the period in progress does not count 1ms
+     × SS-PLAT-550 nothing recorded: the first period, never earlier than the first settings row (cut there) 1ms
+     × SS-PLAT-550 joined settings: a row saved again cuts nothing; a real change cuts the period there 28ms
+     × SS-PLAT-550 a partly recorded period is not finished: its oldest uncovered days are named, with the part recorded 9ms
+     × SS-PLAT-550 review M1 cases: quarterly with only July recorded; annual with only one month of the year before recorded 1ms
+     × SS-PLAT-550 a lodgement reaching across periods covers its days in each 1ms
+     × SS-PLAT-550 a long history (monthly for twenty years) is walked to its start 6ms
+     × SS-PLAT-550 the named days are never recorded, never in the future, never before the first settings row, and no older uncovered day exists 43ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] > SS-PLAT-550 skips the recorded periods and finds the first gap
+AssertionError: expected { from: '2026-01-01', …(2) } to deeply equal { from: '2026-01-01', …(8) }
+
+- Expected
++ Received
+
+  {
+    "frequency": "quarterly",
+    "from": "2026-01-01",
+-   "partOfPeriod": false,
+-   "period": {
+-     "from": "2026-01-01",
+-     "to": "2026-03-31",
+-   },
+-   "recordedBefore": true,
+-   "recordedInPeriod": [],
+-   "settingsChangeOn": null,
+-   "settingsStartOn": null,
+    "to": "2026-03-31",
+  }
+
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:78:7
+     76|         ],
+     77|       ),
+     78|     ).toEqual(days('2026-01-01', '2026-03-31', 'quarterly', { recorded…
+       |       ^
+     79|   });
+     80|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] > SS-PLAT-550 none when every ended period is recorded; the period in progress does not count
+AssertionError: expected { from: '2026-07-01', …(2) } to deeply equal { from: '2026-07-01', …(8) }
+
+- Expected
++ Received
+
+  {
+    "frequency": "quarterly",
+    "from": "2026-07-01",
+-   "partOfPeriod": false,
+-   "period": {
+-     "from": "2026-07-01",
+-     "to": "2026-09-30",
+-   },
+-   "recordedBefore": true,
+-   "recordedInPeriod": [],
+-   "settingsChangeOn": null,
+-   "settingsStartOn": null,
+    "to": "2026-09-30",
+  }
+
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:96:7
+     94|     expect(
+     95|       oldestUnrecordedBasPeriod('2026-10-01', [quarterly('2025-07-01')…
+     96|     ).toEqual(days('2026-07-01', '2026-09-30', 'quarterly', { recorded…
+       |       ^
+     97|   });
+     98|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] > SS-PLAT-550 nothing recorded: the first period, never earlier than the first settings row (cut there)
+AssertionError: expected { from: '2025-07-01', …(2) } to deeply equal { from: '2025-07-01', …(8) }
+
+- Expected
++ Received
+
+  {
+    "frequency": "quarterly",
+    "from": "2025-07-01",
+-   "partOfPeriod": false,
+-   "period": {
+-     "from": "2025-07-01",
+-     "to": "2025-09-30",
+-   },
+-   "recordedBefore": false,
+-   "recordedInPeriod": [],
+-   "settingsChangeOn": null,
+-   "settingsStartOn": null,
+    "to": "2025-09-30",
+  }
+
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:100:84
+     98|
+     99|   it('SS-PLAT-550 nothing recorded: the first period, never earlier th…
+    100|     expect(oldestUnrecordedBasPeriod('2026-11-15', [quarterly('2025-07…
+       |                                                                                    ^
+    101|       days('2025-07-01', '2025-09-30', 'quarterly'),
+    102|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] > SS-PLAT-550 joined settings: a row saved again cuts nothing; a real change cuts the period there
+AssertionError: expected { from: '2025-10-01', …(2) } to deeply equal { from: '2025-10-01', …(8) }
+
+- Expected
++ Received
+
+  {
+    "frequency": "quarterly",
+    "from": "2025-10-01",
+-   "partOfPeriod": false,
+-   "period": {
+-     "from": "2025-10-01",
+-     "to": "2025-12-31",
+-   },
+-   "recordedBefore": true,
+-   "recordedInPeriod": [],
+-   "settingsChangeOn": null,
+-   "settingsStartOn": null,
+    "to": "2025-12-31",
+  }
+
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:120:7
+    118|         lodgedQ3,
+    119|       ),
+    120|     ).toEqual(days('2025-10-01', '2025-12-31', 'quarterly', { recorded…
+       |       ^
+    121|     // Monthly from 1 Nov 2025: October is a part-quarter, then calend…
+    122|     // part-quarter carries the default period's note (cut by the chan…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] > SS-PLAT-550 a partly recorded period is not finished: its oldest uncovered days are named, with the part recorded
+AssertionError: expected { from: '2025-10-01', …(2) } to deeply equal { from: '2025-09-01', …(8) }
+
+- Expected
++ Received
+
+  {
+    "frequency": "quarterly",
+-   "from": "2025-09-01",
+-   "partOfPeriod": false,
+-   "period": {
+-     "from": "2025-07-01",
+-     "to": "2025-09-30",
+-   },
+-   "recordedBefore": true,
+-   "recordedInPeriod": [
+-     {
+-       "from": "2025-07-01",
+-       "to": "2025-08-31",
+-     },
+-   ],
+-   "settingsChangeOn": null,
+-   "settingsStartOn": null,
+-   "to": "2025-09-30",
++   "from": "2025-10-01",
++   "to": "2025-12-31",
+  }
+
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:146:7
+    144|         [lodged('2025-07-01', '2025-08-31')],
+    145|       ),
+    146|     ).toEqual(
+       |       ^
+    147|       days('2025-09-01', '2025-09-30', 'quarterly', {
+    148|         period: { from: '2025-07-01', to: '2025-09-30' },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] > SS-PLAT-550 review M1 cases: quarterly with only July recorded; annual with only one month of the year before recorded
+AssertionError: expected null to deeply equal { from: '2026-08-01', …(8) }
+
+- Expected:
+{
+  "frequency": "quarterly",
+  "from": "2026-08-01",
+  "partOfPeriod": false,
+  "period": {
+    "from": "2026-07-01",
+    "to": "2026-09-30",
+  },
+  "recordedBefore": true,
+  "recordedInPeriod": [
+    {
+      "from": "2026-07-01",
+      "to": "2026-07-31",
+    },
+  ],
+  "settingsChangeOn": null,
+  "settingsStartOn": null,
+  "to": "2026-09-30",
+}
+
++ Received:
+null
+
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:162:7
+    160|         [lodged('2026-07-01', '2026-07-31')],
+    161|       ),
+    162|     ).toEqual(
+       |       ^
+    163|       days('2026-08-01', '2026-09-30', 'quarterly', {
+    164|         period: { from: '2026-07-01', to: '2026-09-30' },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] > SS-PLAT-550 a lodgement reaching across periods covers its days in each
+AssertionError: expected null to deeply equal { from: '2025-07-01', …(8) }
+
+- Expected:
+{
+  "frequency": "quarterly",
+  "from": "2025-07-01",
+  "partOfPeriod": false,
+  "period": {
+    "from": "2025-07-01",
+    "to": "2025-09-30",
+  },
+  "recordedBefore": false,
+  "recordedInPeriod": [
+    {
+      "from": "2025-08-01",
+      "to": "2025-09-30",
+    },
+  ],
+  "settingsChangeOn": null,
+  "settingsStartOn": null,
+  "to": "2025-07-31",
+}
+
++ Received:
+null
+
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:203:7
+    201|     expect(
+    202|       oldestUnrecordedBasPeriod('2026-02-01', s, [lodged('2025-08-01',…
+    203|     ).toEqual(
+       |       ^
+    204|       days('2025-07-01', '2025-07-31', 'quarterly', {
+    205|         period: { from: '2025-07-01', to: '2025-09-30' },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] > SS-PLAT-550 a long history (monthly for twenty years) is walked to its start
+AssertionError: expected { from: '2006-07-01', …(2) } to deeply equal { from: '2006-07-01', …(8) }
+
+- Expected
++ Received
+
+  {
+    "frequency": "monthly",
+    "from": "2006-07-01",
+-   "partOfPeriod": false,
+-   "period": {
+-     "from": "2006-07-01",
+-     "to": "2006-07-31",
+-   },
+-   "recordedBefore": false,
+-   "recordedInPeriod": [],
+-   "settingsChangeOn": null,
+-   "settingsStartOn": null,
+    "to": "2006-07-31",
+  }
+
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:229:82
+    227|
+    228|   it('SS-PLAT-550 a long history (monthly for twenty years) is walked …
+    229|     expect(oldestUnrecordedBasPeriod('2026-11-15', [monthly('2006-07-0…
+       |                                                                                  ^
+    230|       days('2006-07-01', '2006-07-31', 'monthly'),
+    231|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 property: the days named against a day-by-day oracle [T-0503 review M1] > SS-PLAT-550 the named days are never recorded, never in the future, never before the first settings row, and no older uncovered day exists
+Error: Property failed after 2 tests
+{ seed: 1691960867, path: "1:0:0:0:0:0:1:0:0:0:0:0:1:0", endOnFailure: true }
+Counterexample: [[{"effectiveFrom":"2019-01-01","basFrequency":"monthly","gstBasis":"cash"}],[],"2019-02-01"]
+Shrunk 13 time(s)
+
+Hint: Enable verbose mode in order to have the list of all failing values encountered during the run
+ ❯ buildError node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2469:16
+ ❯ throwIfFailed node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2476:8
+ ❯ reportRunDetails node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2492:14
+ ❯ Module.assert node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2662:7
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:262:8
+    260| describe('SS-PLAT-550 property: the days named against a day-by-day or…
+    261|   it('SS-PLAT-550 the named days are never recorded, never in the futu…
+    262|     fc.assert(
+       |        ^
+    263|       fc.property(
+    264|         fc.array(setting, { minLength: 1, maxLength: 4 }),
+
+Caused by: TypeError: Cannot read properties of undefined (reading 'from')
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:292:29
+ ❯ Property.predicate node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:1355:99
+ ❯ Property.run node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:1324:24
+ ❯ propertyExecution node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2549:23
+ ❯ run node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2639:91
+ ❯ runIt node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2542:15
+ ❯ check node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2655:14
+ ❯ Module.assert node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2660:14
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:262:8
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  9 failed | 1 passed (10)
+   Start at  11:53:45
+   Duration  1.25s (transform 329ms, setup 0ms, import 705ms, tests 115ms, environment 0ms)
+

@@ -109,27 +109,83 @@ function lastFull(today: string, joined: readonly FrequencySetting[]) {
   return null;
 }
 
+/** The days of from..to that no lodgement covers, merged and in order (DL-1672's day rule). */
+function uncoveredIn(from: string, to: string, lodgements: readonly BasPeriod[]): BasPeriod[] {
+  const covering = lodgements
+    .filter((l) => l.from <= to && l.to >= from)
+    .slice()
+    .sort((a, b) => a.from.localeCompare(b.from));
+  const out: BasPeriod[] = [];
+  let cursor = from;
+  for (const l of covering) {
+    if (cursor > to) break;
+    if (l.from > cursor) out.push({ from: cursor, to: l.from <= to ? addDays(l.from, -1) : to });
+    if (l.to >= cursor) cursor = addDays(l.to, 1);
+  }
+  if (cursor <= to) out.push({ from: cursor, to });
+  return out;
+}
+
+/** The days of from..to not in `gaps` (sorted, inside from..to), merged and in order. */
+function complementIn(from: string, to: string, gaps: readonly BasPeriod[]): BasPeriod[] {
+  const out: BasPeriod[] = [];
+  let cursor = from;
+  for (const g of gaps) {
+    if (g.from > cursor) out.push({ from: cursor, to: addDays(g.from, -1) });
+    cursor = addDays(g.to, 1);
+  }
+  if (cursor <= to) out.push({ from: cursor, to });
+  return out;
+}
+
+/** How a (cut) period differs from its natural month, quarter or year (the DL-1759 note). */
+function cutOf(p: NonNullable<ReturnType<typeof periodAt>>) {
+  const startCut = p.from !== p.natural.from;
+  const endCut = p.to !== p.natural.to;
+  return {
+    partOfPeriod: startCut || endCut,
+    settingsChangeOn: startCut && p.k > 0 ? p.from : endCut ? addDays(p.to, 1) : null,
+    settingsStartOn: startCut && p.k === 0 ? p.from : null,
+  };
+}
+
+export interface OldestUnrecordedDays extends BasPeriod {
+  /** The frequency of the period holding the days. */
+  readonly frequency: BasFrequency;
+  /** The ended BAS period (of the frequency in force, cut at settings) that holds the days. */
+  readonly period: BasPeriod;
+  /** The days of `period` a recorded lodgement covers (empty when none), merged and in order. */
+  readonly recordedInPeriod: readonly BasPeriod[];
+  /** `period` is not a whole month, quarter or financial year (cut at settings; DL-1759). */
+  readonly partOfPeriod: boolean;
+  readonly settingsChangeOn: string | null;
+  readonly settingsStartOn: string | null;
+  /** A recorded lodgement starts before the days named (the company records BASs here). */
+  readonly recordedBefore: boolean;
+}
+
 /**
- * T-0503 (T-0481 accounting review 1 check 2, DL-1767): the oldest BAS period that has ended
- * and has no recorded lodgement on any of its days, or null. The periods are those of
- * `defaultBasPeriod` (joined settings, cut at a real change), walked back from the last full one to
- * the first settings row, so nothing before the company's first setting is offered: a BAS lodged
- * before LedgerForce is not recorded here, and "not recorded" does not mean "not lodged". A period
- * a recorded lodgement overlaps counts as recorded: recording it again is refused
- * (PERIOD_OVERLAPS_LODGEMENT), so a link to it would lead nowhere.
+ * T-0503 (T-0481 accounting review 1 check 2; DL-1767, its overlap rule replaced by DL-1826 after
+ * T-0503 accounting review 1 M1): the oldest days that no recorded lodgement covers, counted by
+ * day as DL-1672 counts gaps, among the ended periods from the first settings row. The periods are
+ * those of `defaultBasPeriod` (joined settings, cut at a real change); the days named are the first
+ * uncovered run inside the oldest period that has one, so they never cross a period boundary or a
+ * recorded day, and they can be prepared and recorded as they are (they overlap no lodgement and
+ * no change of basis). A partly recorded period is not finished: the answer names its uncovered
+ * days and the part already recorded. Nothing before the first settings row is offered: a BAS
+ * lodged before LedgerForce is not recorded here, and "not recorded" does not mean "not lodged".
  */
 export function oldestUnrecordedBasPeriod(
   today: string,
   settings: readonly FrequencySetting[],
   lodgements: readonly BasPeriod[],
-): (BasPeriod & { frequency: BasFrequency }) | null {
+): OldestUnrecordedDays | null {
   const joined = joinedSettings(settings);
-  const recorded = (p: BasPeriod) => lodgements.some((l) => l.from <= p.to && l.to >= p.from);
-  let oldest: (BasPeriod & { frequency: BasFrequency }) | null = null;
+  const periods: NonNullable<ReturnType<typeof periodAt>>[] = [];
   let p = lastFull(today, joined);
   // Each step moves to the period before; 1,200 periods is a century monthly.
   for (let i = 0; p && i < 1200; i++) {
-    if (!recorded(p)) oldest = { from: p.from, to: p.to, frequency: p.frequency };
+    periods.push(p);
     const x = addDays(p.from, -1);
     p = periodAt(
       joined,
@@ -137,7 +193,21 @@ export function oldestUnrecordedBasPeriod(
       x,
     );
   }
-  return oldest;
+  for (const q of periods.reverse()) {
+    const gaps = uncoveredIn(q.from, q.to, lodgements);
+    const first = gaps[0];
+    if (!first) continue;
+    return {
+      from: first.from,
+      to: first.to,
+      frequency: q.frequency,
+      period: { from: q.from, to: q.to },
+      recordedInPeriod: complementIn(q.from, q.to, gaps),
+      ...cutOf(q),
+      recordedBefore: lodgements.some((l) => l.from < first.from),
+    };
+  }
+  return null;
 }
 
 export interface DefaultBasPeriod extends BasPeriod {
@@ -168,18 +238,7 @@ export function defaultBasPeriod(
   const ended = lastFull(today, joined);
   const p = ended ?? periodAt(joined, k, today);
   if (!p) return null;
-  const startCut = p.from !== p.natural.from;
-  const endCut = p.to !== p.natural.to;
-  const change = startCut && p.k > 0 ? p.from : endCut ? addDays(p.to, 1) : null;
-  return {
-    from: p.from,
-    to: p.to,
-    frequency: p.frequency,
-    ended: ended !== null,
-    partOfPeriod: startCut || endCut,
-    settingsChangeOn: change,
-    settingsStartOn: startCut && p.k === 0 ? p.from : null,
-  };
+  return { from: p.from, to: p.to, frequency: p.frequency, ended: ended !== null, ...cutOf(p) };
 }
 
 export interface BasDefaultPeriod extends BasPeriod {
@@ -254,7 +313,7 @@ export async function basDefaultPeriod(
 }
 
 /**
- * T-0503 (DL-1767): the oldest BAS period of the company not recorded as lodged in LedgerForce,
+ * T-0503 (DL-1767, DL-1826): the oldest days of the company not recorded as lodged in LedgerForce,
  * as of `now`, with today in the report time zone (see `oldestUnrecordedBasPeriod`). Reads only;
  * the caller checks the company (another tenant's reads as none).
  */
@@ -262,7 +321,7 @@ export async function basOldestUnrecordedPeriod(
   trx: Transaction<Database>,
   q: { readonly companyId: string; readonly now?: Date },
 ): Promise<{
-  readonly period: (BasPeriod & { frequency: BasFrequency }) | null;
+  readonly period: OldestUnrecordedDays | null;
   readonly today: string;
   readonly timeZone: string;
 }> {

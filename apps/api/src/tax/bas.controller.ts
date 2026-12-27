@@ -26,9 +26,10 @@
  *   confirmation (as a set of decreases) is already stored, decided under the lodgement lock
  *   (security review L2, DL-1667); ALREADY_CONFIRMED (a different one) and ALREADY_CLAIMED 409;
  *   NOT_A_CANDIDATE 422; unknown lodgement 404; a source_type outside the four sources 400.
- * - `GET /tax/bas/oldest-unrecorded-period?company_id` (tax.read; T-0503, DL-1767): the oldest
- *   ended BAS period with no recorded lodgement, from the first settings row on, or `period: null`;
- *   with `today` and `time_zone`.
+ * - `GET /tax/bas/oldest-unrecorded-period?company_id` (tax.read; T-0503, DL-1767, DL-1826): the
+ *   oldest days no recorded lodgement covers in an ended BAS period, from the first settings row on
+ *   (with `bas_period`, `recorded_in_period`, the settings cut and `recorded_before`), or
+ *   `period: null`; with `today` and `time_zone`.
  *
  * Money in responses is a decimal string ("100.0000").
  */
@@ -271,8 +272,9 @@ export class BasController {
   }
 
   /**
-   * T-0503 (DL-1767): the oldest BAS period of the frequency in force that has ended and has no
-   * recorded lodgement, from the first settings row on, or null. "Not recorded" is not "not
+   * T-0503 (DL-1767, DL-1826): the oldest days, in an ended BAS period from the first settings
+   * row on, that no recorded lodgement covers, with the period holding them and its recorded part;
+   * or null. "Not recorded" is not "not
    * lodged": the screen says "not recorded as lodged in LedgerForce". Same permission as the
    * preparation.
    */
@@ -283,7 +285,25 @@ export class BasController {
     const trx = this.tx.get();
     await companyOf(trx, companyId);
     const p = await basOldestUnrecordedPeriod(trx, { companyId }).catch(refusal);
-    return { period: p.period, today: p.today, time_zone: p.timeZone };
+    const d = p.period;
+    return {
+      // DL-1826: the oldest days no recorded lodgement covers, inside the period that holds them.
+      period: d
+        ? {
+            from: d.from,
+            to: d.to,
+            frequency: d.frequency,
+            bas_period: d.period,
+            recorded_in_period: d.recordedInPeriod,
+            part_of_period: d.partOfPeriod,
+            settings_change_on: d.settingsChangeOn,
+            settings_start_on: d.settingsStartOn,
+            recorded_before: d.recordedBefore,
+          }
+        : null,
+      today: p.today,
+      time_zone: p.timeZone,
+    };
   }
 
   @Get('single-supply')
