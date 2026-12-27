@@ -470,3 +470,4 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0520](T-0520.md) | Salesforce setup screens and the whole first-customer journey, tested from an empty install | MVP | todo | T-0519 | UC-01, UC-11, UC-12 | 0 |
 | [T-0521](T-0521.md) | Businesses not registered for GST | MVP | todo | — | UC-11 | 0 |
 | [T-0522](T-0522.md) | Customers, products and invoices entered by hand | MVP | todo | — | UC-01 | 0 |
+| [T-0523](T-0523.md) | verify.sh finishes well inside the 45-minute CI limit without running fewer checks | MVP | todo | — | — | 0 |
