@@ -627,6 +627,8 @@ describe('SS-PLAT-571 changed recipients are confirmed on the PDF page with the 
     });
     await person(fx, 'recApprover', 'approver');
     await person(fx, 'recAccountant', 'accountant');
+    await addRemittanceAccounts(fx, kms);
+    await store(fx); // a PDF in force, so the versions list answers
     await person(fx, 'recStale', 'approver', 60 * 60_000);
     // The review's stored event approved the old recipients; the contact then changed and the
     // email failed with RECIPIENT_CHANGED (as the email handler records it).
@@ -667,6 +669,17 @@ describe('SS-PLAT-571 changed recipients are confirmed on the PDF page with the 
 
   afterAll(async () => {
     await (fx as PostedInvoiceFixture | undefined)?.f.close();
+  });
+
+  const versions = async (who: string) =>
+    (await (await call('GET', `/ar/invoices/${fx.invoiceId}/pdf/versions${fq()}`, who)).json()) as {
+      email_recipients_changed: boolean;
+    };
+
+  it('SS-PLAT-571 the versions list (ar.read) says the email waits for its recipients, without naming them', async () => {
+    const v = await versions('recAccountant');
+    expect(v.email_recipients_changed).toBe(true);
+    expect(JSON.stringify(v)).not.toContain('acme.example');
   });
 
   it('SS-PLAT-571 the Accountant (sync.issues.manage, no review permission) can neither see nor confirm; a stale sign-in is asked to step up', async () => {
@@ -756,6 +769,7 @@ describe('SS-PLAT-571 changed recipients are confirmed on the PDF page with the 
       ).rows,
     ).toHaveLength(1);
     expect(await (await call('GET', path(), 'recApprover')).json()).toEqual({ held: false });
+    expect((await versions('recApprover')).email_recipients_changed).toBe(false);
     const later = await post(view.recipients_digest);
     expect(later.status).toBe(409);
     expect(await later.json()).toMatchObject({ error: 'recipients_not_held' });

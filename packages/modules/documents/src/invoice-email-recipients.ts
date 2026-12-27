@@ -93,6 +93,18 @@ async function partyOfInvoice(trx: Trx, companyId: string, invoiceId: string): P
   return inv.party_id;
 }
 
+/**
+ * Whether the invoice email waits for a person to confirm its changed recipients (no addresses):
+ * the PDF versions list says so, so the invoice page can show where to confirm (L-3).
+ */
+export async function invoiceEmailWaitsForRecipients(
+  trx: Trx,
+  companyId: string,
+  invoiceId: string,
+): Promise<boolean> {
+  return (await latestRecipientChange(trx, companyId, invoiceId)) !== null;
+}
+
 /** The held recipient change of an invoice's email, or null (see the file comment). */
 export async function heldRecipientChange(
   trx: Trx,

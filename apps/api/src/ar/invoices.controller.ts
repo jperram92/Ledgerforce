@@ -73,6 +73,7 @@ import {
   confirmHeldEmailRecipients,
   findInvoiceRenditionVersion,
   heldRecipientChange,
+  invoiceEmailWaitsForRecipients,
   invoiceReissueState,
   invoiceReviewView,
   listInvoiceRenditionVersions,
@@ -514,6 +515,13 @@ export class ArInvoicesController {
         state: v.state,
         printed: v.printed,
       })),
+      // T-0508 security review 1 L-3 (DL-1835): the reviewed email waits for its changed
+      // recipients to be confirmed on this page (no addresses here).
+      email_recipients_changed: await invoiceEmailWaitsForRecipients(
+        this.tx.get(),
+        company,
+        invoiceId,
+      ),
     };
   }
 

@@ -40,6 +40,8 @@ const CO = id(0x487c1);
 const ACME = id(0x487a1);
 const HIST = id(0x48701);
 const LEG = id(0x48702);
+/** T-0508 security review 1 L-3: an invoice whose reviewed email waits for its recipients. */
+const HELD = id(0x48703);
 const OLD_PDF = Buffer.from(
   '%PDF-1.7\n% T-0487 version 1, replaced\n1 0 obj << >> endobj\n%%EOF\n',
 );
@@ -155,6 +157,36 @@ const legVersions = {
     },
   ],
 };
+/** Version 2 is in use; the reviewed email waits because its recipients changed (L-3). */
+const heldVersions = {
+  versions: [
+    {
+      version: 2,
+      file_name: 'INV-000313.pdf',
+      size_bytes: 41002,
+      stored_at: '2026-12-23T05:10:00.000Z',
+      reason: 'reviewed',
+      state: 'in_force',
+      printed: 'in_force',
+    },
+  ],
+  email_recipients_changed: true,
+};
+const RECIPIENTS_X = 'c3'.repeat(32);
+const RECIPIENTS_Y = 'd4'.repeat(32);
+const NEW_TO = ['new.accounts', 'acme.example'].join('@');
+const NEW_CC = ['boss', 'acme.example'].join('@');
+const THIRD_TO = ['third.accounts', 'acme.example'].join('@');
+const heldView = {
+  held: true,
+  issue_id: id(0x508b1),
+  issue_status: 'ignored',
+  failed_at: '2026-12-23T05:12:00.000Z',
+  to: [NEW_TO],
+  cc: [NEW_CC],
+  recipients_digest: RECIPIENTS_X,
+  reference: RECIPIENTS_X.slice(0, 16),
+};
 const DIGEST = 'a1'.repeat(32);
 /** T-0508 R-3: digests of the recipients shown (64 hex). */
 const RECIPIENTS_A = 'a1'.repeat(32);
@@ -206,10 +238,24 @@ interface Fake {
   views: { status: number; body: unknown }[];
   /** How many times the review GET was called. */
   viewed: number;
+  /** T-0508 security review 1 L-3: what the held-recipients GET answers next (then `heldView`). */
+  heldViews: { status: number; body: unknown }[];
+  /** The confirmations posted, and what the POST answers next. */
+  confirms: { body: unknown; key: string | undefined }[];
+  confirmAnswers: { status: number; body: unknown }[];
 }
 
 async function fakeApi(page: Page, role: 'approver' | 'ar_clerk'): Promise<Fake> {
-  const fake: Fake = { errors: [], posted: [], answers: [], views: [], viewed: 0 };
+  const fake: Fake = {
+    errors: [],
+    posted: [],
+    answers: [],
+    views: [],
+    viewed: 0,
+    heldViews: [],
+    confirms: [],
+    confirmAnswers: [],
+  };
   page.on('console', (m) => {
     if (m.type() === 'error' && !/status of (401|403|404|409)/.test(m.text()))
       fake.errors.push(m.text());
@@ -240,6 +286,17 @@ async function fakeApi(page: Page, role: 'approver' | 'ar_clerk'): Promise<Fake>
       if (path === `/ar/invoices/${LEG}`) return send(route, 200, detail(LEG, 'INV-000312'));
       if (path === `/ar/invoices/${HIST}/pdf/versions`) return send(route, 200, histVersions);
       if (path === `/ar/invoices/${LEG}/pdf/versions`) return send(route, 200, legVersions);
+      if (path === `/ar/invoices/${HELD}`) return send(route, 200, detail(HELD, 'INV-000313'));
+      if (path === `/ar/invoices/${HELD}/pdf/versions`) return send(route, 200, heldVersions);
+      if (path === `/ar/invoices/${HELD}/pdf/review/recipients` && req.method() === 'GET') {
+        const v = fake.heldViews.shift() ?? { status: 200, body: heldView };
+        return send(route, v.status, v.body);
+      }
+      if (path === `/ar/invoices/${HELD}/pdf/review/recipients` && req.method() === 'POST') {
+        fake.confirms.push({ body: req.postDataJSON(), key: req.headers()['idempotency-key'] });
+        const a = fake.confirmAnswers.shift() ?? { status: 500, body: { error: 'unexpected' } };
+        return send(route, a.status, a.body);
+      }
       if (path === `/ar/invoices/${LEG}/pdf/review` && req.method() === 'GET') {
         fake.viewed += 1;
         const v = fake.views.shift() ?? { status: 200, body: review };
@@ -713,4 +770,69 @@ test.describe('T-0508', () => {
       expect(fake.errors).toEqual([]);
     });
   }
+});
+
+// T-0508 security review 1 L-3, L-4 (DL-1835): an email held because its recipients changed after
+// the review is shown on the invoice page, also when its Sync issue was ignored, and a person with
+// the review permission confirms the recipients there after a fresh sign-in.
+test.describe('T-0508 security review 1', () => {
+  test.use({ evidenceTaskId: 'T-0508' });
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-571: the held email's new recipients are shown in full to the Approver and confirmed on the invoice page; a change in between shows the newer ones @ ${String(width)} [T-0508 security review 1 L-3]`, async ({
+      page,
+      evidence,
+    }) => {
+      const fake = await fakeApi(page, 'approver');
+      await open(page, `/sales/invoices/${HELD}`, width);
+      const held = page.getByRole('region', { name: 'Held invoice email' });
+      await expect(held).toContainText(
+        'The invoice email was not sent because the customer’s Billing contacts changed after the PDF was checked.',
+      );
+      await held.getByRole('button', { name: 'Check whom it goes to' }).click();
+      await expect(held).toContainText(NEW_TO);
+      await expect(held).toContainText(`with a copy to ${NEW_CC}`);
+      await expect(held).toContainText(`check ${RECIPIENTS_X.slice(0, 16)}`);
+      await expect(held).toContainText('Its Sync issue was ignored');
+      await axe(page, width);
+      await evidence('SS-PLAT-571', `invoice-held-email-recipients-${String(width)}`);
+      fake.confirmAnswers.push({
+        status: 409,
+        body: { error: 'review_recipient_changed', message: 'changed' },
+      });
+      fake.heldViews.push({
+        status: 200,
+        body: { ...heldView, to: [THIRD_TO], cc: [], recipients_digest: RECIPIENTS_Y },
+      });
+      await held.getByRole('button', { name: 'Send it to these recipients' }).click();
+      await expect(held.getByRole('alert')).toContainText(
+        'Who the invoice email goes to changed since this page was loaded. Check the new recipients, shown above, before you send.',
+      );
+      await expect(held).toContainText(THIRD_TO);
+      expect(fake.confirms[0]?.body).toEqual({ email_recipients_digest: RECIPIENTS_X });
+      fake.confirmAnswers.push({ status: 201, body: { confirmed: true, replayed: false } });
+      await held.getByRole('button', { name: 'Send it to these recipients' }).click();
+      await expect(held.getByRole('status')).toContainText(
+        `The invoice email is being sent to ${THIRD_TO}.`,
+      );
+      expect(fake.confirms[1]?.body).toEqual({ email_recipients_digest: RECIPIENTS_Y });
+      expect(fake.confirms[1]?.key).toBeTruthy();
+      expect(fake.confirms[1]?.key).not.toBe(fake.confirms[0]?.key);
+      await evidence('SS-PLAT-571', `invoice-held-email-confirmed-${String(width)}`);
+      expect(fake.errors).toEqual([]);
+    });
+  }
+
+  test('SS-PLAT-571: without the review permission the page says who can confirm and offers nothing to press [T-0508 security review 1 L-4]', async ({
+    page,
+    evidence,
+  }) => {
+    const fake = await fakeApi(page, 'ar_clerk');
+    await open(page, `/sales/invoices/${HELD}`, 1440);
+    const held = page.getByRole('region', { name: 'Held invoice email' });
+    await expect(held).toContainText('An Owner, Finance Admin or Approver');
+    await expect(held.getByRole('button')).toHaveCount(0);
+    await axe(page, 1440);
+    await evidence('SS-PLAT-571', 'invoice-held-email-no-permission-1440');
+    expect(fake.errors).toEqual([]);
+  });
 });

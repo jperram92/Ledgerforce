@@ -288,6 +288,24 @@ export interface PdfReviewRecord {
 }
 
 /** T-0487: what a person compares before a legacy PDF is issued again. */
+/**
+ * T-0508 security review 1 L-3 (DL-1835): the held invoice email whose recipients changed after the
+ * PDF review, with whom it would go to now in full (review permission and step-up only).
+ */
+export type HeldEmailRecipients =
+  | { held: false }
+  | {
+      held: true;
+      issue_id: string;
+      issue_status: 'open' | 'ignored';
+      failed_at: string;
+      to: string[];
+      cc: string[];
+      /** Null when the customer has no Billing To contact now. */
+      recipients_digest: string | null;
+      reference: string | null;
+    };
+
 export interface PdfReview {
   version: number;
   file_name: string;
@@ -400,7 +418,23 @@ export interface SalesClient {
     sodException?: { reason: string },
   ): Promise<ApprovedInvoice>;
   /** T-0487: the stored PDF versions (404 when none is stored). */
-  pdfVersions(companyId: string, id: string): Promise<{ versions: PdfVersion[] }>;
+  /**
+   * `email_recipients_changed`: the invoice email waits for a person to confirm its changed
+   * recipients (T-0508 security review 1 L-3; no addresses here).
+   */
+  pdfVersions(
+    companyId: string,
+    id: string,
+  ): Promise<{ versions: PdfVersion[]; email_recipients_changed?: boolean }>;
+  /** T-0508 security review 1: the held email's new recipients (ar.invoice.pdf_review, step-up). */
+  heldEmailRecipients(companyId: string, id: string): Promise<HeldEmailRecipients>;
+  /** Confirms the recipients shown and sends the held email to them (one key per view). */
+  confirmHeldEmailRecipients(
+    companyId: string,
+    id: string,
+    recipientsDigest: string,
+    idempotencyKey: string,
+  ): Promise<{ confirmed: boolean; replayed: boolean }>;
   /** T-0487: the review view of a legacy PDF (ar.invoice.pdf_review). */
   pdfReview(companyId: string, id: string): Promise<PdfReview>;
   /** T-0487: record the decision (step-up; one Idempotency-Key per form). */
@@ -493,6 +527,15 @@ export function createSalesClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Sales
       ),
     pdfVersions: (companyId, id) => get(`/ar/invoices/${seg(id)}/pdf/versions?${co(companyId)}`),
     pdfReview: (companyId, id) => get(`/ar/invoices/${seg(id)}/pdf/review?${co(companyId)}`),
+    heldEmailRecipients: (companyId, id) =>
+      get(`/ar/invoices/${seg(id)}/pdf/review/recipients?${co(companyId)}`),
+    confirmHeldEmailRecipients: (companyId, id, digest, key) =>
+      send(
+        'POST',
+        `/ar/invoices/${seg(id)}/pdf/review/recipients?${co(companyId)}`,
+        { email_recipients_digest: digest },
+        { 'idempotency-key': key },
+      ),
     decidePdfReview: (companyId, id, body, key) =>
       send('POST', `/ar/invoices/${seg(id)}/pdf/review?${co(companyId)}`, body, {
         'idempotency-key': key,
