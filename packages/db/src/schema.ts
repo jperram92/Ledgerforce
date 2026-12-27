@@ -776,6 +776,7 @@ export interface BasLodgementInputSetTable {
   basis: 'accrual' | 'cash';
   entry_count: number;
   allocation_count: number;
+  included_count: Generated<number>;
   created_at: Generated<Timestamp>;
 }
 
@@ -786,6 +787,7 @@ export interface BasLodgementInputTable {
   lodgement_id: string;
   kind: 'entry' | 'allocation';
   input_id: string;
+  source_lodgement_id: string | null;
 }
 
 /** An answer to a change of a lodged BAS period (migration `ar_bas_lodged_period_changes`); append-only. */

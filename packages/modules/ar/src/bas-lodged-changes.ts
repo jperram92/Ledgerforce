@@ -1,6 +1,7 @@
 /**
  * Changes to a lodged BAS period after lodgement (T-0465, RQ-0268, ADR-0140 amendment A12,
- * DL-1798..DL-1800). WORK IN PROGRESS: not yet wired into the preparation; unverified.
+ * DL-1798..DL-1800). Wired into the preparation
+ * (`prepareSingleSupplyBas`: `lodgedPeriod`, `includedChanges`, LODGED_PERIOD_CHANGED).
  *
  * A lodged BAS keeps what it reported. Its period's ledger can still change: an entry dated in the
  * period posted later, a reversal, and on the cash basis an allocation or its reversal dated in the
@@ -72,6 +73,8 @@ export interface LodgedChangeAnswer {
   readonly answeredAt: string;
   /** Included in the record of a lodged BAS: the answer can no longer change. */
   readonly final: boolean;
+  /** For included_later: the named later BAS's lodgement, once recorded. */
+  readonly laterLodgementId: string | null;
   /** The named later BAS was recorded without the change: it is not dealt with. */
   readonly leftOut: boolean;
 }
@@ -91,6 +94,13 @@ export interface LodgedPeriodChange {
   readonly group: string;
   readonly needsAnswer: boolean;
   readonly answer: LodgedChangeAnswer | null;
+  /**
+   * DL-1836's count rule (ADR-0140 A12): how often the change is dealt with: included by an
+   * effective lodged BAS record, or answered `revised`. Exactly once is right; more is warned.
+   */
+  readonly count: number;
+  /** The lodged BASs whose effective records include it, first lodged first. */
+  readonly includedIn: readonly string[];
 }
 
 export interface LodgedPeriodChanges {
@@ -224,16 +234,49 @@ async function latestAnswers(trx: Trx, companyId: string, lodgementId: string) {
   return new Map(rows.map((r) => [r.change_key, r]));
 }
 
-async function includedInRecords(trx: Trx, companyId: string, sourceLodgementId: string) {
+/** A change of an earlier lodged period that an effective lodged BAS record includes. */
+export interface IncludedItem {
+  /** The lodged BAS whose record includes it. */
+  readonly lodgementId: string;
+  /** The lodged BAS whose period it changed. */
+  readonly sourceLodgementId: string;
+  readonly key: string;
+}
+
+/**
+ * Every change of an earlier lodged period that an effective lodged BAS record includes (ADR-0140
+ * A12): a statement's correction rows with item key `entry:`/`allocation:`, or, for a record still
+ * the one made at lodgement (version 0), the included inputs stored with the lodgement (a
+ * correction row can only belong to a statement: T-0464 re-review 3 m5). First lodged first.
+ */
+export async function includedItemsOf(
+  trx: Trx,
+  companyId: string,
+  q: { sourceLodgementId?: string; lodgementId?: string } = {},
+): Promise<IncludedItem[]> {
   const rows = (
-    await sql<{ change_key: string; lodgement_id: string }>`
-      SELECT i.item_key AS change_key, i.lodgement_id::text
-        FROM app.bas_lodgement_included_correction i
-        JOIN app.bas_lodgement_record_effective r ON r.tenant_id = i.tenant_id AND r.id = i.record_id
-       WHERE i.company_id = ${companyId}::uuid AND i.source_lodgement_id = ${sourceLodgementId}::uuid
-         AND i.item_key ~ '^(entry|allocation):'`.execute(trx)
+    await sql<{ lodgement_id: string; source_lodgement_id: string; key: string }>`
+      SELECT x.lodgement_id::text, x.source_lodgement_id::text, x.key FROM (
+        SELECT i.lodgement_id, i.source_lodgement_id, i.item_key AS key
+          FROM app.bas_lodgement_included_correction_effective i
+         WHERE i.company_id = ${companyId}::uuid AND i.item_key ~ '^(entry|allocation):'
+        UNION ALL
+        SELECT n.lodgement_id, n.source_lodgement_id, n.kind || ':' || n.input_id::text
+          FROM app.bas_lodgement_input n
+          JOIN app.bas_lodgement_record_effective e
+            ON e.tenant_id = n.tenant_id AND e.lodgement_id = n.lodgement_id AND e.version = 0
+         WHERE n.company_id = ${companyId}::uuid AND n.source_lodgement_id IS NOT NULL) x
+        JOIN app.bas_lodgement_effective o ON o.id = x.lodgement_id
+       WHERE TRUE
+             ${q.sourceLodgementId ? sql`AND x.source_lodgement_id = ${q.sourceLodgementId.toLowerCase()}::uuid` : sql``}
+             ${q.lodgementId ? sql`AND x.lodgement_id = ${q.lodgementId.toLowerCase()}::uuid` : sql``}
+       ORDER BY o.lodged_on, o.period_from, x.key`.execute(trx)
   ).rows;
-  return new Map(rows.map((r) => [r.change_key, r.lodgement_id]));
+  return rows.map((r) => ({
+    lodgementId: r.lodgement_id,
+    sourceLodgementId: r.source_lodgement_id,
+    key: r.key,
+  }));
 }
 
 async function lodgementForPeriod(trx: Trx, companyId: string, from: string, to: string) {
@@ -271,7 +314,7 @@ export async function lodgedPeriodChanges(
     const stored = (
       await sql<{ kind: string; input_id: string }>`
         SELECT kind, input_id::text FROM app.bas_lodgement_input
-         WHERE lodgement_id = ${l.id}::uuid`.execute(trx)
+         WHERE lodgement_id = ${l.id}::uuid AND source_lodgement_id IS NULL`.execute(trx)
     ).rows;
     const had = new Set(stored.map((r) => `${r.kind}:${r.input_id}`));
     newEntries = now.entryIds.filter((id) => !had.has(`entry:${id}`));
@@ -369,25 +412,36 @@ export async function lodgedPeriodChanges(
     sums.set(g, s);
   }
   const answers = await latestAnswers(trx, companyId, l.id);
-  const included = await includedInRecords(trx, companyId, l.id);
+  const included = new Map<string, string[]>();
+  for (const i of await includedItemsOf(trx, companyId, { sourceLodgementId: l.id })) {
+    included.set(i.key, [...(included.get(i.key) ?? []), i.lodgementId]);
+  }
   const lodgedLater = new Map<string, string | undefined>();
   const changes: LodgedPeriodChange[] = [];
   for (const c of raw) {
     const g = groupOf(c);
     const cancels = BAS_LABELS.every((lb) => (sums.get(g) ?? zeroLabels())[lb].isZero());
     const a = answers.get(c.key);
+    const includedIn = included.get(c.key) ?? [];
+    // DL-1836's count rule: each effective record that includes it counts once, a revised answer
+    // once; an included_later answer naming a BAS not yet recorded counts as dealt with until that
+    // BAS is recorded.
+    let count = includedIn.length + (a?.answer === 'revised' ? 1 : 0);
     let answer: LodgedChangeAnswer | null = null;
-    let dealt = included.has(c.key);
     if (a) {
-      const final = included.has(c.key);
-      let leftOut = false;
-      if (a.answer === 'included_later' && !final && a.later_from && a.later_to) {
+      const final = includedIn.length > 0;
+      let laterLodgementId: string | null = null;
+      if (a.answer === 'included_later' && a.later_from && a.later_to) {
         const k = `${a.later_from}..${a.later_to}`;
         if (!lodgedLater.has(k))
           lodgedLater.set(k, await lodgementForPeriod(trx, companyId, a.later_from, a.later_to));
-        leftOut = lodgedLater.get(k) !== undefined;
+        laterLodgementId = lodgedLater.get(k) ?? null;
       }
-      dealt = !leftOut;
+      const leftOut =
+        a.answer === 'included_later' &&
+        laterLodgementId !== null &&
+        !includedIn.includes(laterLodgementId);
+      if (a.answer === 'included_later' && laterLodgementId === null && count === 0) count = 1;
       answer = {
         answer: a.answer,
         laterFrom: a.later_from,
@@ -397,10 +451,18 @@ export async function lodgedPeriodChanges(
         answeredBy: a.answered_by,
         answeredAt: a.created_at,
         final,
+        laterLodgementId,
         leftOut,
       };
     }
-    changes.push({ ...c, group: g, needsAnswer: !cancels && !dealt, answer });
+    changes.push({
+      ...c,
+      group: g,
+      needsAnswer: !cancels && count !== 1,
+      answer,
+      count: cancels ? 1 : count,
+      includedIn,
+    });
   }
   changes.sort((x, y) => x.date.localeCompare(y.date) || x.key.localeCompare(y.key));
   return { ...base, changes };
@@ -422,14 +484,16 @@ export async function pendingIncludedChanges(
                ORDER BY lodgement_id, change_key, created_at DESC, id DESC) x
        WHERE x.answer = 'included_later'
          AND x.later_from = ${q.from}::date AND x.later_to = ${q.to}::date
-         AND NOT EXISTS (
-           SELECT 1 FROM app.bas_lodgement_included_correction i
-             JOIN app.bas_lodgement_record_effective r ON r.tenant_id = i.tenant_id AND r.id = i.record_id
-            WHERE i.company_id = ${companyId}::uuid AND i.source_lodgement_id = x.lodgement_id
-              AND i.item_key = x.change_key)
        ORDER BY 1, 2`.execute(trx)
   ).rows;
-  return effectsOf(trx, companyId, rows);
+  const done = new Set(
+    (await includedItemsOf(trx, companyId)).map((i) => `${i.sourceLodgementId}|${i.key}`),
+  );
+  return effectsOf(
+    trx,
+    companyId,
+    rows.filter((r) => !done.has(`${r.lodgement_id}|${r.change_key}`)),
+  );
 }
 
 /** The changes the effective record of a lodged BAS included. */
@@ -438,15 +502,10 @@ export async function recordedIncludedChanges(
   q: { companyId: string; lodgementId: string },
 ): Promise<IncludedChange[]> {
   const companyId = q.companyId.toLowerCase();
-  const rows = (
-    await sql<{ lodgement_id: string; change_key: string }>`
-      SELECT i.source_lodgement_id::text AS lodgement_id, i.item_key AS change_key
-        FROM app.bas_lodgement_included_correction i
-        JOIN app.bas_lodgement_record_effective r ON r.tenant_id = i.tenant_id AND r.id = i.record_id
-       WHERE i.company_id = ${companyId}::uuid AND i.lodgement_id = ${q.lodgementId}::uuid
-         AND i.item_key ~ '^(entry|allocation):'
-       ORDER BY 1, 2`.execute(trx)
-  ).rows;
+  const rows = (await includedItemsOf(trx, companyId, { lodgementId: q.lodgementId })).map((i) => ({
+    lodgement_id: i.sourceLodgementId,
+    change_key: i.key,
+  }));
   return effectsOf(trx, companyId, rows);
 }
 
@@ -484,9 +543,21 @@ async function effectsOf(
   return out;
 }
 
-// Included changes are stored as correction rows of a lodgement statement (item keys
-// entry:/allocation:, amount NULL; migration `ar_bas_lodgement_statement`), by
-// recordLodgedBasStatement, not here (T-0464 merge, coordinator).
+/**
+ * The changes answered as included in the BAS `from`..`to` and not yet included by a record, as
+ * inputs to store with its lodgement (read under the recording fence by `recordBasLodgement`). A
+ * statement stores its own as correction rows (item keys entry:/allocation:, amount NULL; migration
+ * `ar_bas_lodgement_statement`).
+ */
+export async function pendingIncludedInputs(
+  trx: Trx,
+  q: { companyId: string; from: string; to: string },
+): Promise<{ kind: 'entry' | 'allocation'; inputId: string; sourceLodgementId: string }[]> {
+  return (await pendingIncludedChanges(trx, q)).map((c) => {
+    const [kind, id = ''] = c.key.split(':') as ['entry' | 'allocation', string];
+    return { kind, inputId: id, sourceLodgementId: c.sourceLodgementId };
+  });
+}
 
 export interface AnswerLodgedPeriodChanges {
   readonly companyId: string;
@@ -546,7 +617,7 @@ export async function answerLodgedPeriodChanges(
     const c = byKey.get(k);
     if (!c)
       throw new LodgedChangeError('UNKNOWN_CHANGE', `${k} is not a change of this lodged BAS`);
-    if (c.answer?.final)
+    if (c.includedIn.length > 0)
       throw new LodgedChangeError(
         'ANSWER_FINAL',
         `${k} is included in a BAS already recorded: the answer is final`,

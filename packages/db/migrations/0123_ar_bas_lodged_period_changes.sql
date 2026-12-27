@@ -31,6 +31,7 @@ CREATE TABLE app.bas_lodgement_input_set (
   basis            text        NOT NULL CHECK (basis IN ('accrual', 'cash')),
   entry_count      integer     NOT NULL CHECK (entry_count >= 0),
   allocation_count integer     NOT NULL CHECK (allocation_count >= 0),
+  included_count   integer     NOT NULL DEFAULT 0 CHECK (included_count >= 0),
   created_at       timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (tenant_id, lodgement_id),
   CHECK (basis = 'cash' OR allocation_count = 0),
@@ -48,11 +49,18 @@ CREATE TABLE app.bas_lodgement_input (
   lodgement_id uuid NOT NULL,
   kind         text NOT NULL CHECK (kind IN ('entry', 'allocation')),
   input_id     uuid NOT NULL,
+  -- Set for a change of an earlier lodged period that this BAS included (answered included_later,
+  -- stored with the record made at lodgement; a statement stores its own in
+  -- app.bas_lodgement_included_correction). NULL for an input dated in the period.
+  source_lodgement_id uuid,
   PRIMARY KEY (tenant_id, lodgement_id, kind, input_id),
-  FOREIGN KEY (tenant_id, lodgement_id) REFERENCES app.bas_lodgement_input_set (tenant_id, lodgement_id)
+  CHECK (source_lodgement_id IS NULL OR source_lodgement_id <> lodgement_id),
+  FOREIGN KEY (tenant_id, lodgement_id) REFERENCES app.bas_lodgement_input_set (tenant_id, lodgement_id),
+  FOREIGN KEY (tenant_id, company_id, source_lodgement_id)
+    REFERENCES app.bas_lodgement (tenant_id, company_id, id)
 );
 COMMENT ON TABLE app.bas_lodgement_input IS
-  'One entry or allocation a lodged BAS included (T-0465, ADR-0140 A12). Immutable.';
+  'One entry or allocation a lodged BAS included: its own inputs, and the changes of earlier lodged periods it included (source_lodgement_id) (T-0465, ADR-0140 A12). Immutable.';
 
 -- The set only in the transaction that inserted the lodgement; input rows only up to the counts.
 CREATE FUNCTION app.bas_lodgement_input_guard() RETURNS trigger
@@ -73,15 +81,27 @@ BEGIN
     END IF;
     RETURN NEW;
   END IF;
-  SELECT company_id, entry_count, allocation_count, xmin = pg_current_xact_id()::xid AS mine INTO s
+  SELECT company_id, entry_count, allocation_count, included_count,
+         xmin = pg_current_xact_id()::xid AS mine INTO s
     FROM app.bas_lodgement_input_set
    WHERE tenant_id = NEW.tenant_id AND lodgement_id = NEW.lodgement_id;
   IF NOT FOUND OR NOT s.mine OR s.company_id IS DISTINCT FROM NEW.company_id THEN
     RAISE EXCEPTION 'the inputs of BAS lodgement % are stored only with their set', NEW.lodgement_id
       USING ERRCODE = 'check_violation';
   END IF;
+  IF NEW.source_lodgement_id IS NOT NULL THEN
+    SELECT count(*) INTO stored FROM app.bas_lodgement_input
+     WHERE tenant_id = NEW.tenant_id AND lodgement_id = NEW.lodgement_id
+       AND source_lodgement_id IS NOT NULL;
+    IF stored >= s.included_count THEN
+      RAISE EXCEPTION 'BAS lodgement % already has all its included changes', NEW.lodgement_id
+        USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+  END IF;
   SELECT count(*) INTO stored FROM app.bas_lodgement_input
-   WHERE tenant_id = NEW.tenant_id AND lodgement_id = NEW.lodgement_id AND kind = NEW.kind;
+   WHERE tenant_id = NEW.tenant_id AND lodgement_id = NEW.lodgement_id AND kind = NEW.kind
+     AND source_lodgement_id IS NULL;
   -- The CASE is in parentheses: PL/pgSQL ends an IF condition at its first THEN.
   IF stored >= (CASE NEW.kind WHEN 'entry' THEN s.entry_count ELSE s.allocation_count END) THEN
     RAISE EXCEPTION 'BAS lodgement % already has all its % inputs', NEW.lodgement_id, NEW.kind
@@ -105,14 +125,19 @@ AS $$
 DECLARE
   entries     integer;
   allocations integer;
+  included    integer;
 BEGIN
-  SELECT count(*) FILTER (WHERE kind = 'entry'), count(*) FILTER (WHERE kind = 'allocation')
-    INTO entries, allocations
+  SELECT count(*) FILTER (WHERE kind = 'entry' AND source_lodgement_id IS NULL),
+         count(*) FILTER (WHERE kind = 'allocation' AND source_lodgement_id IS NULL),
+         count(*) FILTER (WHERE source_lodgement_id IS NOT NULL)
+    INTO entries, allocations, included
     FROM app.bas_lodgement_input
    WHERE tenant_id = NEW.tenant_id AND lodgement_id = NEW.lodgement_id;
-  IF entries <> NEW.entry_count OR allocations <> NEW.allocation_count THEN
-    RAISE EXCEPTION 'BAS lodgement % declares % entries and % allocations but has % and %',
-      NEW.lodgement_id, NEW.entry_count, NEW.allocation_count, entries, allocations
+  IF entries <> NEW.entry_count OR allocations <> NEW.allocation_count
+     OR included <> NEW.included_count THEN
+    RAISE EXCEPTION 'BAS lodgement % declares % entries, % allocations and % included changes but has %, % and %',
+      NEW.lodgement_id, NEW.entry_count, NEW.allocation_count, NEW.included_count, entries,
+      allocations, included
       USING ERRCODE = 'check_violation';
   END IF;
   RETURN NULL;

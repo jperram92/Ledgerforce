@@ -55,6 +55,18 @@ export interface RecordBasLodgement {
   readonly lodgedOn: string;
   readonly reference?: string;
   readonly recordedBy?: string;
+  /**
+   * T-0465 (ADR-0140 A12): the changes of earlier lodged periods this BAS includes, read under the
+   * exclusive recording fence (so no answer commits in between) and stored with its inputs.
+   */
+  readonly includedInputs?: (trx: Trx) => Promise<readonly IncludedInput[]>;
+}
+
+/** A change of an earlier lodged period that a BAS includes (T-0465). */
+export interface IncludedInput {
+  readonly kind: 'entry' | 'allocation';
+  readonly inputId: string;
+  readonly sourceLodgementId: string;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -177,7 +189,7 @@ export async function recordBasLodgement(trx: Trx, c: RecordBasLodgement): Promi
             ${reference === '' ? null : reference}, ${c.recordedBy ?? null}::uuid)
     RETURNING id::text`.execute(trx);
   const id = inserted.rows[0]?.id ?? '';
-  await storeInputs(trx, companyId, id, c.from, c.to);
+  await storeInputs(trx, companyId, id, c.from, c.to, (await c.includedInputs?.(trx)) ?? []);
   const row = (await sql<Row>`${SELECT} WHERE id = ${id}::uuid`.execute(trx)).rows[0];
   if (!row) throw new Error('bas_lodgement row not found after insert');
   return view(row, false);
@@ -195,6 +207,7 @@ async function storeInputs(
   lodgementId: string,
   from: string,
   to: string,
+  included: readonly IncludedInput[],
 ) {
   let basis: 'accrual' | 'cash';
   try {
@@ -205,9 +218,20 @@ async function storeInputs(
   }
   const inputs = await basInputs(trx, { companyId, basis, from, to });
   await sql`
-    INSERT INTO app.bas_lodgement_input_set (company_id, lodgement_id, basis, entry_count, allocation_count)
+    INSERT INTO app.bas_lodgement_input_set
+      (company_id, lodgement_id, basis, entry_count, allocation_count, included_count)
     VALUES (${companyId}::uuid, ${lodgementId}::uuid, ${basis}, ${inputs.entryIds.length},
-            ${inputs.allocationIds.length})`.execute(trx);
+            ${inputs.allocationIds.length}, ${included.length})`.execute(trx);
+  if (included.length > 0) {
+    await sql`
+      INSERT INTO app.bas_lodgement_input (company_id, lodgement_id, kind, input_id, source_lodgement_id)
+      SELECT ${companyId}::uuid, ${lodgementId}::uuid, k, i, s
+        FROM unnest(${sql.val(included.map((r) => r.kind))}::text[],
+                    ${sql.val(included.map((r) => r.inputId))}::uuid[],
+                    ${sql.val(included.map((r) => r.sourceLodgementId))}::uuid[]) AS x(k, i, s)`.execute(
+      trx,
+    );
+  }
   const rows = [
     ...inputs.entryIds.map((id) => ['entry', id] as const),
     ...inputs.allocationIds.map((id) => ['allocation', id] as const),
