@@ -6,7 +6,7 @@
  * job. Salesforce is the local fake Pub/Sub server built from the vendored proto (no org).
  */
 import { createDb, withTenant, type Database } from '@ledgerforce/db';
-import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
+import { allowCompanies, createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DecodedEvent } from './avro.ts';
@@ -164,6 +164,7 @@ beforeAll(async () => {
     GRANT USAGE ON SEQUENCE lf_test_effect_id_seq TO lf_app;`);
   companyA = await seedTenant(TA, 'Harbour & Co Pty Ltd');
   companyB = await seedTenant(TB, 'Other Tenant Pty Ltd');
+  await allowCompanies(tdb.admin, TA); // a second company in tenant A (ADR-0150)
   companyA2 = await withTenant(db, TA, async (trx) => {
     const c = await trx
       .insertInto('app.company')

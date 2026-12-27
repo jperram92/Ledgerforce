@@ -32,6 +32,25 @@ export interface CompanyTable {
   tax_rounding: Generated<'total_invoice' | 'per_line_2dp'>;
 }
 
+/** Migration platform_company_limit (T-0516, ADR-0150): lf_app SELECT only; no row = 1. */
+export interface TenantCompanyLimitTable {
+  tenant_id: TenantId;
+  max_companies: number;
+  set_at: Generated<Date>;
+}
+
+/** Migration platform_company_limit (T-0516, ADR-0150): replay record of POST /companies. */
+export interface CompanyCreationTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  idempotency_key: string;
+  /** Hex SHA-256 of the answers. */
+  request_hash: string;
+  created_by: string;
+  created_at: Generated<Date>;
+}
+
 /** Migration 0032 (T-0118): tax code per company, effective-dated; a rate change is a new row. */
 export interface TaxCodeTable {
   id: Generated<string>;
@@ -1883,6 +1902,8 @@ export interface AuditLogTable {
 export interface Database {
   'app.tenant': TenantTable;
   'app.company': CompanyTable;
+  'app.tenant_company_limit': TenantCompanyLimitTable;
+  'app.company_creation': CompanyCreationTable;
   'app.tax_code': TaxCodeTable;
   'app.tax_settings': TaxSettingsTable;
   'app.app_user': AppUserTable;
