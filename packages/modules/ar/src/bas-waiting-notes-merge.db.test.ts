@@ -157,6 +157,25 @@ describe('T-0460 merge checks: the waiting list reads the effective lodgement re
         reason: 'Paid back the double claim',
       });
       for (const p of [OCT, NOV]) expect(await rowsOf(x, p, d)).toEqual([]);
+
+      // Re-review 3 (check 6 mutation): with July not recorded, only the claims of the other BASs
+      // keep it off the list. August and September claim it, October pays one claim back.
+      const y = await start();
+      const e = await decreaseAt(y, '2026-07-20', at('2026-07-20'));
+      const ya = (await lodgeAt(y, AUG, '2026-09-02', at('2026-09-02'))).lodgement.lodgementId;
+      await restate(y, ya, { kind: 'entered', claimed: c(e), checked: c(e), reason: 'As lodged' });
+      const ys = (await lodgeAt(y, SEP, '2026-10-02', at('2026-10-02'))).lodgement.lodgementId;
+      await restate(y, ys, { kind: 'entered', claimed: c(e), checked: c(e), reason: 'As lodged' });
+      const yo = (await lodgeAt(y, OCT, '2026-11-02', at('2026-11-02'))).lodgement.lodgementId;
+      await restate(y, yo, {
+        kind: 'entered',
+        claimed: [],
+        corrections: [
+          { kind: 'double_claim', sourceLodgementId: ys, sourceId: e, amount: '75.01' },
+        ],
+        reason: 'Paid back the double claim',
+      });
+      expect(await rowsOf(y, NOV, e)).toEqual([]);
     },
     T,
   );

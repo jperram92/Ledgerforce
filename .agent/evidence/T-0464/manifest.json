@@ -1378,6 +1378,33 @@
       "provider": "unknown",
       "timestamp": "2026-12-27T12:36:55.385Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261227-203014-tests-db.json",
+      "test": "8 test(s): packages/modules/ar/src/bas-claim-count.prop.db.test.ts › SS-PLAT-561: the claim count warns if and only if a decrease is not claimed exactly once [T-0464 re-review 3 S1] › property: warning iff count is not one; following it brings it to one | packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts › SS-PLAT-561: one count per decrease: claimed exactly once over all lodged BASs [T-0464 re-review 3 S1] › S1a: a payback of a decrease claimed once warns with the count, the BASs, the GST over-paid; correcting the payback ends it | packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts › SS-PLAT-561: one count per decrease: claimed exactly once over all lodged BASs [T-0464 re-review 3 S1] › S1a: its other remedy, claiming it on a later BAS, also ends it | packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts › SS-PLAT-561: one count per decrease: claimed exactly once over all lodged BASs [T-0464 re-review 3 S1] › S1b, S1c: paid back on two later BASs, or twice in one record: 0 times, over-paid, every BAS named by lodgement day | packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts › SS-PLAT-561: one count per decrease: claimed exactly once over all lodged BASs [T-0464 re-review 3 S1] › S1d: paid back, then the second claimer revised out too: 0 times, over-paid | packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts › SS-PLAT-561: one count per decrease: claimed exactly once over all lodged BASs [T-0464 re-review 3 S1] › S1e: a label correction of a BAS with no entered 1A and 1B warns, naming the BAS and the missing figures | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-561: a claim in another BAS is believed; a double claim is recorded and warns [T-0464 B2, M4] › B2: September claimed an August decrease; August leaves it out, names September, and records | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-561: a claim in another BAS is believed; a double claim is recorded and warns [T-0464 B2, M4] › M4: a decrease claimed on two BASs is recorded and warns on both until one is revised",
+      "commit": "b206c3bda00f-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:30:14.068Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-203014-tests-db.json",
+      "test": "7 test(s): packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts › SS-PLAT-562: REVISIONS_OUT_OF_ORDER ends only when answered [T-0464 re-review 3 S2] › revision, revision, correction: the warning stays; confirmed, it stays away through a correction | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › M1: an unrelated correction on September leaves \"cannot rely\" on August | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › M2: August entered as checked and not claimed settles it, as a preparer confirmation does | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › M3: a typo correction with unchanged ticks keeps the missed-claim warning; an answer settles it | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › M6: a revision needs a confirmation that it was lodged with the ATO; the reference is kept | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › minor 1: a correction after a revision keeps the revision day; lodging after it is refused | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › minor 2: a revision recorded after another but revised earlier warns",
+      "commit": "b206c3bda00f-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:30:14.068Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-203014-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts › SS-PLAT-560: an empty 1A or 1B is not known [T-0464 re-review 3 S3, m3] › only 1A, or only 1B: cannot compare, names the missing figure, states no payment; a typed 0 compares | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-560: statements hold the labels as presented on the BAS [T-0464 B1, M5] › the form label set (G7, G18) is stored as presented; only the labels given; no 0.00 fill | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-560: statements hold the labels as presented on the BAS [T-0464 B1, M5] › negative figures, more than cents and labels not on the BAS are refused | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-560: statements hold the labels as presented on the BAS [T-0464 B1, M5] › 1B that the record claims nothing for warns (STATEMENT_LABELS_DIFFER), it is not refused",
+      "commit": "b206c3bda00f-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:30:14.068Z",
+      "result": "passed"
     }
   ]
 }
