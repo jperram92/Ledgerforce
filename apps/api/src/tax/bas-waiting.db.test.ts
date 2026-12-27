@@ -145,6 +145,9 @@ describe('SS-PLAT-565 over HTTP: the BAS preparation returns the earlier decreas
         claimed_at: 'g1_1a',
         note_no: null,
         note_issued_on: null,
+        // Review 1 m3 and m1 (DL-1817): the customer, and no other record claims it now.
+        party_name: expect.stringMatching(/Pty Ltd$/),
+        claimed_now_in: null,
       },
     ]);
     expect(nov['waiting_for_notes_total']).toEqual({

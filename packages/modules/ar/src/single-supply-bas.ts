@@ -320,13 +320,23 @@ export interface WaitingDecrease extends MissingAdjustmentNote {
   /** The latest adjustment note recorded for it, which does not count for this BAS. */
   readonly noteNo: string | null;
   readonly noteIssuedOn: string | null;
+  /** The customer's legal name: tells apart contracts with the same reference (review 1 m3). */
+  readonly partyName: string;
+  /**
+   * The period of the lodgement record that claims it now, recorded after this BAS was lodged
+   * (review 1 m1: a lodged BAS keeps the list it had at lodgement); null when none claims it.
+   */
+  readonly claimedNowIn: { readonly from: string; readonly to: string } | null;
 }
 
-/** On the cash basis: the held-note rule for refunds is a conservative reading (RQ-0262). */
+/**
+ * On the cash basis: the held-note rule for refunds is a conservative reading (RQ-0262; the
+ * internal number is not shown to users, T-0460 review 1 m4).
+ */
 export const WAITING_NOTICE_CASH =
   'On the cash basis, holding a refund or other decrease back until its adjustment note is held is ' +
-  'the conservative reading of the law, not a confirmed rule (RQ-0262). Confirm it with a ' +
-  'registered tax agent before you rely on this list.';
+  'the conservative reading of the law, not a confirmed rule. Confirm it with a registered tax ' +
+  'agent before you rely on this list.';
 
 /** A decrease the preparer confirms for a lodgement recorded without a snapshot (T-0457). */
 export interface ConfirmationCandidate extends MissingAdjustmentNote {
@@ -861,6 +871,9 @@ async function waitingForNotesOf(
         at_1b: boolean;
         note_no: string | null;
         note_issued_on: string | null;
+        party_name: string;
+        now_from: string | null;
+        now_to: string | null;
       }
     >`
       ${decreasesCte(companyId)},
@@ -875,11 +888,24 @@ async function waitingForNotesOf(
                       WHERE jl.company_id = ${companyId}::uuid AND jl.entry_id = d.entry_id
                         AND t.kind = 'adjustment') AS at_1b,
              nn.adjustment_note_no AS note_no,
-             to_char(nn.issue_date, 'YYYY-MM-DD') AS note_issued_on
+             to_char(nn.issue_date, 'YYYY-MM-DD') AS note_issued_on,
+             p.legal_name AS party_name,
+             to_char(cn.period_from, 'YYYY-MM-DD') AS now_from,
+             to_char(cn.period_to, 'YYYY-MM-DD') AS now_to
         FROM decreases d
         JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
+        JOIN app.party p ON p.tenant_id = c.tenant_id AND p.id = c.party_id
         JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
         LEFT JOIN lodged own ON e.entry_date BETWEEN own.period_from AND own.period_to
+        -- Review 1 m1: a record that claims it now, whenever it was recorded (not limited to what
+        -- this BAS knew at its lodgement).
+        LEFT JOIN LATERAL (
+          SELECT l.period_from, l.period_to FROM app.bas_lodgement_snapshot_decrease x
+            JOIN app.bas_lodgement_snapshot s ON s.tenant_id = x.tenant_id AND s.id = x.snapshot_id
+            JOIN app.bas_lodgement l ON l.tenant_id = s.tenant_id AND l.id = s.lodgement_id
+           WHERE x.company_id = ${companyId}::uuid AND x.treatment <> 'excluded'
+             AND x.source_type = d.source_type AND x.source_id = d.source_id
+           ORDER BY s.created_at, s.id LIMIT 1) cn ON TRUE
         LEFT JOIN LATERAL (
           SELECT n.adjustment_note_no, n.issue_date FROM app.adjustment_note n
            WHERE n.company_id = ${companyId}::uuid
@@ -933,6 +959,8 @@ async function waitingForNotesOf(
       claimedAt: r.at_1b ? '1b' : 'g1_1a',
       noteNo: r.note_no,
       noteIssuedOn: r.note_issued_on,
+      partyName: r.party_name,
+      claimedNowIn: r.now_from && r.now_to ? { from: r.now_from, to: r.now_to } : null,
     };
   });
 }

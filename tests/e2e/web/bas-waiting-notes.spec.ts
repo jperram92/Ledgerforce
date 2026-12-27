@@ -64,6 +64,8 @@ const decrease = (n: number, reference: string, entryDate: string, tax = '75.010
   entry_date: entryDate,
   decrease_net: tax === '75.0100' ? '750.1000' : '1000.0000',
   decrease_tax: tax,
+  party_name: 'Acme 01 Pty Ltd',
+  claimed_now_in: null,
 });
 
 const W1 = {
@@ -163,7 +165,73 @@ const NOVEMBER_LODGED = {
 };
 
 const CASH_NOTICE =
-  'On the cash basis, holding a refund or other decrease back until its adjustment note is held is the conservative reading of the law, not a confirmed rule (RQ-0262). Confirm it with a registered tax agent before you rely on this list.';
+  'On the cash basis, holding a refund or other decrease back until its adjustment note is held is the conservative reading of the law, not a confirmed rule. Confirm it with a registered tax agent before you rely on this list.';
+
+/** T-0460 review 1 M1 (DL-1817): what the page says for each kind of row. */
+const RECORDED_TEXT =
+  'A decrease of a period recorded as lodged is claimed in the first BAS lodged while its note is held: LedgerForce carries it in then.';
+const UNRECORDED_TEXT =
+  'For a decrease of a period with no lodgement record: get the note. If the BAS for that period was lodged, record the lodgement: until then nothing carries it forward (a decrease never claimed overpays GST).';
+
+/** Review 1 m2: a warning names other decreases, and the list has its own. */
+const WITH_WARNING = {
+  ...NOVEMBER,
+  waiting_for_notes: [W1],
+  waiting_for_notes_total: {
+    decrease_net: '750.1000',
+    decrease_tax: '75.0100',
+    decrease_gross: '825.1100',
+  },
+  lodged_bas_warnings: [
+    {
+      code: 'EARLIER_PERIOD_NOT_LODGED',
+      message:
+        '1 decrease with GST over $75.00 is in an earlier period with no lodgement record: 2026-10-01..2026-10-31 (1 decrease, GST $75.01) — W-2 (2026-10-20, GST $75.01). If the BAS for that period was lodged, record the lodgement: until then LedgerForce cannot tell whether it was claimed or left out, and nothing carries it forward (a decrease never claimed overpays GST).',
+      from: null,
+      to: null,
+      decreases: [decrease(2, 'W-2', '2026-10-20')],
+      periods: [{ from: '2026-10-01', to: '2026-10-31' }],
+      decrease_net: '750.1000',
+      decrease_tax: '75.0100',
+      decrease_gross: '825.1100',
+    },
+  ],
+};
+
+/** Review 1 m3: two contracts with the same reference, date and amount, for two customers. */
+const TWINS = {
+  ...NOVEMBER,
+  waiting_for_notes: [
+    W1,
+    {
+      ...W1,
+      ...decrease(5, 'W-1', '2026-09-20'),
+      period_from: '2026-09-01',
+      period_to: '2026-09-30',
+      lodged_on: '2026-10-21',
+      claimed_at: 'g1_1a',
+      note_no: null,
+      note_issued_on: null,
+      party_name: 'Bayside 02 Pty Ltd',
+    },
+  ],
+  waiting_for_notes_total: {
+    decrease_net: '1500.2000',
+    decrease_tax: '150.0200',
+    decrease_gross: '1650.2200',
+  },
+};
+
+/** Review 1 m4: a note dated after the day this BAS is prepared for. */
+const NOTE_LATER = {
+  ...NOVEMBER,
+  waiting_for_notes: [{ ...W1, note_no: 'AN-000005', note_issued_on: '2026-12-15' }],
+  waiting_for_notes_total: {
+    decrease_net: '750.1000',
+    decrease_tax: '75.0100',
+    decrease_gross: '825.1100',
+  },
+};
 
 /** Cash basis: a refund waiting, with the notice. */
 const CASH = {
@@ -219,7 +287,9 @@ async function fakeApi(page: Page, answer: Record<string, unknown>): Promise<{ e
 }
 
 const waiting = (page: Page) =>
-  page.getByRole('table', { name: 'Earlier decreases still waiting for an adjustment note' });
+  page.getByRole('table', {
+    name: /^Earlier decreases (still )?waiting for an adjustment note/,
+  });
 
 for (const width of [1440, 390]) {
   test(`SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ ${String(width)} [T-0460]`, async ({
@@ -237,10 +307,20 @@ for (const width of [1440, 390]) {
     await expect(rows).toHaveCount(3);
     await expect(rows.nth(0)).toContainText('W-1');
     await expect(rows.nth(0)).toContainText('1 Sept 2026 to 30 Sept 2026, lodged 21 Oct 2026');
-    await expect(rows.nth(0)).toContainText('G1 and 1A');
+    await expect(rows.nth(0)).toContainText(
+      'Get the note. Once it is held, LedgerForce carries the decrease into the first BAS lodged, at G1 and 1A.',
+    );
+    await expect(rows.nth(0)).toContainText('Acme 01 Pty Ltd');
     await expect(rows.nth(1)).toContainText('A-1');
     await expect(rows.nth(1)).toContainText('1B, as an adjustment of GST on sales (G1 unchanged)');
     await expect(rows.nth(2)).toContainText('1 Oct 2026 to 31 Oct 2026, no lodgement record');
+    // Review 1 M1: the unrecorded period's row promises nothing LedgerForce does not do.
+    await expect(rows.nth(2)).toContainText(
+      'Get the note. If the BAS for that period was lodged, record the lodgement: until then nothing carries it forward.',
+    );
+    await expect(rows.nth(2)).not.toContainText('LedgerForce carries');
+    await expect(region).toContainText(RECORDED_TEXT);
+    await expect(region).toContainText(UNRECORDED_TEXT);
     await expect(waiting(page).getByRole('link', { name: 'W-1' })).toHaveAttribute(
       'href',
       `/reports/gl-detail?from=2026-09-20&to=2026-09-20&party_id=${ACME}`,
@@ -283,10 +363,93 @@ test('SS-PLAT-566 a lodged BAS keeps its list: a note recorded after the lodgeme
   const row = waiting(page).locator('tbody tr');
   await expect(row).toHaveCount(1);
   await expect(row).toContainText(
-    'Note AN-000004 issued 12 Dec 2026, recorded after this BAS was lodged: it counts from the next BAS.',
+    'Note AN-000004 was issued 12 Dec 2026 and recorded after this BAS was lodged: it counts from the next BAS.',
+  );
+  // Review 1 m1: the list is the one it had at lodgement.
+  await expect(
+    page.getByRole('heading', {
+      name: 'Earlier decreases waiting for an adjustment note when this BAS was lodged',
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole('region', { name: /when this BAS was lodged/ })).toContainText(
+    '1 decrease from earlier periods had no adjustment note held for this BAS',
   );
   await assertPage(page, 1440);
   await evidence('SS-PLAT-566', 'bas-waiting-notes-lodged-note-1440');
+  expect(f.errors).toEqual([]);
+});
+
+test('SS-PLAT-566 review 1 m1: a lodged BAS row says where another record now claims the decrease @ 1440 [T-0460]', async ({
+  page,
+}) => {
+  const f = await fakeApi(page, {
+    ...NOVEMBER_LODGED,
+    waiting_for_notes: [{ ...W1, claimed_now_in: { from: '2026-09-01', to: '2026-09-30' } }],
+  });
+  await open(page, '/reports/bas?from=2026-11-01&to=2026-11-30', 1440);
+  await expect(waiting(page).locator('tbody tr')).toContainText(
+    'Since this BAS was lodged, the record of the BAS for 1 Sept 2026 to 30 Sept 2026 says it claimed this decrease.',
+  );
+  expect(f.errors).toEqual([]);
+});
+
+test('SS-PLAT-566 review 1 m2: with a warning and the list, the sentence above the labels points to both @ 1440 [T-0460]', async ({
+  page,
+}) => {
+  const f = await fakeApi(page, WITH_WARNING);
+  await open(page, '/reports/bas?from=2026-11-01&to=2026-11-30', 1440);
+  await expect(
+    page.getByText(
+      'Decreases from other periods need attention: see the warnings above and the list of earlier decreases still waiting for an adjustment note below.',
+    ),
+  ).toBeVisible();
+  expect(f.errors).toEqual([]);
+});
+
+test('SS-PLAT-566 review 1 m3: two contracts with the same reference and date are told apart by the customer @ 390 [T-0460]', async ({
+  page,
+  evidence,
+}) => {
+  const f = await fakeApi(page, TWINS);
+  await open(page, '/reports/bas?from=2026-11-01&to=2026-11-30', 390);
+  const rows = waiting(page).locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('Acme 01 Pty Ltd');
+  await expect(rows.nth(1)).toContainText('Bayside 02 Pty Ltd');
+  await assertPage(page, 390);
+  await evidence('SS-PLAT-566', 'bas-waiting-notes-same-reference-390');
+  expect(f.errors).toEqual([]);
+});
+
+test('SS-PLAT-566 review 1 m4: a note dated later names its own day @ 1440 [T-0460]', async ({
+  page,
+}) => {
+  const f = await fakeApi(page, NOTE_LATER);
+  await open(page, '/reports/bas?from=2026-11-01&to=2026-11-30', 1440);
+  await expect(waiting(page).locator('tbody tr')).toContainText(
+    'Note AN-000005 is dated 15 Dec 2026, after 5 Dec 2026: it counts from 15 Dec 2026.',
+  );
+  await expect(page.getByText(/\b(RQ|DL|ADR|T)-\d{4}/)).toHaveCount(0);
+  expect(f.errors).toEqual([]);
+});
+
+test("SS-PLAT-566 review 1 m4: no internal document number is shown, also beside this period's own decreases @ 1440 [T-0460]", async ({
+  page,
+}) => {
+  const f = await fakeApi(page, {
+    ...NOVEMBER,
+    missing_adjustment_notes: [decrease(6, 'N-1', '2026-11-10')],
+    missing_adjustment_notes_total: {
+      decrease_net: '750.1000',
+      decrease_tax: '75.0100',
+      decrease_gross: '825.1100',
+    },
+  });
+  await open(page, '/reports/bas?from=2026-11-01&to=2026-11-30', 1440);
+  await expect(
+    page.getByRole('heading', { name: 'Decreases without an adjustment note held' }),
+  ).toBeVisible();
+  await expect(page.getByText(/\b(RQ|DL|ADR|T)-\d{4}/)).toHaveCount(0);
   expect(f.errors).toEqual([]);
 });
 

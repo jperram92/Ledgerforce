@@ -9010,3 +9010,21 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the coordinator: AC-3 only if a source supports it, and no unverified limit in the product. A wrong limit would mislead the preparer as much as a missing one.
 - Alternatives: warn at four years as a precaution (rejected: no source, and it could make a preparer give up a valid claim).
 - ADR: none · Status: accepted
+
+### DL-1817 — T-0460 review 1: the waiting list promises the carry only for a recorded period (refines DL-1791)
+- **Date:** 2026-12-27 · **By:** claude (builder) · **Task:** T-0460 (accounting review 1; RQ-0267 Addendum 1)
+- **Decision:**
+  - **M1.** DL-1791's list stays as decided. Only its wording is limited:
+    - For a decrease of an earlier period recorded as lodged, the list says LedgerForce carries it into the first BAS lodged while its note is held.
+    - For a decrease of a period with no lodgement record, it says, in the T-0488 warning's words: "get the note. If the BAS for that period was lodged, record the lodgement: until then nothing carries it forward (a decrease never claimed overpays GST)".
+    - Both the warning and the list stay: two different actions.
+  - **m1.** A lodged BAS's list is headed "when this BAS was lodged". A row shows the period of a lodgement record stored later that claims it (`claimedNowIn` / `claimed_now_in`).
+  - **m2.** With warnings and the list on one page, the sentence above the labels points to both.
+  - **m3.** Rows name the customer (`partyName` / `party_name`).
+  - **m4.** A later-dated note names its day ("is dated D, after H: it counts from D"). The cash notice and the page no longer show internal numbers (RQ-0262, ADR-0140 R6).
+  - **m5.** A final invoice below the price: tested, listed when GST was reported before, no row otherwise.
+- **Why:** the accounting review found the carry sentence untrue for unrecorded periods. A probe (October unrecorded, note issued) showed nothing carried until October was recorded. A preparer who followed the list alone would overpay GST.
+- **Consequence:**
+  - Tested by following the text literally: each kind is claimed exactly once.
+  - Other internal numbers in user-facing error and warning texts (about a dozen, in several modules) are listed in the T-0460 card for a card of their own.
+  - Goldens: none change.

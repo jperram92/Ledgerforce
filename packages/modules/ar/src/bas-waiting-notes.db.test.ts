@@ -315,5 +315,7 @@ describe('SS-PLAT-565: earlier decreases still waiting for an adjustment note ar
     ]);
     expect(nov.waitingNotice).toMatch(/cash basis/);
     expect(nov.waitingNotice).toMatch(/registered tax agent/);
+    // Review 1 m4 (DL-1817): no internal research number is shown to users.
+    expect(nov.waitingNotice).not.toMatch(/\b(RQ|DL|ADR|T)-\d{4}/);
   });
 });

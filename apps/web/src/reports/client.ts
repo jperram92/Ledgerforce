@@ -213,7 +213,7 @@ export interface BasPreparation {
   /** T-0460 (DL-1791): earlier decreases still waiting for their note. Optional for older servers. */
   waiting_for_notes?: WaitingDecrease[];
   waiting_for_notes_total?: DecreaseTotals;
-  /** T-0460: on the cash basis, the held-note rule is a conservative reading (RQ-0262). */
+  /** T-0460: on the cash basis, the held-note rule is a conservative reading. */
   waiting_notice?: string | null;
 }
 
@@ -228,6 +228,10 @@ export interface WaitingDecrease extends MissingAdjustmentNote {
   /** A note recorded for it that does not count for this BAS. */
   note_no: string | null;
   note_issued_on: string | null;
+  /** The customer's legal name (review 1 m3). Optional for older servers. */
+  party_name?: string;
+  /** The lodgement record that claims it now, recorded after this BAS was lodged (review 1 m1). */
+  claimed_now_in?: { from: string; to: string } | null;
 }
 
 export interface SnapshotDecrease {

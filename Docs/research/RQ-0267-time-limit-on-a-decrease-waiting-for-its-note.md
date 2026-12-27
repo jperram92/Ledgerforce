@@ -95,7 +95,10 @@ No attempt was made to get past the CDN's refusal.
    Consequences:
    - A decrease whose note is held is never waiting. It is carried in, or another lodged BAS took
      it.
-   - For an unlodged P, issuing the note moves the decrease from the waiting list to `carriedIn`.
+   - For an unlodged P, issuing the note moves a **recorded** period's decrease from the waiting
+     list to `carriedIn`. A decrease of a period with **no lodgement record** leaves the list when
+     its note is held, but nothing carries it in until that period's lodgement is recorded
+     (Addendum 1, DL-1817).
    - For a lodged P, the list stays as it was at lodgement: a note recorded later does not change
      it. The note's number and issue date are shown, so the preparer sees that it now exists.
    - A decrease of P itself is not waiting: it is in `missingAdjustmentNotes`.
@@ -118,6 +121,11 @@ No attempt was made to get past the CDN's refusal.
    adjustment of GST on sales. It does not say that the credit time limit does not apply, because
    that is unverified (Finding 1). Decision DL-1791.
 
+   The row's next step differs by kind (Addendum 1, DL-1817). For a recorded period it says that
+   LedgerForce carries the decrease in once the note is held. For a period with no lodgement record
+   it says, in the T-0488 warning's words: get the note; if the BAS for that period was lodged,
+   record the lodgement; until then nothing carries it forward.
+
 ## Conclusion / decision
 
 - AC-2: `prepareSingleSupplyBas` returns `waitingForNotes` (Finding 3) with `waitingForNotesTotal`
@@ -135,3 +143,30 @@ No attempt was made to get past the CDN's refusal.
 - Finding 1 (no other limit): **low**, unverified. It goes to T-0428 and the registered agent.
 - Findings 3 and 4: **high** for the rule's consistency with R6 and R8 in the code (S7); the
   cash-basis notice inherits RQ-0262's medium confidence.
+
+## Addendum 1 (2026-12-27, T-0460 accounting review 1; DL-1817)
+
+No new source. The accounting review (`.agent/evidence/T-0460/accounting-review-1.md`) found one
+untrue sentence (M1), which is a limit of Findings 3 and 4.
+
+- **The limit (M1).** A decrease of a period with no lodgement record is not carried into a later
+  BAS when its note is held. The carry-in needs the decrease's own period to be recorded as lodged
+  without it (ADR-0140 A4, A6). Once its note is held, the decrease leaves the waiting list, and
+  only EARLIER_PERIOD_NOT_LODGED still names it. The list therefore never promises the carry for
+  such a row. It says: get the note; if the BAS for that period was lodged, record the lodgement;
+  until then nothing carries it forward. That is the warning's wording.
+- **Followed literally, each kind is claimed once.** Tested in
+  `packages/modules/ar/src/bas-waiting-notes-review.db.test.ts`:
+  - a recorded period: carried in once held;
+  - an unrecorded period: not carried while the period stays unrecorded; once the period is
+    recorded, the next BAS carries it in. Exactly one claim each.
+- **Both stay.** The warning asks to record the BAS; the list asks to get the note (review check
+  4). Both are kept.
+- **Minors.**
+  - m1: a lodged BAS heads its list "when this BAS was lodged". It shows on the row a record that
+    now claims the decrease, if another BAS's record was stored after the lodgement.
+  - m2: the sentence above the labels points to both the warnings and the list.
+  - m3: each row names the customer.
+  - m4: a note dated later names its own day; no internal numbers are shown to users.
+  - m5: a final invoice below the price is tested.
+
