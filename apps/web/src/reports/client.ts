@@ -210,6 +210,24 @@ export interface BasPreparation {
   confirmation_candidates?: ConfirmationCandidate[];
   /** T-0457: late, backdated, missing and unconfirmed lodgements; attribution differences. */
   lodged_bas_warnings?: LodgedBasWarning[];
+  /** T-0460 (DL-1791): earlier decreases still waiting for their note. Optional for older servers. */
+  waiting_for_notes?: WaitingDecrease[];
+  waiting_for_notes_total?: DecreaseTotals;
+  /** T-0460: on the cash basis, the held-note rule is a conservative reading (RQ-0262). */
+  waiting_notice?: string | null;
+}
+
+/** An earlier decrease still waiting for its adjustment note (T-0460, RQ-0267). */
+export interface WaitingDecrease extends MissingAdjustmentNote {
+  period_from: string;
+  period_to: string;
+  /** The day that period was recorded as lodged, or null: no lodgement record covers it. */
+  lodged_on: string | null;
+  /** Where it is claimed once the note is held: G1 and 1A, or 1B (`ato_adjustment`). */
+  claimed_at: 'g1_1a' | '1b';
+  /** A note recorded for it that does not count for this BAS. */
+  note_no: string | null;
+  note_issued_on: string | null;
 }
 
 export interface SnapshotDecrease {

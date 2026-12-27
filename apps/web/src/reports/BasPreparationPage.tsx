@@ -15,6 +15,10 @@
  * without a lodgement record, a lodgement to confirm) are shown before the labels, each naming the
  * other period with a link to it and listing its decreases. For a lodgement recorded without a
  * snapshot, a preparer with tax.bas.prepare ticks the decreases that BAS claimed and confirms.
+ *
+ * T-0460 (RQ-0267, DL-1791): after this period's decreases without a note, the decreases of earlier
+ * periods still waiting for their note are listed with their period and where they are claimed once
+ * held, so that none is forgotten.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -30,6 +34,7 @@ import type {
   LodgedBasSnapshot,
   LodgedBasWarning,
   MissingAdjustmentNote,
+  WaitingDecrease,
 } from './client.ts';
 import { queryState, ReportFilters, ReportScope, useReportGate } from './common.tsx';
 import {
@@ -124,6 +129,91 @@ const ledgerLink = (m: MissingAdjustmentNote) => (
     {m.reference}
   </Link>
 );
+
+/**
+ * T-0460 (RQ-0267 Findings 3 and 4, DL-1791): decreases of earlier periods still waiting for their
+ * adjustment note, with their period, so that none is forgotten. Named as T-0488 names a decrease
+ * (contract, decrease, entry date). A period with no lodgement record says only that: the warning
+ * above explains it, and the list does not repeat it.
+ */
+function WaitingForNotes({ bas }: { bas: BasPreparation }) {
+  const id = useId();
+  const rows = bas.waiting_for_notes ?? [];
+  if (rows.length === 0) return null;
+  const total = bas.waiting_for_notes_total;
+  const once = (m: WaitingDecrease) =>
+    m.claimed_at === '1b' ? '1B, as an adjustment of GST on sales (G1 unchanged)' : 'G1 and 1A';
+  return (
+    <section className="admin-block" aria-labelledby={id}>
+      <h2 id={id}>Earlier decreases still waiting for an adjustment note</h2>
+      <p className="admin-note">
+        {countWords(rows.length).replace(/^./, (c) => c.toUpperCase())} from earlier periods{' '}
+        {rows.length === 1 ? 'has' : 'have'} no adjustment note held for this BAS
+        {total ? (
+          <>
+            {' '}
+            (GST <Money value={total.decrease_tax} />)
+          </>
+        ) : null}
+        . {rows.length === 1 ? 'It is' : 'They are'} not in the labels above. Each is claimed in the
+        first BAS lodged while its note is held: LedgerForce carries it in then.
+      </p>
+      {bas.waiting_notice ? <p className="admin-note">{bas.waiting_notice}</p> : null}
+      <table
+        className="admin-table report-aged bas-waiting"
+        aria-label="Earlier decreases still waiting for an adjustment note"
+      >
+        <thead>
+          <tr>
+            <th scope="col">Contract</th>
+            <th scope="col">Decrease</th>
+            <th scope="col">Period</th>
+            <th scope="col">Entry date</th>
+            <th scope="col" className="num">
+              Net
+            </th>
+            <th scope="col" className="num">
+              GST
+            </th>
+            <th scope="col">Once held</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((m) => (
+            <tr key={`${m.source_type}:${m.source_id}`}>
+              <th scope="row" data-label="Contract">
+                {ledgerLink(m)}
+              </th>
+              <td data-label="Decrease">{SOURCE_WORDS[m.source_type]}</td>
+              <td data-label="Period">
+                {dayWords(m.period_from)} to {dayWords(m.period_to)},{' '}
+                {m.lodged_on ? `lodged ${dayWords(m.lodged_on)}` : 'no lodgement record'}
+              </td>
+              <td data-label="Entry date">{dayWords(m.entry_date)}</td>
+              <td data-label="Net" className="num">
+                <Money value={m.decrease_net} />
+              </td>
+              <td data-label="GST" className="num">
+                <Money value={m.decrease_tax} />
+              </td>
+              <td data-label="Once held">
+                {once(m)}
+                {m.note_no && m.note_issued_on ? (
+                  <>
+                    {'. '}Note {m.note_no} issued {dayWords(m.note_issued_on)}
+                    {bas.lodgement
+                      ? ', recorded after this BAS was lodged: it counts from the next BAS.'
+                      : `, dated after ${dayWords(bas.held_on)}: it counts once that day is reached.`}
+                  </>
+                ) : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
 
 function Reconciliation({ r, basis }: { r: GstReconciliation; basis: BasPreparation['basis'] }) {
   const id = useId();
@@ -629,7 +719,9 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   Every decrease with GST over $75 in this period has its adjustment note held.
                   {(bas.lodged_bas_warnings ?? []).some((w) => w.decreases.length > 0)
                     ? ' Decreases from other periods need attention: see the warnings above.'
-                    : ''}
+                    : (bas.waiting_for_notes ?? []).length > 0
+                      ? ' Decreases from earlier periods still wait for their note: see the list below.'
+                      : ''}
                 </p>
               )}
               <div className="admin-block">
@@ -754,6 +846,7 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   </table>
                 </div>
               ) : null}
+              <WaitingForNotes bas={bas} />
               <Reconciliation r={bas.gst_reconciliation} basis={bas.basis} />
             </>
           ) : null)}

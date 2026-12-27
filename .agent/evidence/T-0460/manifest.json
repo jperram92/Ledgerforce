@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0460",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261225-200749-SS-PLAT-566-bas-waiting-notes-1440.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 1440 [T-0460]",
+      "commit": "89e7dff245dc-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T20:07:49.042Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261225-200759-SS-PLAT-566-bas-waiting-notes-cash-1440.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 1440 [T-0460]",
+      "commit": "89e7dff245dc-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T20:07:59.169Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261225-200809-SS-PLAT-566-bas-waiting-notes-390.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 390 [T-0460]",
+      "commit": "89e7dff245dc-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T20:08:09.656Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261225-200813-SS-PLAT-566-bas-waiting-notes-cash-390.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 390 [T-0460]",
+      "commit": "89e7dff245dc-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T20:08:13.887Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261225-200821-SS-PLAT-566-bas-waiting-notes-lodged-note-1440.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 a lodged BAS keeps its list: a note recorded after the lodgement is shown and counts from the next BAS @ 1440 [T-0460]",
+      "commit": "89e7dff245dc-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T20:08:21.025Z",
+      "result": "passed"
+    }
+  ]
+}
