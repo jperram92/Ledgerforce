@@ -82,7 +82,8 @@ BEGIN
   END IF;
   SELECT count(*) INTO stored FROM app.bas_lodgement_input
    WHERE tenant_id = NEW.tenant_id AND lodgement_id = NEW.lodgement_id AND kind = NEW.kind;
-  IF stored >= CASE NEW.kind WHEN 'entry' THEN s.entry_count ELSE s.allocation_count END THEN
+  -- The CASE is in parentheses: PL/pgSQL ends an IF condition at its first THEN.
+  IF stored >= (CASE NEW.kind WHEN 'entry' THEN s.entry_count ELSE s.allocation_count END) THEN
     RAISE EXCEPTION 'BAS lodgement % already has all its % inputs', NEW.lodgement_id, NEW.kind
       USING ERRCODE = 'check_violation';
   END IF;
