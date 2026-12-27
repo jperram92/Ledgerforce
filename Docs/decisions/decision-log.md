@@ -9218,3 +9218,12 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - new helper: 21 of 21 passed.
   Logs are in `.agent/evidence/T-0456/amounts-wait-*.txt`.
 - **Consequence:** no product change; the assertions check the same values.
+
+### DL-1818 — Creating the first company is a release condition (T-0516)
+- **Date:** 2026-12-27 · **By:** claude (lead) · **Task:** T-0516, T-0499
+- **Decision:** T-0516 is added and must be done before the first release, with an end-to-end test that
+  starts from an empty database and uses only the product.
+- **Why:** the self-hosted setup creates a tenant and an owner but no company, and no product code
+  inserts one. DL-0465 noted it and it was never made a release condition. All tests and screenshots so
+  far start from seeded companies, so none could show it.
+- **Consequence:** T-0508 waits. Further gaps found by that test become release conditions too.
