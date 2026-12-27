@@ -9035,6 +9035,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: accounting review 1 B1, M5, M6, minors 1, 2, 3, 4, 7; coordinator: "the e2e test goes through the real API".
 - Alternatives: drop G7/G18 from the form (rejected by the review: stored raw figures are not what a BAS shows); a fake that validates bodies (rejected: it would drift from the API).
 - ADR: ADR-0140 A11 · Status: accepted
+- Superseded in part: label check and label carry-over superseded by DL-1807 and DL-1808 (ADR-0140 A13).
 
 ### DL-1785 — T-0464 review 1: only an explicit answer settles a warning; the order check uses the first claim; model extended
 - Date: 2026-12-25 · By: claude · Task: T-0464 · Category: accounting
@@ -9042,3 +9043,18 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: accounting review 1 M1, M2, M3, minor 6, minor 8 and the coordinator's decisions.
 - Alternatives: any statement settles (rejected: M3, a typo correction cleared a real warning); a per-decrease answer radio group with three states (rejected for now: two ticks are enough and keyboard-friendly).
 - ADR: ADR-0140 A11 · Status: accepted
+- Superseded in part: minor 5 part superseded by DL-1807 (ADR-0140 A13 R26).
+
+### DL-1807 — T-0464 re-review 2: GST compared as 1A less 1B with both remedies; a later BAS's correction of an earlier BAS is recorded with it; one table for T-0464 and T-0465
+- Date: 2026-12-27 · By: claude · Task: T-0464 · Category: accounting
+- Decision: ADR-0140 A13 R23a and R26 (supersede the label check of DL-1784 and the minor 5 part of DL-1785). STATEMENT_LABELS_DIFFER compares 1A less 1B (a label not entered is nil) with LedgerForce's figures plus the record's included corrections; the text gives the amount, over-paid or under-paid, "If the BAS as lodged was wrong" (report it less or more on a later BAS and record it there, or revise) and "If LedgerForce's figures are wrong" (correct this record), and that G and W labels are not compared. Statements take `corrections` (`double_claim` paid back with its GST; `labels`, signed) stored in `app.bas_lodgement_included_correction` (migration 0121, unmerged, edited in place: FK to the statement, which declares `correction_count`; guard and deferred completeness as for label rows; immutable; RLS ENABLE+FORCE; cross-tenant suite); later label corrections settle the earlier BAS's difference; paybacks settle a double claim on both BASs. The same table carries T-0465's `entry:`/`allocation:` items (amount NULL), so T-0465 uses one mechanism instead of its own `bas_lodgement_included_change`. A property test (`bas-advice.prop.db.test.ts`) follows every advice text with an amount and asserts its warning ends. API `corrections`, `correction_sources`; form fieldset; real-API e2e.
+- Why: accounting re-review 2 R1, R2, m3 and the coordinator: "compare 1A less 1B", "a person states that a later BAS paid the double claim back", "do not make two mechanisms for one idea".
+- Alternatives: compare each label with a 1B allowance (rejected: still accuses a correct BAS); a separate paid-back table (rejected: T-0465 needs the same idea); an xmin-bound guard (rejected: the cross-tenant positive control cannot insert, and it differed from the statement-row pattern).
+- ADR: ADR-0140 A13 · Status: accepted
+
+### DL-1808 — T-0464 re-review 2: one claimer check before any "add"; revisions settle by their remedy; answers and labels across versions; later BASs told
+- Date: 2026-12-27 · By: claude · Task: T-0464 · Category: accounting
+- Decision: ADR-0140 A13 R27, R24a, R28, R29 (supersede DL-1784's revision-order check and the carry-over of labels in DL-1784). `claimersOf` (effective records, first lodged first) is asked before the stored-claim "add … to 1B" text and gives the claimers for the "may be claimed twice" text: a decrease another record claims is never to be added; DECREASE_CLAIMED_TWICE names each claimer ("If the BAS for … did not claim it, correct its record") and offers paying back on a later BAS. REVISIONS_OUT_OF_ORDER looks only at the effective version against earlier recorded revisions and ends with `latest_confirmed` (new statement column, revision only). A correction without `checked`/`corrections` keeps the corrected version's; only a correction keeps labels when none are given. A BAS not yet lodged after all claimers of an open double claim shows it; a BAS not yet lodged that would carry a decrease a later BAS's record claims says so (CLAIMED_IN_ANOTHER_BAS), unless a stored-claim warning there questions that claim. Answered, not built: a label difference is not repeated on later BASs (it would prepare every earlier lodged BAS on every page; its own text names the later BAS as the remedy). m6 (0121 shared with T-0499) is renumbered by the coordinator at merge.
+- Why: accounting re-review 2 R3, R4, m1, m2, m4, m5, m6.
+- Alternatives: suppress "add" only on the BAS that claimed it (rejected: R3 showed October repeating it); keep the pairwise revision check (rejected: R4, it outlives its remedy).
+- ADR: ADR-0140 A13 · Status: accepted

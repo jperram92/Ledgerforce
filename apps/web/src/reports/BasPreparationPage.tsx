@@ -820,6 +820,9 @@ function StatementForm({
         <p className="admin-note">
           As shown on the BAS: whole dollars or dollars and cents, no negative figures. Leave a
           label empty if you do not have it.
+          {kind === 'correction'
+            ? ' A correction with every label empty keeps the labels already recorded.'
+            : ' With every label empty, no labels are recorded for this version.'}
         </p>
         <div className="bas-statement-labels">
           {LABEL_NAMES.map(([code, name]) => (
