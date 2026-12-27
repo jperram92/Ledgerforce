@@ -487,6 +487,8 @@ describe('SS-PLAT-571 the decision is bound to the recipient shown; a failed req
     held = await createPostedInvoiceFixture('01900000-0000-7000-8000-000000509003', {
       tdb: hist.f.tdb,
     });
+    // A legacy PDF needs review only once the company has remittance accounts (as `leg`).
+    await addRemittanceAccounts(held, kms);
     const content = Buffer.from('%PDF-1.7\nlegacy held\n%%EOF');
     await held.f.inTenant((trx) =>
       trx
@@ -549,6 +551,11 @@ describe('SS-PLAT-571 the decision is bound to the recipient shown; a failed req
       email_recipients_digest: 'not-a-digest',
     });
     expect(bad.status).toBe(400);
+    // Sending the held email without saying to whom is refused the same way.
+    const missing = await decideHeld({ ...reissueBody(v.digest), email_sends: true });
+    expect(missing.status).toBe(409);
+    expect(await missing.json()).toMatchObject({ error: 'review_recipient_changed' });
+    expect(await requests()).toEqual([]);
     const again = await viewOf();
     expect(again.email.to).toEqual(['n•••@acme.example']);
     const ok = await decideHeld({
@@ -565,6 +572,16 @@ describe('SS-PLAT-571 the decision is bound to the recipient shown; a failed req
   });
 
   it('SS-PLAT-571 while the request’s failure is open the view names the Sync issue to retry; once ignored, the review is no longer pending', async () => {
+    // Self-contained when run alone: the decision of the test above, if it did not run.
+    if ((await requests()).length === 0) {
+      const v = await viewOf();
+      const r = await decideHeld({
+        ...reissueBody(v.digest),
+        email_sends: true,
+        email_recipients_digest: v.email.recipients_digest,
+      });
+      expect(r.status).toBe(201);
+    }
     const [request] = await requests();
     const { rows } = await held.f.admin.query<{ id: string }>(
       `INSERT INTO app.sync_issue

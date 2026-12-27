@@ -35,7 +35,10 @@
  *     X-LedgerForce-Version-Status; the version in force is served by /pdf only (404 here).
  *   GET|POST /ar/invoices/:id/pdf/review?company_id= — a person's review of a legacy PDF (DL-1712):
  *     ar.invoice.pdf_review (step-up through STEP_UP_PERMISSIONS); the POST needs an
- *     Idempotency-Key, is audited and replays with the same key.
+ *     Idempotency-Key, is audited and replays with the same key. T-0508 (DL-1801): the view adds
+ *     `email.recipients_digest` and `pending_issue_id`; a reissue that sends the held email carries
+ *     `email_recipients_digest` (400 when malformed; 409 review_recipient_changed when missing or
+ *     when the recipients changed since the page was shown).
  */
 import {
   BadRequestException,
@@ -207,9 +210,18 @@ const reviewPageView = (v: InvoiceReviewView) => ({
   email_held: v.emailHeld,
   // Security review 1 (DL-1736..DL-1738): what a reissue does about the email (masked
   // recipients), what is owed, and whether this person may decide now.
-  email: { sends: v.email.sends, reason: v.email.reason, to: v.email.to, cc: v.email.cc },
+  // T-0508 R-3 (DL-1801): `recipients_digest` binds a decision to send to the recipients shown.
+  email: {
+    sends: v.email.sends,
+    reason: v.email.reason,
+    to: v.email.to,
+    cc: v.email.cc,
+    recipients_digest: v.email.recipientsDigest,
+  },
   amounts: { total: v.amounts.total, owed: v.amounts.owed },
   pending: v.pending,
+  // T-0508 R-1 (DL-1801): the open Sync issue a person retries for a pending decision to run.
+  pending_issue_id: v.pendingIssueId,
   mismatch_by_you: v.mismatchByViewer,
   reissue_allowed: v.reissueAllowed,
   latest_review: v.latestReview ? reviewView(v.latestReview) : null,
@@ -227,6 +239,7 @@ const REVIEW_REFUSALS: Record<string, { status: 404 | 409 | 422; error: string }
   NEEDS_ANOTHER_PERSON: { status: 409, error: 'review_needs_another_person' },
   PENDING: { status: 409, error: 'review_pending' },
   EMAIL_CHANGED: { status: 409, error: 'review_email_changed' },
+  RECIPIENT_CHANGED: { status: 409, error: 'review_recipient_changed' },
 };
 const reviewRefusal = (e: unknown): never => {
   if (e instanceof RenditionReviewRefused) {
@@ -247,6 +260,7 @@ interface ReviewBody {
   buyerMatches: boolean;
   linesMatch: boolean;
   emailPromised: boolean;
+  emailRecipientsDigest: string | null;
 }
 const reviewBody = (b: unknown): ReviewBody => {
   const o = (typeof b === 'object' && b !== null ? b : {}) as Record<string, unknown>;
@@ -262,6 +276,16 @@ const reviewBody = (b: unknown): ReviewBody => {
   for (const f of ['seller_matches', 'buyer_matches', 'lines_match', 'email_sends']) {
     if (typeof o[f] !== 'boolean') throw bad(f);
   }
+  // T-0508 R-3 (DL-1801): the recipients digest the page showed; required to send a held email.
+  const recipients = o.email_recipients_digest;
+  if (
+    recipients !== undefined &&
+    recipients !== null &&
+    (typeof recipients !== 'string' || !/^[0-9a-f]{64}$/.test(recipients))
+  )
+    throw bad('email_recipients_digest');
+  // Missing while the held email would be sent: the module refuses it (RECIPIENT_CHANGED), after
+  // the EMAIL_CHANGED check, so a page that promised wrongly hears that first.
   return {
     outcome: o.outcome,
     digest: o.digest,
@@ -270,6 +294,7 @@ const reviewBody = (b: unknown): ReviewBody => {
     buyerMatches: o.buyer_matches === true,
     linesMatch: o.lines_match === true,
     emailPromised: o.email_sends === true,
+    emailRecipientsDigest: typeof recipients === 'string' ? recipients : null,
   };
 };
 
