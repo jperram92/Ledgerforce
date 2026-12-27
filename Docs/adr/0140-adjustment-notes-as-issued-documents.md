@@ -727,6 +727,7 @@ require a statement of the lodged figures by calling `recordLodgedBasStatement` 
 ## Amendment A11 (2026-12-25, T-0464 accounting review 1): record what was really lodged, and warn until it is dealt with
 
 Status: **Accepted** (category accounting, DL-0263 delegation; DL-1783, DL-1784, DL-1785).
+Superseded in part by A13 (R23's label check, R24's order check, the minor 5 consequence).
 Supersedes A10 where they differ: R19 (the one-claim rule), R20 (what settles the warning) and the
 ALREADY_CLAIMED consequence. R18, R21 and R22 stand.
 Source: T-0464 accounting review 1 (`.agent/evidence/T-0464/accounting-review-1.md`: B1, B2, M1 to
@@ -789,3 +790,69 @@ claimed by the earlier BAS (minor 5, documented; a field for it would be a new c
 | The form's 14 labels, answers, ATO confirmation over HTTP; audit entry with labels | `apps/api/src/tax/bas.db.test.ts` (SS-PLAT-560) | `pnpm test:api-db` |
 | The page against the real API (no fake): form accepted, versions with labels, revision confirmation | `tests/e2e/web/bas-lodged-statement-real-api.spec.ts` (SS-PLAT-560, SS-PLAT-562) | Playwright |
 | Model: statements record double claims and claims of earlier unrecorded periods; answers; twice invariant | `packages/modules/ar/src/bas-history.model.prop.db.test.ts` (SS-PLAT-482) | `pnpm test:db` |
+
+## Amendment A13 (2026-12-27, T-0464 accounting re-review 2): a warning ends when its own remedy is followed
+
+Status: **Accepted** (category accounting, DL-0263 delegation; DL-1807, DL-1808).
+Supersedes A11 where they differ: R23's label check (1A and 1B one by one) and the minor 5
+consequence ("no field of its own"); R24's order check. A11 R19a, R19b, R20a, R24 (the ATO
+confirmation) and R25 stand. A12 is reserved for T-0465 (changes to a lodged period after
+lodgement), which uses the correction table of this amendment.
+Source: T-0464 accounting re-review 2 (`.agent/evidence/T-0464/accounting-review-2.md`: R1 to R4,
+m1 to m6); RQ-0257 (correction limits stay open questions).
+
+**Context.** Re-review 2 found warnings that accused a correct BAS (R1, R3), a correct remedy that
+could not be recorded (R2, the A11 minor 5 consequence) and a warning that outlived its remedy
+(R4).
+
+**Rule.** A warning ends when its own remedy has been followed, and a correct BAS that followed
+LedgerForce's advice never warns.
+
+**Decision.**
+- R23a (R1, m3; supersedes R23's check). STATEMENT_LABELS_DIFFER compares the GST entered as lodged,
+  1A less 1B (a label not entered is nil), with LedgerForce's 1A less 1B for the record's claims
+  plus the corrections of earlier BASs the record includes. A difference of a dollar or more warns
+  with the amount and the direction (over-paid or under-paid), and both remedies: if the BAS as
+  lodged was wrong, report that amount less GST (over-paid: a credit error) or more GST (under-paid:
+  a debit error, where the ATO allows; ask the registered tax or BAS agent) on a later BAS and record
+  it with that BAS, or revise this BAS and record the revision; if LedgerForce's figures are wrong,
+  correct this record. The text says the G and W labels are not compared. A later BAS's label
+  correction for this BAS settles the difference it covers.
+- R26 (R2; supersedes A11's minor 5 consequence). A statement may include corrections of earlier
+  lodged BASs of the company: `double_claim` (a decrease the earlier BAS's record claims, paid back
+  with its GST) and `labels` (a GST difference of the earlier BAS's labels, signed: positive is more
+  GST on this BAS). They are stored with that statement in `app.bas_lodgement_included_correction`
+  (the statement declares how many; immutable; RLS; audited with the statement) and post nothing.
+  A double claim is open while its claims less its paybacks are two or more. One table serves
+  T-0465's changes to a lodged period too (item keys `entry:` and `allocation:`): one mechanism for
+  "a later BAS dealt with an earlier BAS's GST".
+- R27 (R3). Before any text tells the preparer to add or claim a decrease, it asks whether another
+  effective record claims it (`claimersOf`, the one function every such text uses). If one does,
+  nothing is to be added: a second claim is DECREASE_CLAIMED_TWICE, whose text names each claimer:
+  "If the BAS for … did not claim it, correct its record."
+- R24a (R4; supersedes R24's order check). REVISIONS_OUT_OF_ORDER warns only while the effective
+  version is a revision with an earlier revision day than a revision recorded before it, and not
+  confirmed by the preparer as the latest the ATO holds (`latest_confirmed`, revision only).
+  Recording the later revision again, or this one again as the latest, ends it.
+- R28 (m1, m2). A correction without `checked` or `corrections` keeps those of the version it
+  corrects; only a correction keeps earlier labels when none are given (an entered statement or a
+  revision without labels stores none).
+- R29 (m4, m5). A BAS not yet lodged after every claimer of an open double claim shows
+  DECREASE_CLAIMED_TWICE with the pay-back remedy. A BAS not yet lodged that would carry a decrease
+  a later BAS's record claims says so (CLAIMED_IN_ANOTHER_BAS), unless a stored-claim warning on it
+  already questions that claim. A label difference stays on the lodged BAS it concerns (its text
+  names the later BAS as the remedy); listing it on every later BAS would prepare every earlier BAS
+  (answered, DL-1808).
+
+**Consequences.** Journals and goldens are unchanged; nothing posts. The statement API takes
+`corrections` and `latest_confirmed`; the preparation of a lodged BAS lists `correction_sources`.
+A property test follows every advice text that gives an amount and asserts the warning ends. m6
+(migration `ar_bas_lodgement_statement` shared a number with T-0499) is settled at merge: it is 0122 after T-0500 took 0121.
+
+| Covered by | Test | Command |
+|---|---|---|
+| R23a net comparison, amount, direction, both remedies end it; R26 pay back settles both BASs; R27 one claimer per text; R24a remedies end it; R28; R29 | `packages/modules/ar/src/bas-lodged-statement-rereview2.db.test.ts` (SS-PLAT-560, 561, 562) | `pnpm test:db` |
+| Every amount advice followed literally leaves no warning (property, fixed seed, every kind) | `packages/modules/ar/src/bas-advice.prop.db.test.ts` (SS-PLAT-560) | `pnpm test:db` |
+| Correction rows: only with their statement, never changed; cross-tenant isolation | same file; `packages/db/src/rls.db.test.ts` | `pnpm test:db` |
+| `corrections`, `latest_confirmed`, `correction_sources` over HTTP, audited | `apps/api/src/tax/bas.db.test.ts` (SS-PLAT-561/562) | `pnpm test:api-db` |
+| The form records October's correction of September against the real API | `tests/e2e/web/bas-lodged-statement-real-api.spec.ts` (SS-PLAT-560) | Playwright |

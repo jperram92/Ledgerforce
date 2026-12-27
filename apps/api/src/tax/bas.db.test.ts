@@ -690,4 +690,68 @@ describe('SS-PLAT-534: a lodgement statement is recorded over HTTP [T-0464]', ()
       ato_reference: 'R-77',
     });
   });
+  it('SS-PLAT-561/562: corrections of an earlier BAS and a revision confirmed as the latest are recorded and audited [T-0464 re-review 2 R1, R2, R4]', async () => {
+    const oct = await json(await prepare('from=2026-10-01&to=2026-10-31'));
+    const lodgementId = String((oct['snapshot'] as Record<string, unknown>)['lodgement_id']);
+    const sep = await json(await prepare('from=2026-09-01&to=2026-09-30'));
+    const sepId = String((sep['lodgement'] as Record<string, unknown>)['lodgement_id']);
+    // The form lists the earlier lodged BASs it can correct, latest first.
+    expect((oct['correction_sources'] as Record<string, unknown>[])[0]).toMatchObject({
+      lodgement_id: sepId,
+      from: '2026-09-01',
+      to: '2026-09-30',
+    });
+    const path = `/tax/bas/lodgements/${lodgementId}/statements`;
+    const post = (b: Record<string, unknown>) =>
+      call('POST', path, 'accountant', {
+        body: { company_id: f.companyId, claimed: [], ...b },
+      });
+    const correction = { kind: 'labels', source_lodgement_id: sepId, amount: '-10.00' };
+    expect((await post({ kind: 'entered', reason: 'x', corrections: 'all' })).status).toBe(400);
+    expect(
+      (await post({ kind: 'entered', reason: 'x', corrections: [{ kind: 'rewrite' }] })).status,
+    ).toBe(400);
+    const self = await post({
+      kind: 'entered',
+      reason: 'x',
+      corrections: [{ ...correction, source_lodgement_id: lodgementId }],
+    });
+    expect(self.status).toBe(422);
+    expect((await json(self))['error']).toBe('INVALID_STATEMENT');
+    const ok = await post({
+      kind: 'entered',
+      reason: 'September over-reported 1A by $10.00',
+      labels: { '1A': '190.00' },
+      corrections: [correction],
+    });
+    expect(ok.status).toBe(201);
+    const s = await json(ok);
+    expect(s['corrections']).toEqual([
+      { kind: 'labels', source_lodgement_id: sepId, amount: '-10.0000' },
+    ]);
+    const audit = await f.admin.query<{ after: Record<string, unknown> }>(
+      `SELECT after FROM audit.audit_log WHERE entity_type = 'bas_lodgement_statement' AND tenant_id = $1 AND entity_id = $2`,
+      [f.tenantId, s['snapshot_id']],
+    );
+    expect(audit.rows[0]?.after).toMatchObject({
+      corrections: [{ kind: 'labels', source_lodgement_id: sepId, amount: '-10.0000' }],
+    });
+    expect((await post({ kind: 'entered', reason: 'x', latest_confirmed: true })).status).toBe(422);
+    expect((await post({ kind: 'entered', reason: 'x', latest_confirmed: 'yes' })).status).toBe(
+      400,
+    );
+    const latest = await post({
+      kind: 'revision',
+      revised_on: '2026-11-30',
+      reason: 'The ATO holds this revision as the latest',
+      lodged_with_ato: true,
+      latest_confirmed: true,
+    });
+    expect(latest.status).toBe(201);
+    const r = await json(latest);
+    expect(r).toMatchObject({ origin: 'revision', latest_confirmed: true });
+    expect((r['history'] as Record<string, unknown>[]).at(-1)).toMatchObject({
+      latest_confirmed: true,
+    });
+  });
 });

@@ -1,4 +1,4 @@
--- 0122 — Changes to a lodged BAS period after lodgement (T-0465, RQ-0268, ADR-0140 amendment A12,
+-- 0123 — Changes to a lodged BAS period after lodgement (T-0465, RQ-0268, ADR-0140 amendment A12,
 -- DL-1798..DL-1800). Owners: packages/modules/tax (the stored inputs, written by
 -- recordBasLodgement) and packages/modules/ar (answers and included changes). Forward-only and
 -- additive: no existing table is changed.
@@ -15,8 +15,10 @@
 -- * app.bas_lodged_change_answer: append-only answers, one row per change and answer; the latest
 --   per change counts. `included_later` names a later BAS period (not yet lodged when answered);
 --   `revised` names a revision statement of the lodged BAS.
--- * app.bas_lodgement_included_change: the changes of earlier lodged periods that a BAS record
---   (snapshot or statement version) included, stored with that record in its transaction.
+-- * The changes of earlier lodged periods that a BAS record includes are NOT a table here: they
+--   are rows of app.bas_lodgement_included_correction (migration `ar_bas_lodgement_statement`,
+--   T-0464) with item_key 'entry:<uuid>' or 'allocation:<uuid>' and amount NULL, stored with a
+--   lodgement statement that counts them (coordinator, T-0464 merge: one design for both).
 -- * Not ledger tables: nothing posts. Immutable (UPDATE/DELETE raise, also for the owner),
 --   tenant-owned with RLS ENABLE + FORCE and tenant_isolation; lf_app SELECT and INSERT only.
 -- * Every function pins search_path (pg_catalog first, pg_temp last).
@@ -88,7 +90,7 @@ BEGIN
 END
 $$;
 COMMENT ON FUNCTION app.bas_lodgement_input_guard() IS
-  'Inputs of a lodged BAS: only in its recording transaction, at most the declared counts (T-0465, migration 0122).';
+  'Inputs of a lodged BAS: only in its recording transaction, at most the declared counts (T-0465, migration `ar_bas_lodged_period_changes`).';
 CREATE TRIGGER bas_lodgement_input_set_guard BEFORE INSERT ON app.bas_lodgement_input_set
   FOR EACH ROW EXECUTE FUNCTION app.bas_lodgement_input_guard();
 CREATE TRIGGER bas_lodgement_input_guard BEFORE INSERT ON app.bas_lodgement_input
@@ -116,7 +118,7 @@ BEGIN
 END
 $$;
 COMMENT ON FUNCTION app.bas_lodgement_input_complete() IS
-  'Deferred: an input set commits only with exactly the rows it declares (T-0465, migration 0122).';
+  'Deferred: an input set commits only with exactly the rows it declares (T-0465, migration `ar_bas_lodged_period_changes`).';
 CREATE CONSTRAINT TRIGGER bas_lodgement_input_complete
   AFTER INSERT ON app.bas_lodgement_input_set
   DEFERRABLE INITIALLY DEFERRED
@@ -153,57 +155,11 @@ CREATE INDEX bas_lodged_change_answer_lookup
 COMMENT ON TABLE app.bas_lodged_change_answer IS
   'A person''s answer to a change of a lodged BAS period (T-0465, ADR-0140 A12): included in a named later BAS, or the BAS revised. Append-only; the latest per change counts.';
 
-CREATE TABLE app.bas_lodgement_included_change (
-  tenant_id           uuid NOT NULL DEFAULT nullif(current_setting('app.tenant_id', true), '')::uuid
-                      REFERENCES app.tenant (id),
-  company_id          uuid NOT NULL,
-  lodgement_id        uuid NOT NULL,
-  record_id           uuid NOT NULL,
-  source_lodgement_id uuid NOT NULL,
-  change_key          text NOT NULL CHECK (change_key ~ '^(entry|allocation):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'),
-  PRIMARY KEY (tenant_id, record_id, source_lodgement_id, change_key),
-  CHECK (source_lodgement_id <> lodgement_id),
-  FOREIGN KEY (tenant_id, company_id) REFERENCES app.company (tenant_id, id),
-  FOREIGN KEY (tenant_id, company_id, lodgement_id)
-    REFERENCES app.bas_lodgement (tenant_id, company_id, id),
-  FOREIGN KEY (tenant_id, company_id, source_lodgement_id)
-    REFERENCES app.bas_lodgement (tenant_id, company_id, id)
-);
-COMMENT ON TABLE app.bas_lodgement_included_change IS
-  'A change of an earlier lodged period that a BAS record version included (T-0465, ADR-0140 A12). Immutable; stored only with that version.';
-
--- Included rows only with their record version, in its transaction.
-CREATE FUNCTION app.bas_lodgement_included_change_guard() RETURNS trigger
-  LANGUAGE plpgsql
-  SET search_path = pg_catalog, pg_temp
-AS $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM app.bas_lodgement_snapshot s
-     WHERE s.tenant_id = NEW.tenant_id AND s.id = NEW.record_id
-       AND s.lodgement_id = NEW.lodgement_id AND s.xmin = pg_current_xact_id()::xid
-    UNION ALL
-    SELECT 1 FROM app.bas_lodgement_statement t
-     WHERE t.tenant_id = NEW.tenant_id AND t.id = NEW.record_id
-       AND t.lodgement_id = NEW.lodgement_id AND t.xmin = pg_current_xact_id()::xid) THEN
-    RAISE EXCEPTION 'included changes are stored only with their record version %', NEW.record_id
-      USING ERRCODE = 'check_violation';
-  END IF;
-  RETURN NEW;
-END
-$$;
-COMMENT ON FUNCTION app.bas_lodgement_included_change_guard() IS
-  'Included changes: only with the record version that includes them, in its transaction (T-0465, migration 0122).';
-CREATE TRIGGER bas_lodgement_included_change_guard BEFORE INSERT ON app.bas_lodgement_included_change
-  FOR EACH ROW EXECUTE FUNCTION app.bas_lodgement_included_change_guard();
-
 CREATE TRIGGER bas_lodgement_input_set_immutable BEFORE UPDATE OR DELETE ON app.bas_lodgement_input_set
   FOR EACH ROW EXECUTE FUNCTION app.sod_never_changed();
 CREATE TRIGGER bas_lodgement_input_immutable BEFORE UPDATE OR DELETE ON app.bas_lodgement_input
   FOR EACH ROW EXECUTE FUNCTION app.sod_never_changed();
 CREATE TRIGGER bas_lodged_change_answer_immutable BEFORE UPDATE OR DELETE ON app.bas_lodged_change_answer
-  FOR EACH ROW EXECUTE FUNCTION app.sod_never_changed();
-CREATE TRIGGER bas_lodgement_included_change_immutable BEFORE UPDATE OR DELETE ON app.bas_lodgement_included_change
   FOR EACH ROW EXECUTE FUNCTION app.sod_never_changed();
 
 ALTER TABLE app.bas_lodgement_input_set ENABLE ROW LEVEL SECURITY;
@@ -223,14 +179,5 @@ ALTER TABLE app.bas_lodged_change_answer FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON app.bas_lodged_change_answer
   USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
-
-ALTER TABLE app.bas_lodgement_included_change ENABLE ROW LEVEL SECURITY;
-ALTER TABLE app.bas_lodgement_included_change FORCE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON app.bas_lodgement_included_change
-  USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
-  WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
-
-GRANT SELECT, INSERT ON app.bas_lodgement_input_set TO lf_app;
 GRANT SELECT, INSERT ON app.bas_lodgement_input TO lf_app;
 GRANT SELECT, INSERT ON app.bas_lodged_change_answer TO lf_app;
-GRANT SELECT, INSERT ON app.bas_lodgement_included_change TO lf_app;

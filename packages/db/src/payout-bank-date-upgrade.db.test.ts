@@ -91,6 +91,16 @@ describe('SS-PLAT-542 the bank-date migration on a database with bank accounts [
       [B],
     );
     expect(zone.rows).toEqual([{ statement_timezone: 'Australia/Sydney' }]);
+    // T-0500 (0121, SS-PLAT-558): an existing account keeps Sydney and is not confirmed; nothing
+    // changes by itself.
+    const confirmed = await tdb.admin.query(
+      `SELECT statement_timezone_set_by, statement_timezone_confirmed_at FROM app.bank_account
+        WHERE id = $1`,
+      [B],
+    );
+    expect(confirmed.rows).toEqual([
+      { statement_timezone_set_by: null, statement_timezone_confirmed_at: null },
+    ]);
     const col = await tdb.admin.query<{ data_type: string; is_nullable: string }>(
       `SELECT data_type, is_nullable FROM information_schema.columns
         WHERE table_schema = 'app' AND table_name = 'stripe_payout_failure' AND column_name = 'failed_at'`,

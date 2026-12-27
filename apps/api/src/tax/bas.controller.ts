@@ -17,7 +17,9 @@
  *   stores the snapshot of what was lodged; the response adds `snapshot` and `warnings` (late or
  *   backdated record, attribution differences, earlier periods without a record). A late record is
  *   accepted with warnings, never refused. The preparation adds `snapshot`,
- *   `confirmation_candidates` and `lodged_bas_warnings`.
+ *   `confirmation_candidates` and `lodged_bas_warnings`; since T-0460 (DL-1791) `waiting_for_notes`
+ *   (earlier decreases still waiting for an adjustment note, with their period, `party_name` and
+ *   `claimed_now_in` {from, to} or null), its total and `waiting_notice` (cash basis).
  * - `POST /tax/bas/lodgements/:id/confirmation {company_id, claimed: [{source_type, source_id}]}`
  *   (tax.bas.prepare, Idempotency-Key, audited; T-0457, DL-1636): `confirmLodgedBasDecreases` for a
  *   lodgement recorded without a snapshot. 201 when stored; 200 with `replayed` when the same
@@ -40,6 +42,13 @@
  *   statements have no ALREADY_CLAIMED. `snapshot` adds `label_form`, `presented_labels`,
  *   `lodged_with_ato`, `ato_reference`, `checked` per decrease, and labels per version in
  *   `history`. The audit entry carries the labels, the claims and the answers.
+ *   Re-review 2 (ADR-0140 A13, DL-1807): `corrections: [{kind: 'labels', source_lodgement_id,
+ *   amount} | {kind: 'double_claim', source_lodgement_id, source_type, source_id, amount}]` (GST
+ *   of an earlier lodged BAS this BAS reported: signed for labels, positive is more GST; a double
+ *   claim paid back with its GST) and, for a revision, `latest_confirmed`. `snapshot` and the
+ *   audit entry add `corrections` and `latest_confirmed` (and history `latest_confirmed`). The
+ *   preparation of a lodged BAS adds `correction_sources`: the earlier lodged BASs (latest
+ *   first) with the decreases each record claims.
  *
  * Money in responses is a decimal string ("100.0000").
  */
@@ -61,8 +70,10 @@ import {
 import {
   confirmLodgedBasDecreases,
   lodgedBasStatementCandidates,
+  lodgedBasCorrectionSources,
   LodgedBasError,
   recordLodgedBasStatement,
+  type CorrectionInput,
   prepareSingleSupplyBas,
   recordLodgedBas,
   type LodgedBasSnapshot,
@@ -148,6 +159,19 @@ const SOURCE_TYPES: readonly string[] = [
   'single_supply_variation',
 ];
 
+const correctionView = (c: LodgedBasSnapshot['corrections'][number]) =>
+  c.kind === 'labels'
+    ? { kind: c.kind, source_lodgement_id: c.sourceLodgementId, amount: c.amount }
+    : c.kind === 'double_claim'
+      ? {
+          kind: c.kind,
+          source_lodgement_id: c.sourceLodgementId,
+          source_type: c.sourceType,
+          source_id: c.sourceId,
+          amount: c.amount,
+        }
+      : { kind: c.kind, source_lodgement_id: c.sourceLodgementId, source_id: c.sourceId };
+
 const snapshotView = (s: LodgedBasSnapshot) => ({
   snapshot_id: s.snapshotId,
   lodgement_id: s.lodgementId,
@@ -158,6 +182,9 @@ const snapshotView = (s: LodgedBasSnapshot) => ({
   presented_labels: s.presentedLabels,
   lodged_with_ato: s.lodgedWithAto,
   ato_reference: s.atoReference,
+  // T-0464 re-review 2 (ADR-0140 A13): corrections of earlier BASs; revision confirmed latest.
+  latest_confirmed: s.latestConfirmed,
+  corrections: s.corrections.map(correctionView),
   decreases: s.decreases.map((d) => ({
     source_type: d.sourceType,
     source_id: d.sourceId,
@@ -190,6 +217,7 @@ const snapshotView = (s: LodgedBasSnapshot) => ({
     presented_labels: h.presentedLabels,
     lodged_with_ato: h.lodgedWithAto,
     ato_reference: h.atoReference,
+    latest_confirmed: h.latestConfirmed,
   })),
 });
 
@@ -259,6 +287,21 @@ function preparationView(p: SingleSupplyBasPreparation) {
       claimed_in: m.claimedIn ? { from: m.claimedIn.from, to: m.claimedIn.to } : null,
     })),
     lodged_bas_warnings: p.lodgedBasWarnings.map(lodgedWarningView),
+    // T-0460 (RQ-0267, DL-1791): earlier decreases still waiting for their adjustment note.
+    waiting_for_notes: p.waitingForNotes.map((m) => ({
+      ...decreaseView(m),
+      period_from: m.periodFrom,
+      period_to: m.periodTo,
+      lodged_on: m.lodgedOn,
+      claimed_at: m.claimedAt,
+      note_no: m.noteNo,
+      note_issued_on: m.noteIssuedOn,
+      // T-0460 review 1 m3, m1 (DL-1817): the customer, and the record that claims it now.
+      party_name: m.partyName,
+      claimed_now_in: m.claimedNowIn,
+    })),
+    waiting_for_notes_total: totalsView(p.waitingForNotesTotal),
+    waiting_notice: p.waitingNotice,
   };
 }
 
@@ -320,8 +363,22 @@ export class BasController {
     const statementCandidates = p.lodgement
       ? await lodgedBasStatementCandidates(trx, { companyId, lodgementId: p.lodgement.lodgementId })
       : [];
+    // Re-review 2: the earlier lodged BASs a statement can correct.
+    const correctionSources = p.lodgement
+      ? await lodgedBasCorrectionSources(trx, { companyId, lodgementId: p.lodgement.lodgementId })
+      : [];
     return {
       ...preparationView(p),
+      correction_sources: correctionSources.map((c) => ({
+        lodgement_id: c.lodgementId,
+        from: c.from,
+        to: c.to,
+        claimed: c.claimed.map((d) => ({
+          source_type: d.sourceType,
+          source_id: d.sourceId,
+          decrease_tax: d.decreaseTax,
+        })),
+      })),
       statement_candidates: statementCandidates.map((m) => ({
         source_type: m.sourceType,
         source_id: m.sourceId,
@@ -495,6 +552,41 @@ export class BasController {
     const atoReference = b['ato_reference'];
     if (atoReference !== undefined && atoReference !== null && typeof atoReference !== 'string')
       bad('ato_reference must be text', 'INVALID_STATEMENT');
+    // Re-review 2 R4: a revision confirmed as the latest the ATO holds.
+    const latestConfirmed = b['latest_confirmed'];
+    if (
+      latestConfirmed !== undefined &&
+      latestConfirmed !== null &&
+      typeof latestConfirmed !== 'boolean'
+    )
+      bad('latest_confirmed must be true or false', 'INVALID_STATEMENT');
+    // Re-review 2 R1/R2: corrections of earlier lodged BASs this BAS reported.
+    const correctionsIn = b['corrections'];
+    let corrections: CorrectionInput[] | undefined;
+    if (correctionsIn !== undefined && correctionsIn !== null) {
+      if (!Array.isArray(correctionsIn) || correctionsIn.length > 50)
+        bad('corrections must be a list of at most 50', 'INVALID_STATEMENT');
+      corrections = (correctionsIn as unknown[]).map((x): CorrectionInput => {
+        const o = typeof x === 'object' && x !== null ? (x as Record<string, unknown>) : {};
+        const sourceLodgementId = uuid(o['source_lodgement_id'], 'source_lodgement_id');
+        if (typeof o['amount'] !== 'string')
+          bad('a correction amount is a decimal string', 'INVALID_STATEMENT');
+        const amount = o['amount'] as string;
+        if (o['kind'] === 'labels') return { kind: 'labels', sourceLodgementId, amount };
+        if (o['kind'] !== 'double_claim')
+          bad('a correction kind is labels or double_claim', 'INVALID_STATEMENT');
+        const sourceType = o['source_type'];
+        if (typeof sourceType !== 'string' || !SOURCE_TYPES.includes(sourceType))
+          bad(`source_type must be one of ${SOURCE_TYPES.join(', ')}`, 'INVALID_STATEMENT');
+        return {
+          kind: 'double_claim',
+          sourceLodgementId,
+          sourceType: sourceType as string,
+          sourceId: uuid(o['source_id'], 'source_id'),
+          amount,
+        };
+      });
+    }
     const trx = this.tx.get();
     await companyOf(trx, companyId);
     const s = await recordLodgedBasStatement(trx, {
@@ -509,6 +601,8 @@ export class BasController {
       checked,
       ...(typeof lodgedWithAto === 'boolean' ? { lodgedWithAto } : {}),
       ...(typeof atoReference === 'string' && atoReference !== '' ? { atoReference } : {}),
+      ...(typeof latestConfirmed === 'boolean' ? { latestConfirmed } : {}),
+      ...(corrections === undefined ? {} : { corrections }),
       recordedBy: this.authz.userId(),
     }).catch(refusal);
     if (s.replayed) {
@@ -536,6 +630,9 @@ export class BasController {
           .map((d) => ({ source_type: d.sourceType, source_id: d.sourceId })),
         lodged_with_ato: s.lodgedWithAto,
         ato_reference: s.atoReference,
+        // Re-review 2: the corrections of earlier BASs and the latest-revision confirmation.
+        latest_confirmed: s.latestConfirmed,
+        corrections: s.corrections.map(correctionView),
       },
     });
     return { ...snapshotView(s), replayed: false };

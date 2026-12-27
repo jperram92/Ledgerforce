@@ -466,7 +466,7 @@ describe('SS-PLAT-568: a lodged period shows what was lodged and lists the chang
     'a lodgement recorded before LedgerForce stored what it included falls back to the time, listing too much, and says so',
     async () => {
       const { c, aug } = await augustExample();
-      // Test database only: remove the stored inputs, as for a lodgement recorded before 0122.
+      // Test database only: remove the stored inputs, as for a lodgement recorded before migration `ar_bas_lodged_period_changes`.
       const k = await c.f.admin.connect();
       try {
         await k.query('BEGIN');

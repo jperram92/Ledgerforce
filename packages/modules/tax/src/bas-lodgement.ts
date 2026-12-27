@@ -14,7 +14,7 @@
  *   day is ALREADY_LODGED; a different period that overlaps a recorded one is
  *   PERIOD_OVERLAPS_LODGEMENT. Serialised per company on a transaction advisory lock.
  * - The row is immutable (UPDATE/DELETE raise) and tenant-owned (RLS). Nothing posts.
- * - T-0465 (RQ-0268, ADR-0140 A12, migration 0122): in the same transaction, under the fence, it
+ * - T-0465 (RQ-0268, ADR-0140 A12, migration `ar_bas_lodged_period_changes`): in the same transaction, under the fence, it
  *   stores what the period's labels are computed from (`basInputs`), so a later change to the
  *   lodged period is found by what the record did not include, whatever the commit order.
  */

@@ -38,7 +38,28 @@ export interface LodgedBasRecordVersion {
   /** Revision: confirmed by the preparer as lodged with the ATO (review 1 M6). */
   readonly lodgedWithAto: boolean;
   readonly atoReference: string | null;
+  /** Re-review 2 R4: revision checked as the latest the ATO holds. */
+  readonly latestConfirmed: boolean;
 }
+
+/**
+ * Re-review 2 R1/R2 (ADR-0140 A13): GST of an earlier lodged BAS this record says it paid back or
+ * corrected. `amount` is the GST payable this BAS reports for it (positive = more GST).
+ */
+export type IncludedCorrection =
+  | {
+      readonly kind: 'double_claim';
+      readonly sourceLodgementId: string;
+      readonly sourceType: SnapshotDecrease['sourceType'];
+      readonly sourceId: string;
+      readonly amount: string;
+    }
+  | { readonly kind: 'labels'; readonly sourceLodgementId: string; readonly amount: string }
+  | {
+      readonly kind: 'entry' | 'allocation';
+      readonly sourceLodgementId: string;
+      readonly sourceId: string;
+    };
 
 /**
  * How a record's labels are stored (review 1 B1, ADR-0140 A11): `raw`, the signed figures of
@@ -80,6 +101,10 @@ export interface LodgedBasSnapshot {
   readonly lodgedWithAto: boolean;
   readonly atoReference: string | null;
   readonly decreases: readonly SnapshotDecrease[];
+  /** Re-review 2: corrections of earlier lodged BASs this effective record includes. */
+  readonly corrections: readonly IncludedCorrection[];
+  /** Re-review 2 R4: revision checked as the latest the ATO holds. */
+  readonly latestConfirmed: boolean;
   readonly recordedBy: string | null;
   /** ISO 8601. */
   readonly recordedAt: string;
@@ -113,6 +138,32 @@ function presentedOf(
   }
 }
 
+/** A stored correction row as an IncludedCorrection (item keys: migration `ar_bas_lodgement_statement`). */
+export function correctionOf(r: {
+  source_lodgement_id: string;
+  item_key: string;
+  amount: string | null;
+}): IncludedCorrection {
+  const [kind, a, b] = r.item_key.split(':');
+  if (kind === 'decrease') {
+    return {
+      kind: 'double_claim',
+      sourceLodgementId: r.source_lodgement_id,
+      sourceType: a as SnapshotDecrease['sourceType'],
+      sourceId: b ?? '',
+      amount: numeric(r.amount ?? '0'),
+    };
+  }
+  if (kind === 'entry' || kind === 'allocation') {
+    return { kind, sourceLodgementId: r.source_lodgement_id, sourceId: a ?? '' };
+  }
+  return {
+    kind: 'labels',
+    sourceLodgementId: r.source_lodgement_id,
+    amount: numeric(r.amount ?? '0'),
+  };
+}
+
 /** The snapshot of one lodgement of the company, or null when none was stored. */
 export async function lodgedBasSnapshot(
   trx: Trx,
@@ -135,8 +186,10 @@ export async function lodgedBasSnapshot(
       label_form: LabelForm;
       lodged_with_ato: boolean;
       ato_reference: string | null;
+      latest_confirmed: boolean;
     }>`
       SELECT id::text, lodgement_id::text, version, origin, label_form, lodged_with_ato, ato_reference,
+             latest_confirmed,
              to_char(lodged_on, 'YYYY-MM-DD') AS lodged_on,
              to_char(revised_on, 'YYYY-MM-DD') AS revised_on, reason, recorded_by::text,
              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at,
@@ -194,8 +247,17 @@ export async function lodgedBasSnapshot(
     decreaseTax: numeric(r.decrease_tax),
     checked: r.checked,
   }));
+  const corrections = (
+    await sql<{ source_lodgement_id: string; item_key: string; amount: string | null }>`
+      SELECT source_lodgement_id::text, item_key, amount::text
+        FROM app.bas_lodgement_included_correction
+       WHERE company_id = ${companyId}::uuid AND record_id = ${head.id}::uuid
+       ORDER BY source_lodgement_id, item_key`.execute(trx)
+  ).rows.map(correctionOf);
   return {
     snapshotId: head.id,
+    corrections,
+    latestConfirmed: head.latest_confirmed,
     lodgementId: head.lodgement_id,
     origin: head.origin,
     ...headLabels,
@@ -222,6 +284,7 @@ export async function lodgedBasSnapshot(
       ...labelsOf(v),
       lodgedWithAto: v.lodged_with_ato,
       atoReference: v.ato_reference,
+      latestConfirmed: v.latest_confirmed,
     })),
   };
 }

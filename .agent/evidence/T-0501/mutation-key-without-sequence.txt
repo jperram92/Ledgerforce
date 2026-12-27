@@ -1,0 +1,46 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35325
+(node:9908) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-payment-link.db.test.ts (17 tests | 1 failed) 5949ms
+     × SS-PLAT-552 a link deactivated earlier for the same amount is not reused: a new live link with a new key 277ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] > SS-PLAT-552 a link deactivated earlier for the same amount is not reused: a new live link with a new key
+error: duplicate key value violates unique constraint "stripe_payment_link_tenant_id_stripe_id_key"
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:118:28
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ InsertQueryBuilder.execute node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-builder/insert-query-builder.js:1101:24
+ ❯ ensureInvoicePaymentLink packages/connectors/stripe/src/payment-link.ts:150:3
+    148|     key,
+    149|   );
+    150|   await trx
+       |   ^
+    151|     .insertInto('app.stripe_payment_link')
+    152|     .values({
+ ❯ Object.handle packages/connectors/stripe/src/payment-link-handlers.ts:152:11
+ ❯ PostgresConnection.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/dialect/postgres/postgres-driver.js:131:41
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:39:24
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:1057:20
+ ❯ #run node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/single-connection-provider.js:24:16
+ ❯ DefaultQueryExecutor.executeQuery node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-executor/query-executor-base.js:38:28
+ ❯ InsertQueryBuilder.execute node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/query-builder/insert-query-builder.js:1101:24
+ ❯ ensureInvoicePaymentLink packages/connectors/stripe/src/payment-link.ts:150:3
+ ❯ Object.handle packages/connectors/stripe/src/payment-link-handlers.ts:152:11
+ ❯ packages/outbox/src/deliver.ts:222:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 16 passed (17)
+   Start at  01:46:39
+   Duration  9.77s (transform 1.36s, setup 0ms, import 2.48s, tests 5.95s, environment 0ms)
+

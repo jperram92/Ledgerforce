@@ -172,11 +172,21 @@ export const restate = (
     lodgedOn?: string;
     revisedOn?: string;
     labels?: Record<string, string>;
-    /** Decreases the preparer answered (checked against the BAS as lodged); default none. */
+    /** Decreases the preparer answered (checked against the BAS as lodged); default none (a correction keeps the earlier answers). */
     checked?: readonly { sourceId: string }[];
     /** Revision: confirmed as lodged with the ATO (default true for a revision). */
     lodgedWithAto?: boolean;
     atoReference?: string;
+    /**
+     * Re-review 2 R2/R1 (ADR-0140 A13): GST of an earlier BAS this BAS paid back or corrected: a
+     * decrease claimed twice (`double_claim`) or a label difference (`labels`).
+     */
+    corrections?: readonly (
+      | { kind: 'double_claim'; sourceLodgementId: string; sourceId: string; amount: string }
+      | { kind: 'labels'; sourceLodgementId: string; amount: string }
+    )[];
+    /** Re-review 2 R4: the preparer checked that this revision is the latest the ATO holds. */
+    latestConfirmed?: boolean;
   },
 ) =>
   x.f.inTenant((trx) =>
@@ -192,14 +202,35 @@ export const restate = (
       ...(s.lodgedOn === undefined ? {} : { lodgedOn: s.lodgedOn }),
       ...(s.revisedOn === undefined ? {} : { revisedOn: s.revisedOn }),
       ...(s.labels === undefined ? {} : { labels: s.labels }),
-      checked: (s.checked ?? []).map((c) => ({
-        sourceType: 'single_supply_variation',
-        sourceId: c.sourceId,
-      })),
+      // Re-review 2 m1: left out, a correction keeps the answers of the version it corrects.
+      ...(s.checked === undefined
+        ? {}
+        : {
+            checked: s.checked.map((c) => ({
+              sourceType: 'single_supply_variation',
+              sourceId: c.sourceId,
+            })),
+          }),
       ...(s.kind === 'revision' || s.lodgedWithAto !== undefined
         ? { lodgedWithAto: s.lodgedWithAto ?? true }
         : {}),
       ...(s.atoReference === undefined ? {} : { atoReference: s.atoReference }),
+      ...(s.corrections === undefined
+        ? {}
+        : {
+            corrections: s.corrections.map((c) =>
+              c.kind === 'double_claim'
+                ? {
+                    kind: c.kind,
+                    sourceLodgementId: c.sourceLodgementId,
+                    sourceType: 'single_supply_variation' as const,
+                    sourceId: c.sourceId,
+                    amount: c.amount,
+                  }
+                : c,
+            ),
+          }),
+      ...(s.latestConfirmed === undefined ? {} : { latestConfirmed: s.latestConfirmed }),
       recordedBy: x.owner,
     }),
   );
@@ -334,6 +365,35 @@ export async function contractDecreasesAt(
     ids.push(v.variationId);
   }
   return { reference, ids };
+}
+
+/**
+ * T-0464 re-review 2: a sale on `date`: a single-supply contract of `net` (GST exclusive) and a
+ * receipt on the same day (the GST of the whole supply is attributable then).
+ */
+export async function sale(x: History, date: string, net: string): Promise<void> {
+  const n = ++x.seq;
+  const k = await x.f.inTenant((trx) =>
+    createSingleSupplyContract(trx, {
+      companyId: x.f.companyId,
+      partyId: x.acme,
+      reference: `SL-${String(n)}`,
+      contractDate: date,
+      knownNet: net,
+      confirmedBy: x.owner,
+      idempotencyKey: `sl-contract-${String(n)}`,
+    }),
+  );
+  await x.f.inTenant((trx) =>
+    recordSingleSupplyReceipt(trx, {
+      companyId: x.f.companyId,
+      contractId: k.contractId,
+      receiptDate: date,
+      gross: '110.00',
+      depositTo: { accountId: x.f.acct['1010'] ?? '' },
+      idempotencyKey: `sl-${String(n)}-r`,
+    }),
+  );
 }
 
 /** The number of the adjustment note issued for a decrease (re-review 3 Y1). */

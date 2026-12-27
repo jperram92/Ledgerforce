@@ -281,6 +281,51 @@ After the Owner's first sign-in, setup refuses to reissue.
   (`STRIPE_NOT_CONFIGURED`) that a person must retry once a worker has the key, within 23 hours
   of the approval, or cancel. This fails safe (nothing is sent twice or without approval) but
   turns an automatic retry into manual work. A worker without the key logs a warning at start.
+- **Stripe payment links** (T-0501, ADR-0147 amendment 1): with `LF_STRIPE_SECRET_KEY` set on the
+  workers, the invoice email offers a Stripe payment link for the exact amount owed. The same key
+  serves every Stripe feature of LedgerForce, so a restricted key needs the access of every feature
+  you use (T-0501 security re-review N3):
+  - payment links: Payment Links write and read (create, read, switch off); Checkout Sessions write
+    and read (list, read and expire a link's open sessions);
+  - Stripe refunds: Refunds write and read (send a refund, the nightly refund sweep);
+  - the refund and payout sweeps: read access to Events, Balance transactions and Payouts (the
+    worker reads `/v1/events`, `/v1/balance_transactions` and `/v1/payouts`).
+
+  Stripe's names for these permissions in the dashboard are not checked here (its documentation
+  cannot be reached from the build). Confirm a restricted key with a test-mode run before release
+  (release conditions, Stripe test-mode check (h)); a secret key with full access works.
+
+  How the workers behave:
+  - Every worker of this release consumes the queue `outbox.payment_link`, with or without the key.
+  - A worker without the key sends invoice emails without a link, with the other ways to pay.
+  - A worker without the key cannot switch off a link that is no longer valid (after a payment or
+    a credit). It raises a Sync issue (`STRIPE_NOT_CONFIGURED`): set the key on every worker and
+    press Retry. The worker then switches the link off, or records that it is already off, and the
+    issue closes.
+  - A link the key cannot find (made with another Stripe account or mode) raises
+    `LINK_NOT_FOUND_FOR_KEY`: set the key of that account and press Retry.
+  - Ignoring either issue leaves the link payable: the next payment or credit for that company
+    raises a new issue for it. There is never more than one open issue per link.
+  - So give the key to every worker or to none. This is not silent: each link that is still payable
+    shows as a Sync issue.
+  - Before removing the key, remove Stripe from every company's accepted payment methods and wait
+    until the emailed links are switched off.
+
+  **Upgrading to this release, in this order:**
+  1. Run `install-queue` as `lf_migrator` (setup does this) so the queue `outbox.payment_link`
+     exists. The API publishes into it, so it must exist before the new API starts.
+  2. Stop the workers of the earlier release.
+  3. Start the new workers and the new API. Update the API too: an API of the earlier release
+     records receipts and credit notes without the event that switches a stale link off.
+
+  A worker of an earlier release does not take payment-link jobs, so they wait and no email is
+  lost. But a posting event it delivers asks for no payment-link check, so a link it should have
+  switched off stays payable until the next payment or credit for that company.
+
+  **Rolling back to an earlier release** with payment-link jobs still waiting: the earlier workers
+  never take them, and nothing alerts on them (they are kept up to 400 days). An invoice email
+  waiting for its link is then not sent. Before rolling back, let the new workers empty the queue
+  (no job in `outbox.payment_link` in state `created` or `retry`), or roll forward again.
 - **Reachability**: the api container must reach `LF_PUBLIC_URL` (it fetches the OIDC discovery
   document from it). With public DNS this works through your reverse proxy; check with
   `docker compose … exec api node -e "fetch(process.env.LF_PUBLIC_URL+'/realms/ledgerforce').then(r=>console.log(r.status))"`.
@@ -295,6 +340,15 @@ After the Owner's first sign-in, setup refuses to reissue.
   hosted; T-0228).
 - **Updates**: pull the new version, then `up -d --build`. Setup applies new migrations before
   the new api and worker start. Migrations are forward-only.
+  **Deploy the worker before the API** when you run more than one copy of either, or update them
+  one at a time: start every new `worker` first, then the new `api`. A worker older than an event
+  topic completes that topic's events without acting on them (the outbox counts an event without a
+  handler as delivered), so an older worker beside a newer API can drop work silently. Example
+  (T-0500): a bank account's statement time zone change writes events that only a new worker's
+  late-match check reads; change no zone until every worker is new. The nightly Stripe payout sweep
+  rechecks late matches and raises any case missed this way the next night (DL-1806). With
+  `docker compose … up -d --build` on one server, both are replaced together; check that the
+  `worker` container is running the new image before people use new screens.
 - **Hardening in the stack**: every service has `no-new-privileges`; app containers drop all Linux
   capabilities and run read-only as non-root users; images are pinned by digest.
 

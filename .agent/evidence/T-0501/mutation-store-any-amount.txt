@@ -1,0 +1,88 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35713
+(node:8429) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-payment-link.db.test.ts (17 tests | 3 failed) 6970ms
+     × SS-PLAT-552 a link stored for the full amount is never shown after a part payment; a new one for $1,000.00 is 513ms
+     × SS-PLAT-552 an email whose link no longer matches after it was prepared goes out without a link, never for more 357ms
+     × SS-PLAT-553 while Stripe is being called, the invoice-email lock is free and a receipt can be allocated 464ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] > SS-PLAT-552 a link stored for the full amount is never shown after a part payment; a new one for $1,000.00 is
+AssertionError: expected 'Please find attached tax invoice INV-…' not to contain 'https://buy.stripe.com/test_fake1'
+
+- Expected
++ Received
+
+- https://buy.stripe.com/test_fake1
++ Please find attached tax invoice INV-000001 from Harbour Co Pty Ltd.
++ Amount due: $1,000.00, due 19 Nov 2026.
++ Invoice total $1,375.00; payments and credits received $375.00.
++ Pay online: https://buy.stripe.com/test_fake1
++
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:322:24
+    320|     await pay(x, '375.00');
+    321|     const m = await emailed(x, w);
+    322|     expect(m.text).not.toContain(old?.url ?? 'none');
+       |                        ^
+    323|     expect(m.html).not.toContain(old?.url ?? 'none');
+    324|     const all = await rows(x);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] > SS-PLAT-552 an email whose link no longer matches after it was prepared goes out without a link, never for more
+AssertionError: expected 'Please find attached tax invoice INV-…' not to contain 'https://buy.stripe.com/test_fake1'
+
+- Expected
++ Received
+
+- https://buy.stripe.com/test_fake1
++ Please find attached tax invoice INV-000001 from Harbour Co Pty Ltd.
++ Amount due: $1,000.00, due 19 Nov 2026.
++ Invoice total $1,375.00; payments and credits received $375.00.
++ Pay online: https://buy.stripe.com/test_fake1
++
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:347:25
+    345|     expect(w.sender.sent).toHaveLength(1);
+    346|     const m = w.sender.sent[0];
+    347|     expect(m?.text).not.toContain(old?.url ?? 'none');
+       |                         ^
+    348|     expect(m?.text).not.toContain('Pay online');
+    349|     expect(m?.html).toContain('062-000');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-553 a failure or slow answer at Stripe neither stops the email nor holds an invoice lock [T-0501] > SS-PLAT-553 while Stripe is being called, the invoice-email lock is free and a receipt can be allocated
+AssertionError: expected 'Please find attached tax invoice INV-…' not to contain 'Pay online'
+
+- Expected
++ Received
+
+- Pay online
++ Please find attached tax invoice INV-000001 from Harbour Co Pty Ltd.
++ Amount due: $1,000.00, due 19 Nov 2026.
++ Invoice total $1,375.00; payments and credits received $375.00.
++ Pay online: https://buy.stripe.com/test_fake1
++
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:478:40
+    476|     // not show it.
+    477|     expect(w.sender.sent).toHaveLength(1);
+    478|     expect(w.sender.sent[0]?.text).not.toContain('Pay online');
+       |                                        ^
+    479|   }, 60_000);
+    480|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 14 passed (17)
+   Start at  01:46:02
+   Duration  11.89s (transform 2.38s, setup 0ms, import 3.74s, tests 6.97s, environment 0ms)
+

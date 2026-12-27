@@ -212,7 +212,53 @@ export interface BasPreparation {
   lodged_bas_warnings?: LodgedBasWarning[];
   /** T-0464: what a statement for this lodged BAS can list. */
   statement_candidates?: StatementCandidate[];
+  /** T-0464 re-review 2: the earlier lodged BASs a statement can correct, latest first. */
+  correction_sources?: CorrectionSource[];
+  /** T-0460 (DL-1791): earlier decreases still waiting for their note. Optional for older servers. */
+  waiting_for_notes?: WaitingDecrease[];
+  waiting_for_notes_total?: DecreaseTotals;
+  /** T-0460: on the cash basis, the held-note rule is a conservative reading. */
+  waiting_notice?: string | null;
 }
+
+/** An earlier decrease still waiting for its adjustment note (T-0460, RQ-0267). */
+export interface WaitingDecrease extends MissingAdjustmentNote {
+  period_from: string;
+  period_to: string;
+  /** The day that period was recorded as lodged, or null: no lodgement record covers it. */
+  lodged_on: string | null;
+  /** Where it is claimed once the note is held: G1 and 1A, or 1B (`ato_adjustment`). */
+  claimed_at: 'g1_1a' | '1b';
+  /** A note recorded for it that does not count for this BAS. */
+  note_no: string | null;
+  note_issued_on: string | null;
+  /** The customer's legal name (review 1 m3). Optional for older servers. */
+  party_name?: string;
+  /** The lodgement record that claims it now, recorded after this BAS was lodged (review 1 m1). */
+  claimed_now_in?: { from: string; to: string } | null;
+}
+
+/** T-0464 re-review 2: an earlier lodged BAS, with the decreases its record claims. */
+export interface CorrectionSource {
+  lodgement_id: string;
+  from: string;
+  to: string;
+  claimed: { source_type: string; source_id: string; decrease_tax: string }[];
+}
+
+/**
+ * T-0464 re-review 2 (ADR-0140 A13): GST of an earlier lodged BAS this BAS reported: a difference
+ * of its labels (signed: positive is more GST on this BAS) or a double claim paid back.
+ */
+export type StatementCorrection =
+  | { kind: 'labels'; source_lodgement_id: string; amount: string }
+  | {
+      kind: 'double_claim';
+      source_lodgement_id: string;
+      source_type: string;
+      source_id: string;
+      amount: string;
+    };
 
 export interface SnapshotDecrease {
   source_type: MissingAdjustmentNote['source_type'];
@@ -241,6 +287,7 @@ export interface LodgedBasRecordVersion {
   label_form?: 'raw' | 'presented' | null;
   lodged_with_ato?: boolean;
   ato_reference?: string | null;
+  latest_confirmed?: boolean;
 }
 
 /** What a lodged BAS reported (T-0457; T-0464 adds entered records, revisions and corrections). */
@@ -266,6 +313,12 @@ export interface LodgedBasSnapshot {
   presented_labels?: Record<string, string> | null;
   lodged_with_ato?: boolean;
   ato_reference?: string | null;
+  /** T-0464 re-review 2: corrections of earlier BASs; a revision confirmed as the latest. */
+  corrections?: (
+    | StatementCorrection
+    | { kind: 'entry' | 'allocation'; source_lodgement_id: string; source_id: string }
+  )[];
+  latest_confirmed?: boolean;
 }
 
 /** T-0464: a decrease a statement for a lodged BAS can list. */
@@ -300,6 +353,10 @@ export interface RecordStatement {
   /** Revision: confirmed as lodged with the ATO (required), and its ATO reference. */
   lodged_with_ato?: boolean;
   ato_reference?: string;
+  /** Re-review 2 R4, revision only: the latest revision the ATO holds. */
+  latest_confirmed?: boolean;
+  /** Re-review 2 R1/R2: corrections of earlier BASs this BAS reported. */
+  corrections?: StatementCorrection[];
 }
 
 export interface ConfirmationCandidate extends MissingAdjustmentNote {

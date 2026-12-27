@@ -1,0 +1,48 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34123
+(node:31199) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |api-db| apps/api/src/bank/bank-rec.db.test.ts (17 tests | 1 failed | 16 skipped) 1619ms
+     × lists the bank accounts masked to the last 3 characters (bank.read); 403 without it 53ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/bank/bank-rec.db.test.ts > T-0149: bank reconciliation over HTTP > lists the bank accounts masked to the last 3 characters (bank.read); 403 without it
+AssertionError: expected [ { …(7) } ] to deeply equal [ { …(10) } ]
+
+- Expected
++ Received
+
+@@ -4,13 +4,8 @@
+      "account_number": "***678",
+      "bsb": "062-000",
+      "currency": "AUD",
+      "id": "01a2aec4-e08b-70c4-9d11-07730d0bd230",
+      "name": "Operating",
+-     "statement_timezone": "Australia/Sydney",
+-     "statement_timezone_confirmed": false,
+-     "statement_timezone_suggestion": ObjectContaining {
+-       "zone": "Australia/Sydney",
+-     },
+      "status": "active",
+    },
+  ]
+
+ ❯ apps/api/src/bank/bank-rec.db.test.ts:256:27
+    254|     expect(r.status).toBe(200);
+    255|     const body = await json<{ accounts: Record<string, unknown>[] }>(r…
+    256|     expect(body.accounts).toEqual([
+       |                           ^
+    257|       {
+    258|         id: bankAccountId,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 16 skipped (17)
+   Start at  19:54:19
+   Duration  8.45s (transform 3.53s, setup 0ms, import 5.39s, tests 1.62s, environment 0ms)
+

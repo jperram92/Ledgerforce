@@ -1,0 +1,60 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38769
+ ❯ |api-db| apps/api/src/ar/payment-link-check-trigger.db.test.ts (2 tests | 2 failed) 952ms
+     × SS-PLAT-554 allocating a receipt later publishes stripe.payment_link.check for the company; a replay does not 51ms
+     × SS-PLAT-554 changing the accepted payment methods publishes the check; saving the same methods again does not 15ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ar/payment-link-check-trigger.db.test.ts > SS-PLAT-554 the API asks for a payment-link check after changes that post nothing [T-0501] > SS-PLAT-554 allocating a receipt later publishes stripe.payment_link.check for the company; a replay does not
+AssertionError: expected [] to deeply equal [ ObjectContaining{…} ]
+
+- Expected
++ Received
+
+- [
+-   ObjectContaining {
+-     "aggregateId": "01a2aad5-d9c9-71c7-83ca-4e797dee5254",
+-     "aggregateType": "company",
+-     "companyId": "01a2aad5-d9c9-71c7-83ca-4e797dee5254",
+-   },
+- ]
++ []
+
+ ❯ apps/api/src/ar/payment-link-check-trigger.db.test.ts:135:22
+    133|     const path = `/ar/receipts/${receiptId}/allocations`;
+    134|     expect((await call('POST', path, 'arClerk', body, 'plink-1')).stat…
+    135|     expect(checks()).toEqual([
+       |                      ^
+    136|       expect.objectContaining({
+    137|         companyId: f.companyId,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/ar/payment-link-check-trigger.db.test.ts > SS-PLAT-554 the API asks for a payment-link check after changes that post nothing [T-0501] > SS-PLAT-554 changing the accepted payment methods publishes the check; saving the same methods again does not
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ apps/api/src/ar/payment-link-check-trigger.db.test.ts:162:22
+    160|       );
+    161|     expect((await save(['bank_transfer', 'stripe'], 'm-1')).status).to…
+    162|     expect(checks()).toHaveLength(1);
+       |                      ^
+    163|     expect((await save(['bank_transfer'], 'm-2')).status).toBe(200);
+    164|     expect(checks()).toHaveLength(2);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  01:34:27
+   Duration  4.08s (transform 1.52s, setup 0ms, import 2.32s, tests 952ms, environment 0ms)
+

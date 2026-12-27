@@ -20,6 +20,10 @@
  * it differs from the stored figures: an entered statement, a revision made with the ATO or a
  * correction of a mistyped record. Each is a new version; nothing stored is changed. The versions
  * are listed with the superseded ones marked.
+ *
+ * T-0460 (RQ-0267, DL-1791): after this period's decreases without a note, the decreases of earlier
+ * periods still waiting for their note are listed with their period and where they are claimed once
+ * held, so that none is forgotten.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -38,6 +42,9 @@ import type {
   MissingAdjustmentNote,
   RecordStatement,
   StatementCandidate,
+  CorrectionSource,
+  StatementCorrection,
+  WaitingDecrease,
 } from './client.ts';
 import { queryState, ReportFilters, ReportScope, useReportGate } from './common.tsx';
 import {
@@ -132,6 +139,106 @@ const ledgerLink = (m: MissingAdjustmentNote) => (
     {m.reference}
   </Link>
 );
+
+/**
+ * T-0460 (RQ-0267 Findings 3 and 4, DL-1791): decreases of earlier periods still waiting for their
+ * adjustment note, with their period, so that none is forgotten. Named as T-0488 names a decrease
+ * (contract, decrease, entry date). A period with no lodgement record says only that: the warning
+ * above explains it, and the list does not repeat it.
+ */
+function WaitingForNotes({ bas }: { bas: BasPreparation }) {
+  const id = useId();
+  const rows = bas.waiting_for_notes ?? [];
+  if (rows.length === 0) return null;
+  const total = bas.waiting_for_notes_total;
+  const lodged = bas.lodgement !== null;
+  const title = lodged
+    ? 'Earlier decreases waiting for an adjustment note when this BAS was lodged'
+    : 'Earlier decreases still waiting for an adjustment note';
+  const at = (m: WaitingDecrease) =>
+    m.claimed_at === '1b'
+      ? 'at 1B, as an adjustment of GST on sales (G1 unchanged)'
+      : 'at G1 and 1A';
+  const recorded = rows.some((m) => m.lodged_on !== null);
+  const unrecorded = rows.some((m) => m.lodged_on === null);
+  return (
+    <section className="admin-block" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      <p className="admin-note">
+        {countWords(rows.length).replace(/^./, (c) => c.toUpperCase())} from earlier periods{' '}
+        {lodged ? 'had' : rows.length === 1 ? 'has' : 'have'} no adjustment note held for this BAS
+        {total ? (
+          <>
+            {' '}
+            (GST <Money value={total.decrease_tax} />)
+          </>
+        ) : null}
+        . {rows.length === 1 ? 'It is' : 'They are'} not in the labels above.
+        {/* T-0460 review 1 M1 (DL-1817): only a recorded period's decrease is carried in. */}
+        {recorded
+          ? ' A decrease of a period recorded as lodged is claimed in the first BAS lodged while its note is held: LedgerForce carries it in then.'
+          : null}
+        {unrecorded
+          ? ' For a decrease of a period with no lodgement record: get the note. If the BAS for that period was lodged, record the lodgement: until then nothing carries it forward (a decrease never claimed overpays GST).'
+          : null}
+      </p>
+      {bas.waiting_notice ? <p className="admin-note">{bas.waiting_notice}</p> : null}
+      <table className="admin-table report-aged bas-waiting" aria-label={title}>
+        <thead>
+          <tr>
+            <th scope="col">Contract</th>
+            <th scope="col">Decrease</th>
+            <th scope="col">Period</th>
+            <th scope="col">Entry date</th>
+            <th scope="col" className="num">
+              Net
+            </th>
+            <th scope="col" className="num">
+              GST
+            </th>
+            <th scope="col">Next step</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((m) => (
+            <tr key={`${m.source_type}:${m.source_id}`}>
+              <th scope="row" data-label="Contract">
+                {ledgerLink(m)}
+                {/* Review 1 m3: the customer tells apart contracts with the same reference. */}
+                {m.party_name ? <span className="bas-waiting-party">{m.party_name}</span> : null}
+              </th>
+              <td data-label="Decrease">{SOURCE_WORDS[m.source_type]}</td>
+              <td data-label="Period">
+                {dayWords(m.period_from)} to {dayWords(m.period_to)},{' '}
+                {m.lodged_on ? `lodged ${dayWords(m.lodged_on)}` : 'no lodgement record'}
+              </td>
+              <td data-label="Entry date">{dayWords(m.entry_date)}</td>
+              <td data-label="Net" className="num">
+                <Money value={m.decrease_net} />
+              </td>
+              <td data-label="GST" className="num">
+                <Money value={m.decrease_tax} />
+              </td>
+              <td data-label="Next step">
+                {m.lodged_on !== null
+                  ? `Get the note. Once it is held, LedgerForce carries the decrease into the first BAS lodged, ${at(m)}.`
+                  : `Get the note. If the BAS for that period was lodged, record the lodgement: until then nothing carries it forward. Then it is claimed ${at(m)}.`}
+                {m.note_no && m.note_issued_on
+                  ? lodged
+                    ? ` Note ${m.note_no} was issued ${dayWords(m.note_issued_on)} and recorded after this BAS was lodged: it counts from the next BAS.`
+                    : ` Note ${m.note_no} is dated ${dayWords(m.note_issued_on)}, after ${dayWords(bas.held_on)}: it counts from ${dayWords(m.note_issued_on)}.`
+                  : null}
+                {m.claimed_now_in
+                  ? ` Since this BAS was lodged, the record of the BAS for ${dayWords(m.claimed_now_in.from)} to ${dayWords(m.claimed_now_in.to)} says it claimed this decrease.`
+                  : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
 
 function Reconciliation({ r, basis }: { r: GstReconciliation; basis: BasPreparation['basis'] }) {
   const id = useId();
@@ -372,6 +479,205 @@ function RecordHistory({ snapshot }: { snapshot: LodgedBasSnapshot }) {
 }
 
 /**
+ * T-0464 re-review 2: the corrections of earlier BASs the effective record includes (what this BAS
+ * reported for them), so the preparer and an auditor see them with the record.
+ */
+function IncludedCorrections({
+  snapshot,
+  sources,
+}: {
+  snapshot: LodgedBasSnapshot;
+  sources: readonly CorrectionSource[];
+}) {
+  const list = (snapshot.corrections ?? []).filter(
+    (c) => c.kind === 'labels' || c.kind === 'double_claim',
+  );
+  if (list.length === 0) return null;
+  const named = (id: string) => {
+    const x = sources.find((s) => s.lodgement_id === id);
+    return x ? `the BAS for ${dayWords(x.from)} to ${dayWords(x.to)}` : 'an earlier BAS';
+  };
+  const cents = (v: string) => v.replace(/^-/, '').replace(/(\.\d\d)00$/, '$1');
+  return (
+    <ul className="admin-note" aria-label="Corrections of earlier BASs in this record">
+      {list.map((c) => (
+        <li key={`${c.source_lodgement_id}:${c.kind}:${'source_id' in c ? c.source_id : ''}`}>
+          {c.kind === 'labels'
+            ? `$${cents(c.amount)} ${c.amount.startsWith('-') ? 'less' : 'more'} GST for ${named(c.source_lodgement_id)} (a difference of its labels)`
+            : `$${'amount' in c ? cents(c.amount) : ''} more GST for ${named(c.source_lodgement_id)}: a decrease it claimed twice, paid back`}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One correction of an earlier BAS in the statement form (re-review 2). */
+interface CorrectionRow {
+  source: string;
+  kind: 'labels' | 'double_claim';
+  /** Labels: more GST on this BAS (else less). */
+  more: boolean;
+  amount: string;
+  /** Double claim: `<source type>:<source id>` of a decrease the earlier BAS's record claims. */
+  decrease: string;
+}
+
+/**
+ * T-0464 re-review 2 (ADR-0140 A13): the GST of earlier lodged BASs this BAS reported, as the
+ * warnings advise: a label difference reported as more or less GST, or a double claim paid back.
+ * Recorded with the statement; nothing posts.
+ */
+function CorrectionsFieldset({
+  base,
+  sources,
+  candidates,
+  rows,
+  onChange,
+}: {
+  base: string;
+  sources: readonly CorrectionSource[];
+  candidates: readonly StatementCandidate[];
+  rows: readonly CorrectionRow[];
+  onChange: (rows: CorrectionRow[]) => void;
+}) {
+  const set = (i: number, patch: Partial<CorrectionRow>) => {
+    onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  };
+  const first = sources[0];
+  const decreaseWords = (d: { source_type: string; source_id: string; decrease_tax: string }) => {
+    const c = candidates.find(
+      (x) => x.source_type === d.source_type && x.source_id === d.source_id,
+    );
+    return c ? `The ${c.reference} decrease of ${dayWords(c.entry_date)}` : 'A decrease';
+  };
+  return (
+    <fieldset>
+      <legend>Corrections of earlier BASs this BAS reported</legend>
+      <p className="admin-note">
+        If this BAS reported GST to correct an earlier BAS, as a warning advised (a label
+        difference, or a decrease claimed twice and paid back here), record it so the warning on the
+        earlier BAS ends. Leave this empty if it did not.
+      </p>
+      {rows.map((r, i) => {
+        const source = sources.find((x) => x.lodgement_id === r.source);
+        const id = `${base}-corr-${String(i)}`;
+        return (
+          <div
+            className="bas-correction"
+            key={id}
+            role="group"
+            aria-label={`Correction ${String(i + 1)}`}
+          >
+            <div className="field">
+              <label htmlFor={`${id}-source`}>Earlier BAS</label>
+              <select
+                id={`${id}-source`}
+                value={r.source}
+                onChange={(e) => {
+                  set(i, { source: e.target.value, decrease: '' });
+                }}
+              >
+                {sources.map((x) => (
+                  <option key={x.lodgement_id} value={x.lodgement_id}>
+                    {dayWords(x.from)} to {dayWords(x.to)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor={`${id}-kind`}>What this BAS reported for it</label>
+              <select
+                id={`${id}-kind`}
+                value={r.kind}
+                onChange={(e) => {
+                  set(i, { kind: e.target.value === 'double_claim' ? 'double_claim' : 'labels' });
+                }}
+              >
+                <option value="labels">A GST difference of its labels</option>
+                <option value="double_claim">A decrease it claimed twice, paid back here</option>
+              </select>
+            </div>
+            {r.kind === 'labels' ? (
+              <>
+                <div className="field">
+                  <label htmlFor={`${id}-dir`}>Reported on this BAS as</label>
+                  <select
+                    id={`${id}-dir`}
+                    value={r.more ? 'more' : 'less'}
+                    onChange={(e) => {
+                      set(i, { more: e.target.value === 'more' });
+                    }}
+                  >
+                    <option value="less">Less GST (the earlier BAS over-paid)</option>
+                    <option value="more">More GST (the earlier BAS under-paid)</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor={`${id}-amount`}>GST amount</label>
+                  <input
+                    id={`${id}-amount`}
+                    type="text"
+                    inputMode="decimal"
+                    value={r.amount}
+                    onChange={(e) => {
+                      set(i, { amount: e.target.value });
+                    }}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="field">
+                <label htmlFor={`${id}-decrease`}>Decrease paid back (its GST)</label>
+                <select
+                  id={`${id}-decrease`}
+                  value={r.decrease}
+                  onChange={(e) => {
+                    set(i, { decrease: e.target.value });
+                  }}
+                >
+                  <option value="">Choose a decrease</option>
+                  {(source?.claimed ?? []).map((d) => (
+                    <option
+                      key={`${d.source_type}:${d.source_id}`}
+                      value={`${d.source_type}:${d.source_id}`}
+                    >
+                      {decreaseWords(d)}, GST of ${d.decrease_tax.replace(/(\.\d\d)00$/, '$1')}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                onChange(rows.filter((_, j) => j !== i));
+              }}
+            >
+              Remove correction {i + 1}
+            </button>
+          </div>
+        );
+      })}
+      {first ? (
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            onChange([
+              ...rows,
+              { source: first.lodgement_id, kind: 'labels', more: false, amount: '', decrease: '' },
+            ]);
+          }}
+        >
+          Add a correction of an earlier BAS
+        </button>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/**
  * T-0464: record what a lodged BAS reported when it differs from the stored record. Decreases are
  * named by contract reference and date (as the warnings do, T-0488 DL-1747).
  */
@@ -396,6 +702,34 @@ function StatementForm({
   const [reason, setReason] = useState('');
   const [lodgedWithAto, setLodgedWithAto] = useState(false);
   const [atoReference, setAtoReference] = useState('');
+  const [latestConfirmed, setLatestConfirmed] = useState(false);
+  // Re-review 2 R1/R2: corrections of earlier BASs this BAS reported, prefilled from the record.
+  const sources = bas.correction_sources ?? [];
+  const [corrections, setCorrections] = useState<CorrectionRow[]>(() =>
+    (snapshot?.corrections ?? []).flatMap((c): CorrectionRow[] =>
+      c.kind === 'labels'
+        ? [
+            {
+              source: c.source_lodgement_id,
+              kind: 'labels',
+              more: !c.amount.startsWith('-'),
+              amount: c.amount.replace(/^-/, '').replace(/(\.\d\d)00$/, '$1'),
+              decrease: '',
+            },
+          ]
+        : c.kind === 'double_claim'
+          ? [
+              {
+                source: c.source_lodgement_id,
+                kind: 'double_claim',
+                more: true,
+                amount: c.amount,
+                decrease: `${c.source_type}:${c.source_id}`,
+              },
+            ]
+          : [],
+    ),
+  );
   // Review 1 B1/M5: prefilled with the stored labels as presented on the BAS; empty where none
   // were stored (never today's prepared figures). Only the labels filled in are sent.
   const [labels, setLabels] = useState<Record<string, string>>(() =>
@@ -429,8 +763,29 @@ function StatementForm({
             ? {
                 lodged_with_ato: lodgedWithAto,
                 ...(atoReference.trim() ? { ato_reference: atoReference.trim() } : {}),
+                ...(latestConfirmed ? { latest_confirmed: true } : {}),
               }
             : {}),
+          corrections: corrections.map((c): StatementCorrection => {
+            if (c.kind === 'labels') {
+              return {
+                kind: 'labels',
+                source_lodgement_id: c.source,
+                amount: `${c.more ? '' : '-'}${c.amount.trim()}`,
+              };
+            }
+            const [sourceType = '', sourceId = ''] = c.decrease.split(':');
+            const claim = sources
+              .find((x) => x.lodgement_id === c.source)
+              ?.claimed.find((d) => d.source_type === sourceType && d.source_id === sourceId);
+            return {
+              kind: 'double_claim',
+              source_lodgement_id: c.source,
+              source_type: sourceType,
+              source_id: sourceId,
+              amount: (claim?.decrease_tax ?? c.amount).replace(/(\.\d\d)00$/, '$1'),
+            };
+          }),
           ...(Object.values(labels).some((v) => v.trim() !== '')
             ? {
                 labels: Object.fromEntries(
@@ -536,6 +891,20 @@ function StatementForm({
               }}
             />
           </div>
+          <div className="field">
+            <input
+              id={`${base}-latest`}
+              type="checkbox"
+              checked={latestConfirmed}
+              onChange={(e) => {
+                setLatestConfirmed(e.target.checked);
+              }}
+            />{' '}
+            <label htmlFor={`${base}-latest`}>
+              This is the latest revision the ATO holds (tick it if an earlier recorded revision has
+              a later revision day)
+            </label>
+          </div>
         </>
       ) : null}
       {kind === 'correction' ? (
@@ -556,6 +925,9 @@ function StatementForm({
         <p className="admin-note">
           As shown on the BAS: whole dollars or dollars and cents, no negative figures. Leave a
           label empty if you do not have it.
+          {kind === 'correction'
+            ? ' A correction with every label empty keeps the labels already recorded.'
+            : ' With every label empty, no labels are recorded for this version.'}
         </p>
         <div className="bas-statement-labels">
           {LABEL_NAMES.map(([code, name]) => (
@@ -635,6 +1007,15 @@ function StatementForm({
             ))}
           </ul>
         </fieldset>
+      ) : null}
+      {sources.length > 0 ? (
+        <CorrectionsFieldset
+          base={base}
+          sources={sources}
+          candidates={candidates}
+          rows={corrections}
+          onChange={setCorrections}
+        />
       ) : null}
       <div className="field">
         <label htmlFor={`${base}-reason`}>Reason</label>
@@ -972,6 +1353,12 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                     {bas.snapshot ? (
                       <StoredNote snapshot={bas.snapshot} lodgedOn={bas.lodgement.lodged_on} />
                     ) : null}
+                    {bas.snapshot ? (
+                      <IncludedCorrections
+                        snapshot={bas.snapshot}
+                        sources={bas.correction_sources ?? []}
+                      />
+                    ) : null}
                     {bas.snapshot ? <RecordHistory snapshot={bas.snapshot} /> : null}
                     {access.can('tax.bas.prepare') ? (
                       <StatementForm
@@ -1027,9 +1414,14 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
               ) : (
                 <p className="admin-note">
                   Every decrease with GST over $75 in this period has its adjustment note held.
+                  {/* T-0460 review 1 m2 (DL-1817): point to both when both are on the page. */}
                   {(bas.lodged_bas_warnings ?? []).some((w) => w.decreases.length > 0)
-                    ? ' Decreases from other periods need attention: see the warnings above.'
-                    : ''}
+                    ? (bas.waiting_for_notes ?? []).length > 0
+                      ? ' Decreases from other periods need attention: see the warnings above and the list of earlier decreases still waiting for an adjustment note below.'
+                      : ' Decreases from other periods need attention: see the warnings above.'
+                    : (bas.waiting_for_notes ?? []).length > 0
+                      ? ' Decreases from earlier periods still wait for their note: see the list below.'
+                      : ''}
                 </p>
               )}
               <div className="admin-block">
@@ -1112,8 +1504,8 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                 <div className="admin-block" id={NOTES_ID}>
                   <h2 id={notesHeadingId}>Decreases without an adjustment note held</h2>
                   <p className="admin-note">
-                    Left out of the labels above (ADR-0140 R6). Each goes to the first BAS lodged
-                    while its note is held.
+                    Left out of the labels above. Each goes to the first BAS lodged while its note
+                    is held.
                   </p>
                   <table
                     className="admin-table report-aged bas-notes"
@@ -1154,6 +1546,7 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   </table>
                 </div>
               ) : null}
+              <WaitingForNotes bas={bas} />
               <Reconciliation r={bas.gst_reconciliation} basis={bas.basis} />
             </>
           ) : null)}

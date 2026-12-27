@@ -7,7 +7,7 @@
  * period. Such a change is an input of the period's labels today (`basInputs`) that the record did
  * not include (`app.bas_lodgement_input`, stored under the BAS recording fence when the lodgement
  * was recorded): right by construction, whatever the commit order. A lodgement recorded before
- * migration 0122 has no stored inputs; then the inputs committed after the record's time are
+ * migration `ar_bas_lodged_period_changes` has no stored inputs; then the inputs committed after the record's time are
  * listed, which may list too much, never too little, and the text says so.
  *
  * - The effect of a change is the label query itself, limited to the change, on the lodged period's
@@ -227,12 +227,11 @@ async function latestAnswers(trx: Trx, companyId: string, lodgementId: string) {
 async function includedInRecords(trx: Trx, companyId: string, sourceLodgementId: string) {
   const rows = (
     await sql<{ change_key: string; lodgement_id: string }>`
-      SELECT i.change_key, i.lodgement_id::text
-        FROM app.bas_lodgement_included_change i
+      SELECT i.item_key AS change_key, i.lodgement_id::text
+        FROM app.bas_lodgement_included_correction i
         JOIN app.bas_lodgement_record_effective r ON r.tenant_id = i.tenant_id AND r.id = i.record_id
-       WHERE i.company_id = ${companyId}::uuid AND i.source_lodgement_id = ${sourceLodgementId}::uuid`.execute(
-      trx,
-    )
+       WHERE i.company_id = ${companyId}::uuid AND i.source_lodgement_id = ${sourceLodgementId}::uuid
+         AND i.item_key ~ '^(entry|allocation):'`.execute(trx)
   ).rows;
   return new Map(rows.map((r) => [r.change_key, r.lodgement_id]));
 }
@@ -424,10 +423,10 @@ export async function pendingIncludedChanges(
        WHERE x.answer = 'included_later'
          AND x.later_from = ${q.from}::date AND x.later_to = ${q.to}::date
          AND NOT EXISTS (
-           SELECT 1 FROM app.bas_lodgement_included_change i
+           SELECT 1 FROM app.bas_lodgement_included_correction i
              JOIN app.bas_lodgement_record_effective r ON r.tenant_id = i.tenant_id AND r.id = i.record_id
             WHERE i.company_id = ${companyId}::uuid AND i.source_lodgement_id = x.lodgement_id
-              AND i.change_key = x.change_key)
+              AND i.item_key = x.change_key)
        ORDER BY 1, 2`.execute(trx)
   ).rows;
   return effectsOf(trx, companyId, rows);
@@ -441,10 +440,11 @@ export async function recordedIncludedChanges(
   const companyId = q.companyId.toLowerCase();
   const rows = (
     await sql<{ lodgement_id: string; change_key: string }>`
-      SELECT i.source_lodgement_id::text AS lodgement_id, i.change_key
-        FROM app.bas_lodgement_included_change i
+      SELECT i.source_lodgement_id::text AS lodgement_id, i.item_key AS change_key
+        FROM app.bas_lodgement_included_correction i
         JOIN app.bas_lodgement_record_effective r ON r.tenant_id = i.tenant_id AND r.id = i.record_id
        WHERE i.company_id = ${companyId}::uuid AND i.lodgement_id = ${q.lodgementId}::uuid
+         AND i.item_key ~ '^(entry|allocation):'
        ORDER BY 1, 2`.execute(trx)
   ).rows;
   return effectsOf(trx, companyId, rows);
@@ -484,27 +484,9 @@ async function effectsOf(
   return out;
 }
 
-/** Store the included changes with a record version, in its transaction. */
-export async function storeIncludedChanges(
-  trx: Trx,
-  q: {
-    companyId: string;
-    lodgementId: string;
-    recordId: string;
-    changes: readonly { sourceLodgementId: string; key: string }[];
-  },
-): Promise<void> {
-  if (q.changes.length === 0) return;
-  await sql`
-    INSERT INTO app.bas_lodgement_included_change
-      (company_id, lodgement_id, record_id, source_lodgement_id, change_key)
-    VALUES ${sql.join(
-      q.changes.map(
-        (c) =>
-          sql`(${q.companyId}::uuid, ${q.lodgementId}::uuid, ${q.recordId}::uuid, ${c.sourceLodgementId}::uuid, ${c.key})`,
-      ),
-    )}`.execute(trx);
-}
+// Included changes are stored as correction rows of a lodgement statement (item keys
+// entry:/allocation:, amount NULL; migration `ar_bas_lodgement_statement`), by
+// recordLodgedBasStatement, not here (T-0464 merge, coordinator).
 
 export interface AnswerLodgedPeriodChanges {
   readonly companyId: string;

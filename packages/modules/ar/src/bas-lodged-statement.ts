@@ -22,6 +22,17 @@
  * - A revision needs `lodgedWithAto` (LedgerForce sends nothing to the ATO) and may carry the ATO
  *   reference (M6); a correction keeps the revision day and cannot move the lodgement past it.
  *
+ * Accounting re-review 2 (ADR-0140 A13, DL-1807, DL-1808):
+ * - `corrections` (R1, R2): GST of an earlier lodged BAS this BAS paid back or corrected, stored
+ *   with this version: a decrease claimed twice paid back (`double_claim`, its GST) or a GST
+ *   difference of the earlier BAS's labels (`labels`, signed: positive is more GST here). Posts
+ *   nothing; the earlier BAS's warning is settled once its correction is recorded here.
+ * - `latestConfirmed` (R4, revision only): the preparer checked that this revision is the latest
+ *   the ATO holds, although an earlier recorded revision has a later revision day.
+ * - m1: a correction without `checked` or `corrections` keeps those of the version it corrects.
+ * - m2: only a correction keeps earlier labels when none are given; an entered statement or a
+ *   revision without labels stores none (the BAS as lodged or revised was not stated).
+ *
  * Refusals: UNKNOWN_LODGEMENT, INVALID_STATEMENT (reason, kind, days, labels, ATO confirmation),
  * NOT_A_CANDIDATE. Nothing posts; no ledger table is written.
  */
@@ -32,7 +43,11 @@ import { BAS_LABELS, PRESENTED_BAS_LABELS } from '@ledgerforce/tax';
 import { sql, type Transaction } from 'kysely';
 import { companyToday } from './adjustment-notes.ts';
 import { LodgedBasError, type LodgedBasErrorCode } from './bas-lodged-snapshot.ts';
-import { lodgedBasSnapshot, type LodgedBasSnapshot } from './bas-snapshot-read.ts';
+import {
+  lodgedBasSnapshot,
+  type IncludedCorrection,
+  type LodgedBasSnapshot,
+} from './bas-snapshot-read.ts';
 import { ADJUSTMENT_NOTE_REQUIRED_OVER } from './single-supply-bas.ts';
 
 type Trx = Transaction<Database>;
@@ -66,8 +81,31 @@ export interface RecordLodgedBasStatement {
   readonly lodgedWithAto?: boolean;
   /** Revision only: the ATO's reference for the revision, if known (1 to 50 characters). */
   readonly atoReference?: string;
+  /** Re-review 2 R1/R2: GST of earlier lodged BASs this BAS paid back or corrected. */
+  readonly corrections?: readonly CorrectionInput[];
+  /** Re-review 2 R4, revision only: checked as the latest revision the ATO holds. */
+  readonly latestConfirmed?: boolean;
   readonly recordedBy?: string;
 }
+
+/** A correction a statement includes (see IncludedCorrection; amounts in dollars and cents). */
+export type CorrectionInput =
+  | {
+      readonly kind: 'double_claim';
+      readonly sourceLodgementId: string;
+      readonly sourceType: string;
+      readonly sourceId: string;
+      readonly amount: string;
+    }
+  | { readonly kind: 'labels'; readonly sourceLodgementId: string; readonly amount: string };
+
+/** The item key a correction is stored under (migration `ar_bas_lodgement_statement`). */
+export const correctionKey = (c: IncludedCorrection | CorrectionInput): string =>
+  c.kind === 'labels'
+    ? 'labels'
+    : c.kind === 'double_claim'
+      ? `decrease:${c.sourceType}:${c.sourceId.toLowerCase()}`
+      : `${c.kind}:${c.sourceId.toLowerCase()}`;
 
 const KINDS: readonly string[] = ['entered', 'revision', 'correction'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -197,6 +235,54 @@ export async function lodgedBasStatementCandidates(
   }));
 }
 
+/** An earlier lodged BAS a statement can name in a correction (re-review 2). */
+export interface CorrectionSource {
+  readonly lodgementId: string;
+  readonly from: string;
+  readonly to: string;
+  /** The decreases its effective record claims (a double claim is paid back from these). */
+  readonly claimed: readonly { sourceType: string; sourceId: string; decreaseTax: string }[];
+}
+
+/**
+ * The earlier lodged BASs of the company a statement for this lodgement can correct, latest
+ * first (re-review 2 R1, R2): for the statement form.
+ */
+export async function lodgedBasCorrectionSources(
+  trx: Trx,
+  q: { companyId: string; lodgementId: string },
+): Promise<CorrectionSource[]> {
+  const companyId = q.companyId.toLowerCase();
+  if (!/^[0-9a-f-]{36}$/i.test(q.lodgementId)) return [];
+  const rows = (
+    await sql<{ id: string; from: string; to: string }>`
+      SELECT o.id::text, to_char(o.period_from, 'YYYY-MM-DD') AS from,
+             to_char(o.period_to, 'YYYY-MM-DD') AS to
+        FROM app.bas_lodgement_effective o
+        JOIN app.bas_lodgement_effective l ON l.tenant_id = o.tenant_id
+         AND l.id = ${q.lodgementId.toLowerCase()}::uuid AND l.company_id = o.company_id
+       WHERE o.company_id = ${companyId}::uuid AND o.period_to < l.period_from
+       ORDER BY o.period_from DESC`.execute(trx)
+  ).rows;
+  const out: CorrectionSource[] = [];
+  for (const r of rows) {
+    const snap = await lodgedBasSnapshot(trx, { companyId, lodgementId: r.id });
+    out.push({
+      lodgementId: r.id,
+      from: r.from,
+      to: r.to,
+      claimed: (snap?.decreases ?? [])
+        .filter((d) => d.treatment !== 'excluded')
+        .map((d) => ({
+          sourceType: d.sourceType,
+          sourceId: d.sourceId,
+          decreaseTax: d.decreaseTax,
+        })),
+    });
+  }
+  return out;
+}
+
 /** Record a lodgement statement (see the file comment). */
 export async function recordLodgedBasStatement(
   trx: Trx,
@@ -220,6 +306,9 @@ export async function recordLodgedBasStatement(
       'INVALID_STATEMENT',
       'LedgerForce sends nothing to the ATO: lodge the revision with the ATO first, then confirm it was lodged',
     );
+  }
+  if (c.kind !== 'revision' && c.latestConfirmed !== undefined) {
+    fail('INVALID_STATEMENT', 'only a revision is confirmed as the latest the ATO holds');
   }
   if (c.kind !== 'revision' && (c.lodgedWithAto !== undefined || c.atoReference !== undefined)) {
     fail('INVALID_STATEMENT', 'only a revision has an ATO confirmation and reference');
@@ -301,8 +390,17 @@ export async function recordLodgedBasStatement(
     }
     claimed.add(key(k));
   }
+  // m1: a correction without `checked` keeps the answers of the version it corrects.
+  const previous = await lodgedBasSnapshot(trx, { companyId, lodgementId: l.id });
+  const checkedGiven =
+    c.checked ??
+    (c.kind === 'correction'
+      ? (previous?.decreases ?? [])
+          .filter((d) => d.checked && byKey.has(`${d.sourceType}:${d.sourceId}`))
+          .map((d) => ({ sourceType: d.sourceType, sourceId: d.sourceId }))
+      : []);
   const checked = new Set<string>();
-  for (const k of c.checked ?? []) {
+  for (const k of checkedGiven) {
     if (!byKey.has(key(k))) {
       fail(
         'NOT_A_CANDIDATE',
@@ -331,9 +429,19 @@ export async function recordLodgedBasStatement(
     ];
   });
 
-  // Labels given replace; none given keep an earlier statement's (never prepared figures, M5).
+  const corrections = await correctionsOf(trx, companyId, l, c, previous);
+  const correctionsKey = (cs: readonly (IncludedCorrection | CorrectionInput)[]) =>
+    cs
+      .map((x) => `${x.sourceLodgementId}:${correctionKey(x)}:${'amount' in x ? x.amount : ''}`)
+      .sort()
+      .join(',');
+  const latestConfirmed = c.latestConfirmed === true;
+
+  // Labels given replace; none given: a correction keeps an earlier statement's (never prepared
+  // figures, M5); an entered statement or a revision stores none (re-review 2 m2).
   const labelsOf = (current: LodgedBasSnapshot | null): Record<string, string> | null =>
-    given ?? (current?.labelForm === 'presented' ? { ...current.labels } : null);
+    given ??
+    (c.kind === 'correction' && current?.labelForm === 'presented' ? { ...current.labels } : null);
   const sorted = (o: Readonly<Record<string, string>> | null) =>
     o === null ? null : JSON.stringify(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
   const sameAs = (current: LodgedBasSnapshot | null, labels: Record<string, string> | null) =>
@@ -343,6 +451,8 @@ export async function recordLodgedBasStatement(
     current.revisedOn === revisedOn &&
     current.reason === reason &&
     current.atoReference === atoReference &&
+    current.latestConfirmed === latestConfirmed &&
+    correctionsKey(current.corrections) === correctionsKey(corrections) &&
     current.labelForm === (labels ? 'presented' : null) &&
     sorted(current.labels) === sorted(labels) &&
     current.decreases
@@ -376,7 +486,9 @@ export async function recordLodgedBasStatement(
     labelForm: 'presented',
     lodgedWithAto: c.kind === 'revision',
     atoReference,
+    latestConfirmed,
     rows,
+    corrections,
     recordedBy: c.recordedBy ?? null,
   });
   const snap = await lodgedBasSnapshot(trx, { companyId, lodgementId: l.id });
@@ -384,7 +496,7 @@ export async function recordLodgedBasStatement(
   return { ...snap, replayed: false };
 }
 
-/** Insert a statement with its label and decrease rows (migration 0121). */
+/** Insert a statement with its label and decrease rows (migration `ar_bas_lodgement_statement`). */
 export async function insertLodgementStatement(
   trx: Trx,
   s: {
@@ -400,6 +512,9 @@ export async function insertLodgementStatement(
     labelForm?: 'raw' | 'presented';
     lodgedWithAto?: boolean;
     atoReference?: string | null;
+    latestConfirmed?: boolean;
+    /** Re-review 2: corrections of earlier lodged BASs this version includes. */
+    corrections?: readonly (IncludedCorrection | CorrectionInput)[];
     rows: readonly {
       treatment: string;
       checked?: boolean;
@@ -424,11 +539,13 @@ export async function insertLodgementStatement(
       await sql<{ id: string }>`
         INSERT INTO app.bas_lodgement_statement
           (company_id, lodgement_id, version, kind, lodged_on, revised_on, reason, label_count,
-           decrease_count, recorded_by, label_form, lodged_with_ato, ato_reference)
+           decrease_count, recorded_by, label_form, lodged_with_ato, ato_reference,
+           latest_confirmed, correction_count)
         VALUES (${s.companyId}::uuid, ${s.lodgementId}::uuid, ${s.version}, ${s.kind},
                 ${s.lodgedOn}::date, ${s.revisedOn}::date, ${s.reason},
                 ${labelKeys.length}, ${s.rows.length}, ${s.recordedBy}::uuid,
-                ${labelForm}, ${s.lodgedWithAto ?? false}, ${s.atoReference ?? null})
+                ${labelForm}, ${s.lodgedWithAto ?? false}, ${s.atoReference ?? null},
+                ${s.latestConfirmed ?? false}, ${(s.corrections ?? []).length})
         RETURNING id::text`.execute(trx)
     ).rows[0]?.id ?? '';
   if (s.labels && labelKeys.length > 0) {
@@ -449,5 +566,102 @@ export async function insertLodgementStatement(
       trx,
     );
   }
+  for (const x of s.corrections ?? []) {
+    await sql`
+      INSERT INTO app.bas_lodgement_included_correction
+        (company_id, lodgement_id, record_id, source_lodgement_id, item_key, amount)
+      VALUES (${s.companyId}::uuid, ${s.lodgementId}::uuid, ${id}::uuid,
+              ${x.sourceLodgementId}::uuid, ${correctionKey(x)},
+              ${'amount' in x ? x.amount : null}::numeric)`.execute(trx);
+  }
   return id;
+}
+
+/**
+ * The corrections a statement includes, checked (re-review 2 R1, R2): each names an earlier lodged
+ * BAS of the company; a paid-back double claim names a decrease that BAS's record claims and pays
+ * back its GST; a label correction is a non-zero amount in dollars and cents. A correction without
+ * `corrections` keeps those of the version it corrects (m1).
+ */
+async function correctionsOf(
+  trx: Trx,
+  companyId: string,
+  l: { id: string; period_from: string },
+  c: RecordLodgedBasStatement,
+  previous: LodgedBasSnapshot | null,
+): Promise<(IncludedCorrection | CorrectionInput)[]> {
+  if (c.corrections === undefined) {
+    return c.kind === 'correction' ? [...(previous?.corrections ?? [])] : [];
+  }
+  if (!Array.isArray(c.corrections) || c.corrections.length > 50) {
+    return fail('INVALID_STATEMENT', 'corrections must be a list of at most 50');
+  }
+  const out: CorrectionInput[] = [];
+  const seen = new Set<string>();
+  for (const x of c.corrections) {
+    const sourceLodgementId =
+      typeof x.sourceLodgementId === 'string' ? x.sourceLodgementId.toLowerCase() : '';
+    const source = /^[0-9a-f-]{36}$/.test(sourceLodgementId)
+      ? (
+          await sql<{ id: string; period_to: string }>`
+            SELECT id::text, to_char(period_to, 'YYYY-MM-DD') AS period_to
+              FROM app.bas_lodgement_effective
+             WHERE company_id = ${companyId}::uuid AND id = ${sourceLodgementId}::uuid`.execute(trx)
+        ).rows[0]
+      : undefined;
+    if (!source || source.id === l.id || source.period_to >= l.period_from) {
+      return fail('INVALID_STATEMENT', 'a correction names an earlier lodged BAS of the company');
+    }
+    if (x.kind === 'labels') {
+      if (typeof x.amount !== 'string' || !/^-?\d{1,15}(\.\d{1,2})?$/.test(x.amount)) {
+        return fail(
+          'INVALID_STATEMENT',
+          'a label correction is the GST this BAS reports for it, in dollars and cents: positive for more GST, negative for less',
+        );
+      }
+      const amount = Money.of(x.amount, 'AUD');
+      if (amount.isZero()) fail('INVALID_STATEMENT', 'a label correction is not zero');
+      const k = `${source.id}:labels`;
+      if (seen.has(k)) fail('INVALID_STATEMENT', 'one label correction per earlier BAS');
+      seen.add(k);
+      out.push({ kind: 'labels', sourceLodgementId: source.id, amount: amount.toNumericString() });
+      continue;
+    }
+    if (x.kind !== 'double_claim') {
+      return fail('INVALID_STATEMENT', 'a correction is double_claim or labels');
+    }
+    const sourceId = typeof x.sourceId === 'string' ? x.sourceId.toLowerCase() : '';
+    const claim = (
+      await lodgedBasSnapshot(trx, { companyId, lodgementId: source.id })
+    )?.decreases.find(
+      (d) => d.treatment !== 'excluded' && d.sourceType === x.sourceType && d.sourceId === sourceId,
+    );
+    if (!claim) {
+      return fail(
+        'NOT_A_CANDIDATE',
+        `${String(x.sourceType)} ${String(x.sourceId)} is not a decrease the earlier BAS's record claims`,
+      );
+    }
+    if (
+      typeof x.amount !== 'string' ||
+      !/^\d{1,15}(\.\d{1,2})?$/.test(x.amount) ||
+      !Money.of(x.amount, 'AUD').equals(Money.of(claim.decreaseTax, 'AUD'))
+    ) {
+      return fail(
+        'INVALID_STATEMENT',
+        `a double claim is paid back with its GST, $${Money.of(claim.decreaseTax, 'AUD').toNumericString().slice(0, -2)}`,
+      );
+    }
+    const k = `${source.id}:decrease:${claim.sourceType}:${claim.sourceId}`;
+    if (seen.has(k)) fail('INVALID_STATEMENT', 'a double claim is paid back once');
+    seen.add(k);
+    out.push({
+      kind: 'double_claim',
+      sourceLodgementId: source.id,
+      sourceType: claim.sourceType,
+      sourceId: claim.sourceId,
+      amount: Money.of(claim.decreaseTax, 'AUD').toNumericString(),
+    });
+  }
+  return out;
 }
