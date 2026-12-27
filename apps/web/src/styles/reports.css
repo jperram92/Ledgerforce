@@ -163,3 +163,8 @@
 .bas-lodge {
   margin-top: var(--s2);
 }
+/* T-0460 review 1 m3: the customer under the contract reference of a waiting decrease. */
+.bas-waiting-party {
+  display: block;
+  font-weight: 400;
+}

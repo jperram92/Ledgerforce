@@ -18,8 +18,8 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | in_progress | 1 |
 | review | 166 |
 | todo | 57 |
-| verifying | 114 |
-| **total** | **349** |
+| verifying | 115 |
+| **total** | **350** |
 
 | Phase | Cards |
 |---|---:|
