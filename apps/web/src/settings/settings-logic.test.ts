@@ -103,6 +103,10 @@ describe('T-0185 bank accounts logic (SS-PLAT-130)', () => {
     expect(bankRefusal(e(400, 'invalid_request', 'BSB must be 6 digits, got "06200"'))).toBe(
       'BSB must be 6 digits, got "06200".',
     );
+    // T-0500 bank re-review 2 R3: the zone changed after the person's preview.
+    expect(bankRefusal(e(409, 'ZONE_CHANGED', 'x'))).toBe(
+      'Someone changed this account’s statement time zone after you checked what would change, so nothing was saved. Check the new preview, then save again.',
+    );
     expect(bankRefusal(new Error('x'))).toBeNull();
     expect(bankRefusal(e(500, 'boom'))).toBeNull();
   });

@@ -1,0 +1,6 @@
+MUTATION: arrival floor removed from app.payout_failure_bank_date_in
+     × SS-PLAT-542 a zone behind UTC: 02:00 UTC on 07/11 is 06/11 in New York, but never before arrival 13ms
+     × SS-PLAT-559 a match made before the failure arrived, on its bank date, is not raised; a failure before arrival is dated from the arrival 76ms
+     × SS-PLAT-559 Perth to Sydney and back: the match the guard refused under Perth, made under Sydney, is listed, raised and in the release query 27ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 37 passed (40)

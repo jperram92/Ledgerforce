@@ -301,6 +301,43 @@ export interface GstReconciliation {
   readonly moved: readonly MovedDecrease[];
 }
 
+/**
+ * A decrease of an earlier period still waiting for its adjustment note (T-0460, RQ-0267 Finding 3,
+ * DL-1791): its note is not held for this BAS, no lodged BAS claimed it, and its own period either
+ * was recorded as lodged without it or has no lodgement record.
+ */
+export interface WaitingDecrease extends MissingAdjustmentNote {
+  /** The period the decrease is in: its lodgement's period, or the uncovered days around it. */
+  readonly periodFrom: string;
+  readonly periodTo: string;
+  /** The day that period's BAS was recorded as lodged, or null when no lodgement record covers it. */
+  readonly lodgedOn: string | null;
+  /**
+   * Where it is claimed once the note is held: G1 and 1A (`net`), or 1B for an entry coded GST-ADJ
+   * (`ato_adjustment`, GP-058), read from the entry's own tax lines.
+   */
+  readonly claimedAt: 'g1_1a' | '1b';
+  /** The latest adjustment note recorded for it, which does not count for this BAS. */
+  readonly noteNo: string | null;
+  readonly noteIssuedOn: string | null;
+  /** The customer's legal name: tells apart contracts with the same reference (review 1 m3). */
+  readonly partyName: string;
+  /**
+   * The period of the lodgement record that claims it now, recorded after this BAS was lodged
+   * (review 1 m1: a lodged BAS keeps the list it had at lodgement); null when none claims it.
+   */
+  readonly claimedNowIn: { readonly from: string; readonly to: string } | null;
+}
+
+/**
+ * On the cash basis: the held-note rule for refunds is a conservative reading (RQ-0262; the
+ * internal number is not shown to users, T-0460 review 1 m4).
+ */
+export const WAITING_NOTICE_CASH =
+  'On the cash basis, holding a refund or other decrease back until its adjustment note is held is ' +
+  'the conservative reading of the law, not a confirmed rule. Confirm it with a registered tax ' +
+  'agent before you rely on this list.';
+
 /** A decrease the preparer confirms for a lodgement recorded without a snapshot (T-0457). */
 export interface ConfirmationCandidate extends MissingAdjustmentNote {
   /** own_period: a decrease of the lodged period itself; carried_in: one the rule would carry in. */
@@ -396,6 +433,11 @@ export interface SingleSupplyBasPreparation extends PreparedBas {
   readonly confirmationCandidates: readonly ConfirmationCandidate[];
   /** Late, backdated, missing and unconfirmed lodgement records; attribution differences. */
   readonly lodgedBasWarnings: readonly LodgedBasWarning[];
+  /** Earlier decreases still waiting for their adjustment note (T-0460), by entry date. */
+  readonly waitingForNotes: readonly WaitingDecrease[];
+  readonly waitingForNotesTotal: MissingAdjustmentNotesTotal;
+  /** `WAITING_NOTICE_CASH` on the cash basis when the list is not empty; else null. */
+  readonly waitingNotice: string | null;
 }
 
 const AS_AT_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -802,6 +844,125 @@ async function decreaseTreatment(
     assumed,
     carriedInTotal,
   };
+}
+
+/**
+ * T-0460 (RQ-0267 Finding 3, DL-1791): the decreases over $75 dated before `from` that still wait
+ * for their adjustment note in the BAS `from`..`to`. A decrease is listed when:
+ * - its note is not held for this BAS (R8, as for the carry-in);
+ * - no snapshot claims it;
+ * - its own period was recorded as lodged without it (the snapshot left it out or, without a
+ *   listing there, its note was not held at that lodgement), or has no lodgement record.
+ * For a lodged BAS only what was recorded before its lodgement record counts, so preparing it again
+ * gives the same list; a note recorded later is shown on the row but does not remove it.
+ */
+async function waitingForNotesOf(
+  trx: Trx,
+  q: { companyId: string; from: string; heldOn: string; lodgement: BasLodgement | null },
+): Promise<WaitingDecrease[]> {
+  const { companyId, from, heldOn, lodgement } = q;
+  const recordedAt = lodgement ? recordedAtOf(lodgement.lodgementId) : null;
+  const rows = (
+    await sql<
+      DecreaseRow & {
+        own_from: string | null;
+        own_to: string | null;
+        own_lodged_on: string | null;
+        at_1b: boolean;
+        note_no: string | null;
+        note_issued_on: string | null;
+        party_name: string;
+        now_from: string | null;
+        now_to: string | null;
+      }
+    >`
+      ${decreasesCte(companyId)},
+      ${lodgedCtes(companyId, recordedAt)}
+      SELECT ${DECREASE_COLUMNS}, NULL::text AS source_from, NULL::text AS source_to,
+             NULL::text AS source_lodged_on,
+             to_char(own.period_from, 'YYYY-MM-DD') AS own_from,
+             to_char(own.period_to, 'YYYY-MM-DD') AS own_to,
+             to_char(own.lodged_on, 'YYYY-MM-DD') AS own_lodged_on,
+             EXISTS (SELECT 1 FROM app.journal_line jl
+                       JOIN app.tax_code t ON t.tenant_id = jl.tenant_id AND t.id = jl.tax_code_id
+                      WHERE jl.company_id = ${companyId}::uuid AND jl.entry_id = d.entry_id
+                        AND t.kind = 'adjustment') AS at_1b,
+             nn.adjustment_note_no AS note_no,
+             to_char(nn.issue_date, 'YYYY-MM-DD') AS note_issued_on,
+             p.legal_name AS party_name,
+             to_char(cn.period_from, 'YYYY-MM-DD') AS now_from,
+             to_char(cn.period_to, 'YYYY-MM-DD') AS now_to
+        FROM decreases d
+        JOIN app.single_supply_contract c ON c.company_id = ${companyId}::uuid AND c.id = d.contract_id
+        JOIN app.party p ON p.tenant_id = c.tenant_id AND p.id = c.party_id
+        JOIN app.journal_entry e ON e.company_id = ${companyId}::uuid AND e.id = d.entry_id
+        LEFT JOIN lodged own ON e.entry_date BETWEEN own.period_from AND own.period_to
+        -- Review 1 m1: a record that claims it now, whenever it was recorded (not limited to what
+        -- this BAS knew at its lodgement).
+        LEFT JOIN LATERAL (
+          SELECT l.period_from, l.period_to FROM app.bas_lodgement_snapshot_decrease x
+            JOIN app.bas_lodgement_snapshot s ON s.tenant_id = x.tenant_id AND s.id = x.snapshot_id
+            JOIN app.bas_lodgement l ON l.tenant_id = s.tenant_id AND l.id = s.lodgement_id
+           WHERE x.company_id = ${companyId}::uuid AND x.treatment <> 'excluded'
+             AND x.source_type = d.source_type AND x.source_id = d.source_id
+           ORDER BY s.created_at, s.id LIMIT 1) cn ON TRUE
+        LEFT JOIN LATERAL (
+          SELECT n.adjustment_note_no, n.issue_date FROM app.adjustment_note n
+           WHERE n.company_id = ${companyId}::uuid
+             AND n.source_type = d.source_type AND n.source_id = d.source_id
+           ORDER BY n.created_at DESC, n.id DESC LIMIT 1) nn ON TRUE
+       WHERE e.entry_date < ${from}::date
+         AND d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
+         ${recordedAt ? sql`AND d.recorded_at < ${recordedAt}` : sql``}
+         AND NOT ${held(companyId, sql`${heldOn}::date`, recordedAt)}
+         AND NOT EXISTS (SELECT 1 FROM claims k
+                          WHERE k.treatment <> 'excluded'
+                            AND k.source_type = d.source_type AND k.source_id = d.source_id)
+         AND (own.id IS NULL
+              OR EXISTS (SELECT 1 FROM claims k
+                          WHERE k.lodgement_id = own.id AND k.treatment = 'excluded'
+                            AND k.source_type = d.source_type AND k.source_id = d.source_id)
+              OR (NOT EXISTS (SELECT 1 FROM claims k
+                               WHERE k.lodgement_id = own.id
+                                 AND k.source_type = d.source_type AND k.source_id = d.source_id)
+                  AND NOT ${held(companyId, sql`own.lodged_on`, sql`own.created_at`)}))
+       ORDER BY e.entry_date, d.document_date, c.reference, d.source_type, d.source_id`.execute(trx)
+  ).rows;
+  const kept = await adjustable(trx, companyId, rows);
+  if (kept.length === 0) return [];
+  const settings = (
+    await sql<{ from: string; frequency: BasFrequencySetting }>`
+      SELECT to_char(effective_from, 'YYYY-MM-DD') AS from, bas_frequency AS frequency
+        FROM app.tax_settings WHERE company_id = ${companyId}::uuid
+       ORDER BY effective_from`.execute(trx)
+  ).rows;
+  const lodgements = (
+    await sql<{ from: string; to: string }>`
+      SELECT to_char(period_from, 'YYYY-MM-DD') AS from, to_char(period_to, 'YYYY-MM-DD') AS to
+        FROM app.bas_lodgement WHERE company_id = ${companyId}::uuid
+             ${recordedAt ? sql`AND created_at < ${recordedAt}` : sql``}
+       ORDER BY period_from`.execute(trx)
+  ).rows;
+  return kept.map((r): WaitingDecrease => {
+    const piece =
+      r.own_from !== null && r.own_to !== null
+        ? { from: r.own_from, to: r.own_to }
+        : (uncoveredPieceOf(settings, r.entry_date, from, lodgements) ?? {
+            from: r.entry_date,
+            to: r.entry_date,
+          });
+    return {
+      ...noteOf(r),
+      periodFrom: piece.from,
+      periodTo: piece.to,
+      lodgedOn: r.own_lodged_on,
+      claimedAt: r.at_1b ? '1b' : 'g1_1a',
+      noteNo: r.note_no,
+      noteIssuedOn: r.note_issued_on,
+      partyName: r.party_name,
+      claimedNowIn: r.now_from && r.now_to ? { from: r.now_from, to: r.now_to } : null,
+    };
+  });
 }
 
 export async function prepareSingleSupplyBas(
@@ -1301,6 +1462,9 @@ export async function prepareSingleSupplyBas(
           },
         ];
 
+  // T-0460 (DL-1791): earlier decreases still waiting for their note, so that none is forgotten.
+  const waitingForNotes = await waitingForNotesOf(trx, { companyId, from, heldOn, lodgement });
+
   return {
     ...bas,
     asAt,
@@ -1329,6 +1493,9 @@ export async function prepareSingleSupplyBas(
     snapshot,
     confirmationCandidates,
     lodgedBasWarnings,
+    waitingForNotes,
+    waitingForNotesTotal: totalsOf(waitingForNotes),
+    waitingNotice: bas.basis === 'cash' && waitingForNotes.length > 0 ? WAITING_NOTICE_CASH : null,
   };
 }
 

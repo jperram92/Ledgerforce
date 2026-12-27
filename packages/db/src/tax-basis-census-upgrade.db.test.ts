@@ -34,8 +34,8 @@ const EXTRA = Array.from(
   (_, i) => `01900000-0000-7000-8000-0000000500${String(i + 10)}`,
 );
 
-const GUARD = '0121_tax_basis_change_guard.sql';
-const PREVIOUS = 120;
+const GUARD = '0122_tax_basis_change_guard.sql';
+const PREVIOUS = 121;
 
 async function migrateWith(dir?: string): Promise<string[]> {
   const m = new pg.Client({ connectionString: tdb.url('lf_migrator') });
@@ -68,7 +68,7 @@ const state = async () => ({
 
 beforeAll(async () => {
   tdb = await createTestDatabase({ migrate: false });
-  before = mkdtempSync(join(tmpdir(), 'lf-0121-census-'));
+  before = mkdtempSync(join(tmpdir(), 'lf-0122-census-'));
   for (const f of readdirSync(DEFAULT_MIGRATIONS_DIR)) {
     if (/^\d{4}_.*\.sql$/.test(f) && f < GUARD) {
       copyFileSync(join(DEFAULT_MIGRATIONS_DIR, f), join(before, f));

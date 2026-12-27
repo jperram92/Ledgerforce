@@ -8,6 +8,7 @@ import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
 import {
   OUTBOX_DEAD_LETTER_QUEUE,
   OUTBOX_QUEUE,
+  OUTBOX_PAYMENT_LINK_QUEUE,
   OUTBOX_QUEUE_OPTIONS,
   OUTBOX_RENDER_QUEUE,
 } from '@ledgerforce/outbox';
@@ -59,6 +60,12 @@ describe('SS-PLAT-69 queue install', () => {
         name: OUTBOX_DEAD_LETTER_QUEUE,
         retry_limit: 288,
         dead_letter: null,
+      },
+      {
+        // T-0501 security review M3 (DL-1795): payment-link work, same policy as outbox.deliver.
+        name: OUTBOX_PAYMENT_LINK_QUEUE,
+        retry_limit: OUTBOX_QUEUE_OPTIONS.retryLimit,
+        dead_letter: OUTBOX_DEAD_LETTER_QUEUE,
       },
       // T-0390 (DL-1572): renders have their own outbox queue, same policy and dead letter.
       {

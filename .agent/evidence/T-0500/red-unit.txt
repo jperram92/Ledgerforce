@@ -1,0 +1,25 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |unit| packages/modules/bank/src/statement-timezone.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/bank/src/statement-timezone.test.ts [ packages/modules/bank/src/statement-timezone.test.ts ]
+Error: Cannot find module './statement-timezone.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/packages/modules/bank/src/statement-timezone.test.ts
+ ❯ packages/modules/bank/src/statement-timezone.test.ts:6:1
+      4|  */
+      5| import { describe, expect, it } from 'vitest';
+      6| import { STATEMENT_TIMEZONES, suggestedStatementTimezone } from './sta…
+       | ^
+      7|
+      8| describe('SS-PLAT-558 the suggested statement time zone [T-0500]', () …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  01:35:14
+   Duration  150ms (transform 8ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

@@ -26,8 +26,20 @@
 .admin-block .admin-note {
   margin: var(--s2) 0;
 }
+/* T-0500: a setting nobody confirmed that may affect checks (the bank statement time zone). */
+.admin-warning {
+  border-left: 4px solid var(--now);
+  background: var(--now-soft);
+  padding: var(--s3) var(--s4);
+  margin: var(--s2) 0;
+  max-width: 70ch;
+}
 .admin-block > p {
   max-width: 70ch;
+}
+/* T-0500 bank re-review 2 R4: a page-level notice lines up with the page (narrow screens below). */
+.page-note {
+  margin: var(--s2) var(--s5) var(--s4);
 }
 
 /* Section page: the pages inside a section */
@@ -293,6 +305,7 @@
 }
 
 @media (max-width: 900px) {
+  .page-note,
   .admin-block,
   .admin-state,
   .admin-note,
@@ -315,17 +328,18 @@
     padding: var(--s2) 0;
     border-bottom: 2px solid var(--line-2);
   }
+  /* The label floats in the cell's left padding; flow-root makes the cell at least as tall as a
+     label that wraps (T-0500 bank review F5: an absolute label ran into the next row). */
   .admin-table td {
-    display: block;
-    position: relative;
+    display: flow-root;
     border-bottom: 0;
     padding: var(--s1) 0 var(--s1) 8.5rem;
   }
   .admin-table td::before {
     content: attr(data-label);
-    position: absolute;
-    left: 0;
+    float: left;
     width: 8rem;
+    margin-left: -8.5rem;
     color: var(--ink-2);
     font: 600 14px/1.45 var(--font);
   }

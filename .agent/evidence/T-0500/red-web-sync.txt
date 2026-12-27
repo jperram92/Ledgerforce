@@ -1,0 +1,62 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |web| apps/web/src/sync/sync-logic.test.ts (34 tests | 2 failed) 22ms
+     × SS-PLAT-559 says the earlier issue stays open and how to close the note, without Salesforce 6ms
+     × SS-PLAT-559 the issue page says the earlier issue still needs a person 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/sync/sync-logic.test.ts > SS-PLAT-559: a statement time zone change that no longer calls a flagged match late has its own words (T-0500) > SS-PLAT-559 says the earlier issue stays open and how to close the note, without Salesforce
+AssertionError: expected { …(3) } to deeply equal { …(3) }
+
+- Expected
++ Received
+
+  {
+    "code": null,
+-   "heading": "A time zone change means a flagged bank match no longer looks late",
+-   "next": "The earlier issue about this payout stays open. Check the bank statement line, then retry or ignore that issue; afterwards retry this note to close it.",
++   "heading": "Something went wrong while sending",
++   "next": "Read the message below. Retry once the cause is fixed; if it keeps failing, tell whoever looks after your Salesforce connection.",
+  }
+
+ ❯ apps/web/src/sync/sync-logic.test.ts:296:32
+    294|
+    295|   it('SS-PLAT-559 says the earlier issue stays open and how to close t…
+    296|     expect(explainError(note)).toEqual({
+       |                                ^
+    297|       heading: 'A time zone change means a flagged bank match no longe…
+    298|       next: 'The earlier issue about this payout stays open. Check the…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |web| apps/web/src/sync/sync-logic.test.ts > SS-PLAT-559: a statement time zone change that no longer calls a flagged match late has its own words (T-0500) > SS-PLAT-559 the issue page says the earlier issue still needs a person
+AssertionError: expected { …(2) } to deeply equal { …(2) }
+
+- Expected
++ Received
+
+  {
+-   "gloss": "Status: Needs a person. Nothing was changed in the books or the bank match; the earlier issue stays open until a person deals with it.",
+-   "title": "Journal entry X: a time zone change affects a flagged bank match",
++   "gloss": "Status: Needs a person. Your books are not affected: documents keep posting while Salesforce is behind.",
++   "title": "Journal entry X was not sent to Stripe",
+  }
+
+ ❯ apps/web/src/sync/sync-logic.test.ts:305:70
+    303|
+    304|   it('SS-PLAT-559 the issue page says the earlier issue still needs a …
+    305|     expect(issueHeadline(note, 'Journal entry X', 'Stripe', 'open')).t…
+       |                                                                      ^
+    306|       title: 'Journal entry X: a time zone change affects a flagged ba…
+    307|       gloss:
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 32 passed (34)
+   Start at  06:20:13
+   Duration  793ms (transform 127ms, setup 82ms, import 132ms, tests 22ms, environment 424ms)
+

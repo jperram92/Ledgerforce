@@ -1,0 +1,36 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:43011
+ ❯ |db| packages/modules/bank/src/statement-timezone.db.test.ts (24 tests | 1 failed | 21 skipped) 2093ms
+     × SS-PLAT-559 the recheck: once a night, again without an issue, silent after an issue about this match, raised again for a new match or a later zone confirmation (L1, L4) 100ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/statement-timezone.db.test.ts > SS-PLAT-559 the recheck and the match time after security re-review 2 [T-0500] > SS-PLAT-559 the recheck: once a night, again without an issue, silent after an issue about this match, raised again for a new match or a later zone confirmation (L1, L4)
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "01a2b5ed-e414-7ed9-9be1-088e8f5cff58",
+- ]
++ []
+
+ ❯ packages/modules/bank/src/statement-timezone.db.test.ts:1137:34
+    1135|     await directZone('Australia/Sydney');
+    1136|     await directZone('Australia/Perth');
+    1137|     expect(await night(t0, 108)).toEqual([R1F]);
+       |                                  ^
+    1138|     expect(await night(t0, 130)).toEqual([R1F]); // no issue for it ye…
+    1139|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed | 21 skipped (24)
+   Start at  05:16:32
+   Duration  4.26s (transform 949ms, setup 0ms, import 1.27s, tests 2.09s, environment 0ms)
+

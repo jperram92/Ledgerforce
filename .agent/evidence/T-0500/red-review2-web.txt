@@ -1,0 +1,91 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |web| apps/web/src/sync/sync-logic.test.ts (34 tests | 3 failed) 38ms
+     × names the bank reconciliation, not Salesforce, and says to check the statement first 9ms
+     × SS-PLAT-545 a failure dated on the bank's date (T-0496): the same advice without "a day later than Stripe" 1ms
+     × the inbox heading is the same from the code alone, whatever the error name 2ms
+ ❯ |web| apps/web/src/settings/settings-logic.test.ts (13 tests | 1 failed) 25ms
+     × SS-PLAT-130 turns the bank account refusals into plain words 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/settings/settings-logic.test.ts > T-0185 bank accounts logic (SS-PLAT-130) > SS-PLAT-130 turns the bank account refusals into plain words
+AssertionError: expected null to be 'Someone changed this account’s statem…' // Object.is equality
+
+- Expected:
+"Someone changed this account’s statement time zone after you checked what would change, so nothing was saved. Check the new preview, then save again."
+
++ Received:
+null
+
+ ❯ apps/web/src/settings/settings-logic.test.ts:106:54
+    104|     );
+    105|     // T-0500 bank re-review 2 R3: the zone changed after the person's…
+    106|     expect(bankRefusal(e(409, 'ZONE_CHANGED', 'x'))).toBe(
+       |                                                      ^
+    107|       'Someone changed this account’s statement time zone after you ch…
+    108|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |web| apps/web/src/sync/sync-logic.test.ts > SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) > names the bank reconciliation, not Salesforce, and says to check the statement first
+AssertionError: expected { …(3) } to deeply equal { …(3) }
+
+- Expected
++ Received
+
+  {
+    "code": null,
+-   "heading": "A failed Stripe payout is matched to a bank deposit on or after its failure date",
+-   "next": "Check the bank statement line named below (the bank may date it a day later than Stripe): is it really this payout? If it is, keep the match and ignore the issue with a note. If not: a line under a completed reconciliation cannot be unmatched; the failure entry already cancelled the payout, so record the deposit’s own entry in an open period only if it is not in the books yet, otherwise post nothing, and ignore the issue with a note. In a locked period, have the period reopened first. Then unmatch the line on the bank reconciliation screen (this cannot be undone), match it to the right entry and retry.",
++   "heading": "A failed Stripe payout is matched to a later bank deposit",
++   "next": "Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen and match it to the right entry, then retry. Unmatching cannot be undone, and the bank may date the line a day later than Stripe, so check first. A line under a completed reconciliation cannot be unmatched yet: record the correction in an open period or ask your accountant, then ignore the issue with a note.",
+  }
+
+ ❯ apps/web/src/sync/sync-logic.test.ts:207:32
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |web| apps/web/src/sync/sync-logic.test.ts > SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) > SS-PLAT-545 a failure dated on the bank's date (T-0496): the same advice without "a day later than Stripe"
+AssertionError: expected { …(3) } to deeply equal { …(3) }
+
+- Expected
++ Received
+
+  {
+    "code": null,
+-   "heading": "A failed Stripe payout is matched to a bank deposit on or after its failure date",
+-   "next": "Check the bank statement line named below: is it really this payout? If it is, keep the match and ignore the issue with a note. If not: a line under a completed reconciliation cannot be unmatched; the failure entry already cancelled the payout, so record the deposit’s own entry in an open period only if it is not in the books yet, otherwise post nothing, and ignore the issue with a note. In a locked period, have the period reopened first. Then unmatch the line on the bank reconciliation screen (this cannot be undone), match it to the right entry and retry.",
++   "heading": "A failed Stripe payout is matched to a later bank deposit",
++   "next": "Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen and match it to the right entry, then retry. Unmatching cannot be undone, so check first. A line under a completed reconciliation cannot be unmatched yet: record the correction in an open period or ask your accountant, then ignore the issue with a note.",
+  }
+
+ ❯ apps/web/src/sync/sync-logic.test.ts:221:33
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |web| apps/web/src/sync/sync-logic.test.ts > SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) > the inbox heading is the same from the code alone, whatever the error name
+AssertionError: expected 'A failed Stripe payout is matched to …' to be 'A failed Stripe payout is matched to …' // Object.is equality
+
+Expected: "A failed Stripe payout is matched to a bank deposit on or after its failure date"
+Received: "A failed Stripe payout is matched to a later bank deposit"
+
+ ❯ apps/web/src/sync/sync-logic.test.ts:229:62
+    227|
+    228|   it('the inbox heading is the same from the code alone, whatever the …
+    229|     expect(explainError({ ...late, name: 'Error' }).heading).toBe(
+       |                                                              ^
+    230|       'A failed Stripe payout is matched to a bank deposit on or after…
+    231|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  4 failed | 43 passed (47)
+   Start at  05:09:43
+   Duration  1.44s (transform 217ms, setup 360ms, import 241ms, tests 63ms, environment 1.68s)
+

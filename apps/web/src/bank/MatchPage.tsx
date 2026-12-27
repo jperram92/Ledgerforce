@@ -21,7 +21,14 @@ import {
   plural,
   suggestionText,
 } from './bank-logic.ts';
-import { BankForbidden, BankRefusal, dateText, Region, useBankContext } from './common.tsx';
+import {
+  BankForbidden,
+  BankRefusal,
+  dateText,
+  Region,
+  useBankContext,
+  ZoneNotice,
+} from './common.tsx';
 import type { MatchingRun, StatementLine, Suggestion } from './client.ts';
 
 const TITLE = 'Match statement lines';
@@ -176,6 +183,7 @@ export function MatchPage({
           Reconciliation report
         </Link>
       </p>
+      <ZoneNotice account={account} />
 
       {canReconcile ? (
         <Region heading="Find matches">

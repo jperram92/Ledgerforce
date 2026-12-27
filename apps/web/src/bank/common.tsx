@@ -9,7 +9,31 @@ import { AdminApiError } from '../admin/client.ts';
 import { Forbidden, PageHead, Refusal, useAccess, useFailureRouting } from '../admin/common.tsx';
 import { useServices } from '../env.tsx';
 import { useCompany } from '../sales/InvoicesPage.tsx';
+import { zoneNoticeElsewhere } from '../settings/bank-timezone-logic.ts';
 import type { BankAccount, Statement } from './client.ts';
+
+/**
+ * T-0500 (bank review F4, DL-1805): once per page where people match and reconcile, a notice when
+ * the account's statement time zone is unconfirmed and differs from the one suggested for its bank.
+ */
+export function ZoneNotice({ account }: { account: BankAccount }) {
+  const text =
+    account.statement_timezone !== undefined &&
+    account.statement_timezone_confirmed !== undefined &&
+    account.statement_timezone_suggestion !== undefined
+      ? zoneNoticeElsewhere({
+          name: account.name,
+          statement_timezone: account.statement_timezone,
+          statement_timezone_confirmed: account.statement_timezone_confirmed,
+          statement_timezone_suggestion: account.statement_timezone_suggestion,
+        })
+      : null;
+  return text ? (
+    <p className="admin-warning page-note" role="note">
+      {text}
+    </p>
+  ) : null;
+}
 
 export function Region({ heading, children }: { heading: string; children: ReactNode }) {
   const id = useId();

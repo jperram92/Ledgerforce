@@ -262,6 +262,13 @@ describe('T-0149: bank reconciliation over HTTP', () => {
         account_number: '***678',
         currency: 'AUD',
         status: 'active',
+        // T-0500 (bank review F4): the zone, so the match and reconcile screens can say when it
+        // is unconfirmed and differs from the suggestion.
+        statement_timezone: 'Australia/Sydney',
+        statement_timezone_confirmed: false,
+        statement_timezone_suggestion: expect.objectContaining({
+          zone: 'Australia/Sydney',
+        }) as unknown,
       },
     ]);
     expect(JSON.stringify(body)).not.toContain('12345678');
