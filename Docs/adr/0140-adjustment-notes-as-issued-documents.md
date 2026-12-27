@@ -847,7 +847,7 @@ LedgerForce's advice never warns.
 **Consequences.** Journals and goldens are unchanged; nothing posts. The statement API takes
 `corrections` and `latest_confirmed`; the preparation of a lodged BAS lists `correction_sources`.
 A property test follows every advice text that gives an amount and asserts the warning ends. m6
-(migration 0121 also used by T-0499) is renumbered by the coordinator at merge.
+(migration `ar_bas_lodgement_statement` shared a number with T-0499) is settled at merge: it is 0122 after T-0500 took 0121.
 
 | Covered by | Test | Command |
 |---|---|---|

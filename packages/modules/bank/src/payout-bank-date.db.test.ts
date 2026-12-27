@@ -213,13 +213,9 @@ async function setup(seed: string, zone: string | null, lines: string[], into?: 
       csvMapping: MAPPING(),
     });
   });
-  // A bank outside Sydney time: set by the migration role (lf_app has no UPDATE on it).
-  if (zone) {
-    await f.admin.query(`UPDATE app.bank_account SET statement_timezone = $2 WHERE id = $1`, [
-      bankAccountId,
-      zone,
-    ]);
-  }
+  // A bank outside Sydney time (here New York, which the app's list does not offer): set directly
+  // as lf_app, naming the user who set it, as migration 0121 requires of every update (T-0500).
+  if (zone) await setZone(f, bankAccountId, zone, accountant);
   const csv = Buffer.from(
     ['Date,Description,Reference,Debit,Credit,Balance,Transaction ID', ...lines, ''].join('\n'),
   );
@@ -238,6 +234,15 @@ async function setup(seed: string, zone: string | null, lines: string[], into?: 
   };
   return c;
 }
+
+/** A direct update of the zone as lf_app, naming the user (app.actor_user_id; migration 0121). */
+const setZone = (f: LedgerFixture, bankAccountId: string, zone: string, user: string) =>
+  f.inTenant(async (trx) => {
+    await sql`SELECT set_config('app.actor_user_id', ${user}, true)`.execute(trx);
+    await sql`UPDATE app.bank_account SET statement_timezone = ${zone} WHERE id = ${bankAccountId}`.execute(
+      trx,
+    );
+  });
 
 async function lineBy(c: Ctx, description: string): Promise<string> {
   const r = await c.f.admin.query<{ id: string }>(
@@ -499,24 +504,18 @@ describe('SS-PLAT-542 one function gives the failure’s date at the bank [T-049
       'posix/Australia/Sydney',
     ]) {
       await expect(
-        syd.f.admin.query(`UPDATE app.bank_account SET statement_timezone = $2 WHERE id = $1`, [
-          syd.bankAccountId,
-          bad,
-        ]),
+        setZone(syd.f, syd.bankAccountId, bad, syd.accountant),
         bad,
-      ).rejects.toMatchObject({ code: '23514' });
+      ).rejects.toMatchObject({ code: '23514', constraint: 'bank_account_statement_timezone' });
     }
-    await syd.f.admin.query(
-      `UPDATE app.bank_account SET statement_timezone = 'Australia/Perth' WHERE id = $1`,
-      [syd.bankAccountId],
-    );
-    await syd.f.admin.query(
-      `UPDATE app.bank_account SET statement_timezone = 'Australia/Sydney' WHERE id = $1`,
-      [syd.bankAccountId],
-    );
+    for (const good of ['Australia/Perth', 'Australia/Sydney']) {
+      await setZone(syd.f, syd.bankAccountId, good, syd.accountant);
+    }
   });
 
-  it('SS-PLAT-542 the bank account’s zone: Sydney by default, a known zone only, and lf_app cannot change it', async () => {
+  // T-0500 (ADR-0148 amends ADR-0145): lf_app may now change the zone, but only naming the user
+  // who chose it; the setting's own rules are tested in statement-timezone.db.test.ts (SS-PLAT-558).
+  it('SS-PLAT-542 the bank account’s zone: Sydney by default, a known zone only, and lf_app cannot change it without naming who chose it', async () => {
     const zone = await syd.f.admin.query<{ statement_timezone: string }>(
       `SELECT statement_timezone FROM app.bank_account WHERE id = $1`,
       [syd.bankAccountId],
@@ -534,7 +533,22 @@ describe('SS-PLAT-542 one function gives the failure’s date at the bank [T-049
           trx,
         ),
       ),
-    ).rejects.toMatchObject({ code: '42501' });
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(
+      syd.f.inTenant((trx) =>
+        sql`UPDATE app.bank_account SET statement_timezone = 'Australia/Perth' WHERE id = ${syd.bankAccountId}`.execute(
+          trx,
+        ),
+      ),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'bank_account_timezone_set_by' });
+    expect(
+      (
+        await syd.f.admin.query<{ statement_timezone: string }>(
+          `SELECT statement_timezone FROM app.bank_account WHERE id = $1`,
+          [syd.bankAccountId],
+        )
+      ).rows[0]?.statement_timezone,
+    ).toBe('Australia/Sydney');
   });
 
   it('SS-PLAT-542 a stored failure date that disagrees with the failure’s instant is refused', async () => {
@@ -671,7 +685,7 @@ describe('SS-PLAT-545 the message and the release query [T-0496]', () => {
     const e = await flagged(syd, G);
     const no = await entryNo(syd, syd.entry[G] ?? '');
     expect(e?.message).toBe(
-      `Stripe payout ${G} failed on 2026-11-08 (the bank's date, Australia/Sydney), but its payout entry ${no} is matched to the statement line dated 2026-11-09 on bank account Operating. A deposit after the failure is unlikely to come from this payout. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.`,
+      `Stripe payout ${G} failed on 2026-11-08 (the bank's date, Australia/Sydney), but its payout entry ${no} is matched to the statement line dated 2026-11-09 on bank account Operating. A deposit after the failure is unlikely to come from this payout. Check the bank statement: is this line this payout? If so, keep the match and ignore this issue with a note. If not, and a completed bank reconciliation covers the line, it cannot be unmatched: the failure entry already cancelled the payout, so only record the deposit’s own entry, in an open period, if it is missing, and ignore this issue with a note. Otherwise unmatch it on the bank reconciliation screen (have a locked period reopened first; this cannot be undone), match the right entry and retry.`,
     );
   });
 
@@ -684,7 +698,7 @@ describe('SS-PLAT-545 the message and the release query [T-0496]', () => {
     const e = await flagged(syd, P);
     const no = await entryNo(syd, syd.entry[P] ?? '');
     expect(e?.message).toBe(
-      `Stripe payout ${P} failed on 2026-11-06 (UTC), but its payout entry ${no} is matched to the statement line dated 2026-11-07 on bank account Operating. A deposit after the failure is unlikely to come from this payout, but the bank dates its lines in its own time zone, so the dates may differ by a day. Check the bank statement before you unmatch: unmatching cannot be undone, because the line can then never be matched to this payout again. If the deposit is not this payout, unmatch the line on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry this issue to close it.`,
+      `Stripe payout ${P} failed on 2026-11-06 (UTC), but its payout entry ${no} is matched to the statement line dated 2026-11-07 on bank account Operating. A deposit after the failure is unlikely to come from this payout, but the bank dates its lines in its own time zone, so the dates may differ by a day. Check the bank statement: is this line this payout? If so, keep the match and ignore this issue with a note. If not, and a completed bank reconciliation covers the line, it cannot be unmatched: the failure entry already cancelled the payout, so only record the deposit’s own entry, in an open period, if it is missing, and ignore this issue with a note. Otherwise unmatch it on the bank reconciliation screen (have a locked period reopened first; this cannot be undone), match the right entry and retry.`,
     );
   });
 

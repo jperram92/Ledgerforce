@@ -138,7 +138,7 @@ function presentedOf(
   }
 }
 
-/** A stored correction row as an IncludedCorrection (item keys: migration 0121). */
+/** A stored correction row as an IncludedCorrection (item keys: migration `ar_bas_lodgement_statement`). */
 export function correctionOf(r: {
   source_lodgement_id: string;
   item_key: string;

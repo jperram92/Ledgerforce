@@ -1,0 +1,68 @@
+
+Running 21 tests using 2 workers
+
+  ✓   2 [chromium] › tests/e2e/web/bas-preparation.spec.ts:345:1 › SS-PLAT-405 a period with every note held shows no warning [T-0420] (5.1s)
+  ✓   3 [chromium] › tests/e2e/web/bas-preparation.spec.ts:357:1 › SS-PLAT-405 someone without tax.read is told who can prepare the BAS, and sees no figures [T-0420] (2.3s)
+  ✓   1 [chromium] › tests/e2e/web/bas-preparation.spec.ts:264:3 › SS-PLAT-405 BAS preparation shows the lodgement warning beside the labels, with its totals and the decreases @ 1440 [T-0420] (8.3s)
+  ✓   4 [chromium] › tests/e2e/web/bas-preparation.spec.ts:369:1 › SS-PLAT-405 the Reports page lists BAS preparation [T-0420] (2.9s)
+  ✓   5 [chromium] › tests/e2e/web/bas-preparation.spec.ts:315:3 › SS-PLAT-405 recording the lodgement shows it, and the warning then names the lodgement day @ 1440 [T-0420] (6.8s)
+  ✓   6 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:354:3 › SS-PLAT-437 November lists the decrease carried in from the lodged October BAS, with the reconciliation @ 1440 [T-0427] (9.9s)
+  ✓   7 [chromium] › tests/e2e/web/bas-preparation.spec.ts:264:3 › SS-PLAT-405 BAS preparation shows the lodgement warning beside the labels, with its totals and the decreases @ 390 [T-0420] (7.6s)
+  ✓   8 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:387:3 › SS-PLAT-439 October shows the decrease left out and the reconciliation of GST collected to 1A @ 1440 [T-0427] (8.2s)
+  ✓   9 [chromium] › tests/e2e/web/bas-preparation.spec.ts:315:3 › SS-PLAT-405 recording the lodgement shows it, and the warning then names the lodgement day @ 390 [T-0420] (7.4s)
+  ✓  10 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:354:3 › SS-PLAT-437 November lists the decrease carried in from the lodged October BAS, with the reconciliation @ 390 [T-0427] (9.0s)
+  ✘  11 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:410:5 › T-0456 › SS-PLAT-541 under the ATO adjustment setting the carried 1B decrease reconciles with no unexplained difference @ 1440 [T-0456] (7.4s)
+  ✓  12 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:387:3 › SS-PLAT-439 October shows the decrease left out and the reconciliation of GST collected to 1A @ 390 [T-0427] (9.2s)
+  ✓  13 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:410:5 › T-0456 › SS-PLAT-541 under the ATO adjustment setting the carried 1B decrease reconciles with no unexplained difference @ 390 [T-0456] (13.4s)
+  ✓  14 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:225:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 1440 [T-0460] (12.8s)
+  ✓  15 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:444:5 › T-0456 › SS-PLAT-541 on the cash basis the page explains that unpaid invoices show in the difference @ 1440 [T-0456] (9.1s)
+  ✓  16 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:262:3 › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 1440 [T-0460] (9.7s)
+  ✓  17 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:444:5 › T-0456 › SS-PLAT-541 on the cash basis the page explains that unpaid invoices show in the difference @ 390 [T-0456] (8.2s)
+  ✓  18 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:225:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 390 [T-0460] (10.4s)
+  ✓  19 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:262:3 › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 390 [T-0460] (9.8s)
+  ✓  20 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:277:1 › SS-PLAT-566 a lodged BAS keeps its list: a note recorded after the lodgement is shown and counts from the next BAS @ 1440 [T-0460] (7.7s)
+  ✓  21 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:293:1 › SS-PLAT-566 with nothing waiting the section is not shown @ 1440 [T-0460] (4.2s)
+
+
+  1) [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:410:5 › T-0456 › SS-PLAT-541 under the ATO adjustment setting the carried 1B decrease reconciles with no unexplained difference @ 1440 [T-0456] 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 9
+    + Received  + 1
+
+    - Array [
+    -   "0.00",
+    -   "0.00",
+    -   "100.00",
+    -   "-100.00",
+    -   "0.00",
+    -   "100.00",
+    -   "0.00",
+    - ]
+    + Array []
+
+      415 |       await open(page, '/reports/bas?from=2026-12-01&to=2026-12-31', width);
+      416 |       const recon = page.getByRole('table', { name: 'GST reconciliation' });
+    > 417 |       expect(await amounts(recon)).toEqual([
+          |                                    ^
+      418 |         '0.00',
+      419 |         '0.00',
+      420 |         '100.00',
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-r6-labels.spec.ts:417:36
+
+    Error Context: test-results/web-bas-r6-labels-T-0456-S-6f9d8-ned-difference-1440-T-0456--chromium/error-context.md
+
+    Error Context: test-results/web-bas-r6-labels-T-0456-S-6f9d8-ned-difference-1440-T-0456--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-r6-labels-T-0456-S-6f9d8-ned-difference-1440-T-0456--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-r6-labels-T-0456-S-6f9d8-ned-difference-1440-T-0456--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:410:5 › T-0456 › SS-PLAT-541 under the ATO adjustment setting the carried 1B decrease reconciles with no unexplained difference @ 1440 [T-0456] 
+  20 passed (1.7m)

@@ -99,7 +99,7 @@ export type CorrectionInput =
     }
   | { readonly kind: 'labels'; readonly sourceLodgementId: string; readonly amount: string };
 
-/** The item key a correction is stored under (migration 0121). */
+/** The item key a correction is stored under (migration `ar_bas_lodgement_statement`). */
 export const correctionKey = (c: IncludedCorrection | CorrectionInput): string =>
   c.kind === 'labels'
     ? 'labels'
@@ -496,7 +496,7 @@ export async function recordLodgedBasStatement(
   return { ...snap, replayed: false };
 }
 
-/** Insert a statement with its label and decrease rows (migration 0121). */
+/** Insert a statement with its label and decrease rows (migration `ar_bas_lodgement_statement`). */
 export async function insertLodgementStatement(
   trx: Trx,
   s: {

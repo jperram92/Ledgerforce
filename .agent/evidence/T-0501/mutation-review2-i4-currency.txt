@@ -1,0 +1,29 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42723
+(node:26221) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-payment-link.db.test.ts (32 tests | 1 failed | 27 skipped) 3150ms
+     × I4 ensure reuses a stored link only in the invoice currency 272ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > I4 ensure reuses a stored link only in the invoice currency
+AssertionError: expected 'plink_fake1' not to be 'plink_fake1' // Object.is equality
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:983:32
+    981|       ensureInvoicePaymentLink(trx, w.client as StripeClient, x.f.comp…
+    982|     );
+    983|     expect(link?.stripeId).not.toBe(old?.stripe_id);
+       |                                ^
+    984|     expect(w.stripe.links.get(old?.stripe_id ?? '')?.active).toBe(fals…
+    985|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed | 27 skipped (32)
+   Start at  19:49:43
+   Duration  5.91s (transform 1.20s, setup 0ms, import 1.94s, tests 3.15s, environment 0ms)
+

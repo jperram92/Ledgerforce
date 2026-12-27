@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0460",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261225-200749-SS-PLAT-566-bas-waiting-notes-1440.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 1440 [T-0460]",
+      "commit": "89e7dff245dc-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T20:07:49.042Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261225-200759-SS-PLAT-566-bas-waiting-notes-cash-1440.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 1440 [T-0460]",
+      "commit": "89e7dff245dc-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T20:07:59.169Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261225-200809-SS-PLAT-566-bas-waiting-notes-390.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 390 [T-0460]",
+      "commit": "89e7dff245dc-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T20:08:09.656Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261225-200813-SS-PLAT-566-bas-waiting-notes-cash-390.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 390 [T-0460]",
+      "commit": "89e7dff245dc-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T20:08:13.887Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261225-200821-SS-PLAT-566-bas-waiting-notes-lodged-note-1440.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 a lodged BAS keeps its list: a note recorded after the lodgement is shown and counts from the next BAS @ 1440 [T-0460]",
+      "commit": "89e7dff245dc-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T20:08:21.025Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-045439-SS-PLAT-566-bas-waiting-notes-real-api-1440.png",
+      "test": "SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 1440 [T-0460]",
+      "commit": "ada2296c9dcc-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T04:54:39.905Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-045442-SS-PLAT-566-bas-waiting-notes-real-api-390.png",
+      "test": "SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 390 [T-0460]",
+      "commit": "ada2296c9dcc-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T04:54:42.504Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-565",
+      "file": ".agent/evidence/T-0460/20261227-045742-tests-db.json",
+      "test": "6 test(s): packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 November (not lodged): recorded and unrecorded earlier periods, each with its period; $75.00 and held notes are not listed | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 a period lists none of its own decreases as waiting; September lists nothing earlier | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 the later cancellation on contract S leaves its earlier variation waiting for its own note | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 note issued: lodged November still lists W1 and shows the note; December carries it in; a held note in an unrecorded period leaves the list | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 ato_adjustment: the waiting decrease is claimed at 1B once held | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 cash basis: the waiting refund is listed with a notice that the held-note rule is the conservative reading",
+      "commit": "bc1174af76aa-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T04:57:42.047Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-565",
+      "file": ".agent/evidence/T-0460/20261227-045747-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/tax/bas-waiting.db.test.ts › SS-PLAT-565 over HTTP: the BAS preparation returns the earlier decreases still waiting for their note [T-0460] › October lodged without the note: November lists the decrease with its period and lodgement day | apps/api/src/tax/bas-waiting.db.test.ts › SS-PLAT-565 over HTTP: the BAS preparation returns the earlier decreases still waiting for their note [T-0460] › the note issued after November is lodged: November still lists it, with the note",
+      "commit": "bc1174af76aa-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T04:57:47.723Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-045807-SS-PLAT-566-bas-waiting-notes-real-api-1440.png",
+      "test": "SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 1440 [T-0460]",
+      "commit": "bc1174af76aa-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T04:58:07.200Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-045809-SS-PLAT-566-bas-waiting-notes-real-api-390.png",
+      "test": "SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 390 [T-0460]",
+      "commit": "bc1174af76aa-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T04:58:09.009Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-045758-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas-waiting-browser.db.test.ts › SS-PLAT-566 through the real API: the BAS screen lists earlier decreases still waiting for their note [T-0460] › October recorded as lodged over HTTP | apps/api/src/tax/bas-waiting-browser.db.test.ts › SS-PLAT-566 through the real API: the BAS screen lists earlier decreases still waiting for their note [T-0460] › SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 1440 [T-0460] | apps/api/src/tax/bas-waiting-browser.db.test.ts › SS-PLAT-566 through the real API: the BAS screen lists earlier decreases still waiting for their note [T-0460] › SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 390 [T-0460]",
+      "commit": "bc1174af76aa-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T04:57:58.793Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-051628-SS-PLAT-566-bas-waiting-notes-1440.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 1440 [T-0460]",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:16:28.902Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-051630-SS-PLAT-566-bas-waiting-notes-same-reference-390.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 review 1 m3: two contracts with the same reference and date are told apart by the customer @ 390 [T-0460]",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:16:30.938Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-051631-SS-PLAT-566-bas-waiting-notes-cash-1440.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 1440 [T-0460]",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:16:31.467Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-051634-SS-PLAT-566-bas-waiting-notes-390.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 390 [T-0460]",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:16:34.267Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-051636-SS-PLAT-566-bas-waiting-notes-cash-390.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 390 [T-0460]",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:16:36.702Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-051639-SS-PLAT-566-bas-waiting-notes-lodged-note-1440.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 a lodged BAS keeps its list: a note recorded after the lodgement is shown and counts from the next BAS @ 1440 [T-0460]",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:16:39.351Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-565",
+      "file": ".agent/evidence/T-0460/20261227-052116-tests-db.json",
+      "test": "11 test(s): packages/modules/ar/src/bas-waiting-notes-review.db.test.ts › SS-PLAT-565 accounting review 1: the list says only what LedgerForce does, and each row is told apart [T-0460] › M1 recorded period: once the note is held the next BAS carries the decrease in, exactly once | packages/modules/ar/src/bas-waiting-notes-review.db.test.ts › SS-PLAT-565 accounting review 1: the list says only what LedgerForce does, and each row is told apart [T-0460] › M1 period with no lodgement record: nothing carries it until that BAS is recorded; then the next BAS carries it in, exactly once | packages/modules/ar/src/bas-waiting-notes-review.db.test.ts › SS-PLAT-565 accounting review 1: the list says only what LedgerForce does, and each row is told apart [T-0460] › m1 lodged November keeps its list; the row says that October is now confirmed as claiming the decrease | packages/modules/ar/src/bas-waiting-notes-review.db.test.ts › SS-PLAT-565 accounting review 1: the list says only what LedgerForce does, and each row is told apart [T-0460] › m3 each row names the customer | packages/modules/ar/src/bas-waiting-notes-review.db.test.ts › SS-PLAT-565 accounting review 1: the list says only what LedgerForce does, and each row is told apart [T-0460] › m5 a final invoice below the price waits for its note when GST was reported before, and gives no row when it was not | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 November (not lodged): recorded and unrecorded earlier periods, each with its period; $75.00 and held notes are not listed | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 a period lists none of its own decreases as waiting; September lists nothing earlier | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 the later cancellation on contract S leaves its earlier variation waiting for its own note | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 note issued: lodged November still lists W1 and shows the note; December carries it in; a held note in an unrecorded period leaves the list | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 ato_adjustment: the waiting decrease is claimed at 1B once held | packages/modules/ar/src/bas-waiting-notes.db.test.ts › SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] › AC-2 cash basis: the waiting refund is listed with a notice that the held-note rule is the conservative reading",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:21:16.789Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-565",
+      "file": ".agent/evidence/T-0460/20261227-052125-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/tax/bas-waiting.db.test.ts › SS-PLAT-565 over HTTP: the BAS preparation returns the earlier decreases still waiting for their note [T-0460] › October lodged without the note: November lists the decrease with its period and lodgement day | apps/api/src/tax/bas-waiting.db.test.ts › SS-PLAT-565 over HTTP: the BAS preparation returns the earlier decreases still waiting for their note [T-0460] › the note issued after November is lodged: November still lists it, with the note",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:21:25.203Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-052145-SS-PLAT-566-bas-waiting-notes-real-api-1440.png",
+      "test": "SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 1440 [T-0460]",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:21:45.863Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-052148-SS-PLAT-566-bas-waiting-notes-real-api-390.png",
+      "test": "SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 390 [T-0460]",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:21:48.215Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-052133-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas-waiting-browser.db.test.ts › SS-PLAT-566 through the real API: the BAS screen lists earlier decreases still waiting for their note [T-0460] › October recorded as lodged over HTTP | apps/api/src/tax/bas-waiting-browser.db.test.ts › SS-PLAT-566 through the real API: the BAS screen lists earlier decreases still waiting for their note [T-0460] › SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 1440 [T-0460] | apps/api/src/tax/bas-waiting-browser.db.test.ts › SS-PLAT-566 through the real API: the BAS screen lists earlier decreases still waiting for their note [T-0460] › SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 390 [T-0460]",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:21:33.378Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-052157-SS-PLAT-566-bas-waiting-notes-1440.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 1440 [T-0460]",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:21:57.304Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-052158-SS-PLAT-566-bas-waiting-notes-same-reference-390.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 review 1 m3: two contracts with the same reference and date are told apart by the customer @ 390 [T-0460]",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:21:58.569Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-052201-SS-PLAT-566-bas-waiting-notes-cash-1440.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 1440 [T-0460]",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:22:01.049Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-052204-SS-PLAT-566-bas-waiting-notes-390.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 390 [T-0460]",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:22:04.524Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-052207-SS-PLAT-566-bas-waiting-notes-cash-390.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 390 [T-0460]",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:22:07.270Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261227-052209-SS-PLAT-566-bas-waiting-notes-lodged-note-1440.png",
+      "test": "web/bas-waiting-notes.spec.ts › SS-PLAT-566 a lodged BAS keeps its list: a note recorded after the lodgement is shown and counts from the next BAS @ 1440 [T-0460]",
+      "commit": "b8210b93e5be-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:22:09.197Z",
+      "result": "passed"
+    }
+  ]
+}

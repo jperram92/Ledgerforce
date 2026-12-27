@@ -1,0 +1,16 @@
+
+Running 11 tests using 2 workers
+
+  ✓   1 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:396:1 › SS-PLAT-566 review 1 m2: with a warning and the list, the sentence above the labels points to both @ 1440 [T-0460] (3.2s)
+  ✓   2 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:295:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 1440 [T-0460] (5.3s)
+  ✓   3 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:409:1 › SS-PLAT-566 review 1 m3: two contracts with the same reference and date are told apart by the customer @ 390 [T-0460] (3.7s)
+  ✓   5 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:424:1 › SS-PLAT-566 review 1 m4: a note dated later names its own day @ 1440 [T-0460] (1.8s)
+  ✓   4 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:342:3 › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 1440 [T-0460] (3.8s)
+  ✓   6 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:436:1 › SS-PLAT-566 review 1 m4: no internal document number is shown, also beside this period's own decreases @ 1440 [T-0460] (1.9s)
+  ✓   8 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:456:1 › SS-PLAT-566 with nothing waiting the section is not shown @ 1440 [T-0460] (1.3s)
+  ✓   7 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:295:3 › SS-PLAT-566 November lists earlier decreases waiting for their note, recorded and unrecorded periods, G1/1A and 1B @ 390 [T-0460] (3.2s)
+  ✓   9 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:342:3 › SS-PLAT-566 on the cash basis the list carries the notice to confirm the rule with a registered tax agent @ 390 [T-0460] (2.7s)
+  ✓  10 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:357:1 › SS-PLAT-566 a lodged BAS keeps its list: a note recorded after the lodgement is shown and counts from the next BAS @ 1440 [T-0460] (1.9s)
+  ✓  11 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:382:1 › SS-PLAT-566 review 1 m1: a lodged BAS row says where another record now claims the decrease @ 1440 [T-0460] (1.1s)
+
+  11 passed (20.8s)

@@ -705,7 +705,7 @@ export interface BasLodgementSnapshotDecreaseTable {
   decrease_tax: string;
 }
 
-/** A version of a lodged BAS record (migration 0121, T-0464, ADR-0140 A10); immutable. */
+/** A version of a lodged BAS record (migration ar_bas_lodgement_statement, T-0464, ADR-0140 A10); immutable. */
 export interface BasLodgementStatementTable {
   id: Generated<string>;
   tenant_id: TenantId;
@@ -731,7 +731,7 @@ export interface BasLodgementStatementTable {
 }
 
 /**
- * GST of an earlier lodged BAS a later BAS record version paid back or corrected (migration 0121,
+ * GST of an earlier lodged BAS a later BAS record version paid back or corrected (migration ar_bas_lodgement_statement,
  * T-0464 re-review 2, ADR-0140 A13); immutable.
  */
 export interface BasLodgementIncludedCorrectionTable {
@@ -744,7 +744,7 @@ export interface BasLodgementIncludedCorrectionTable {
   amount: string | null;
 }
 
-/** Labels of a lodgement statement (migration 0121); immutable. */
+/** Labels of a lodgement statement (migration ar_bas_lodgement_statement); immutable. */
 export interface BasLodgementStatementLabelTable {
   tenant_id: TenantId;
   statement_id: string;
@@ -752,7 +752,7 @@ export interface BasLodgementStatementLabelTable {
   amount: string;
 }
 
-/** Decreases of a lodgement statement (migration 0121); immutable. */
+/** Decreases of a lodgement statement (migration ar_bas_lodgement_statement); immutable. */
 export interface BasLodgementStatementDecreaseTable {
   id: Generated<string>;
   tenant_id: TenantId;
@@ -1830,8 +1830,16 @@ export interface BankAccountTable {
   aba_fi_mnemonic: ColumnType<string | null, string | null | undefined, string>;
   /** The bank's CSV layout; validate with @ledgerforce/bank validateCsvMapping. */
   csv_mapping: ColumnType<unknown, string | null | undefined, string | null>;
-  /** T-0496 (RQ-0263): IANA zone the bank dates its lines in; default Australia/Sydney; set on insert only. */
-  statement_timezone: ColumnType<string, string | undefined, never>;
+  /**
+   * T-0496 (RQ-0263): IANA zone the bank dates its lines in; default Australia/Sydney. T-0500
+   * (0121): lf_app may update this column only, naming an active user in app.actor_user_id; the
+   * database then writes statement_timezone_set_by and _confirmed_at (security review I4).
+   */
+  statement_timezone: ColumnType<string, string | undefined, string>;
+  /** T-0500 (0121): who confirmed the zone; NULL = suggested, not confirmed. Set on insert; lf_app cannot update it. */
+  statement_timezone_set_by: ColumnType<string | null, string | null | undefined, never>;
+  /** T-0500 (0121): when it was confirmed; written by the database only. */
+  statement_timezone_confirmed_at: ColumnType<Date | null, never, never>;
   status: Generated<'active' | 'archived'>;
   created_by: ColumnType<string | null, string | null | undefined, never>;
   created_at: Timestamp;

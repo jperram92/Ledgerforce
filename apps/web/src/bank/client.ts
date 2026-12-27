@@ -16,6 +16,10 @@ export interface BankAccount {
   account_number: string;
   currency: string;
   status: string;
+  /** T-0500: the statement time zone, whether a person confirmed it, and the suggestion. */
+  statement_timezone?: string;
+  statement_timezone_confirmed?: boolean;
+  statement_timezone_suggestion?: { zone: string; reason: string };
 }
 
 export interface Statement {

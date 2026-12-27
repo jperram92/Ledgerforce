@@ -13,7 +13,14 @@ import { useState, type FormEvent } from 'react';
 import { Empty, Failure, Loading, PageHead, useFailureRouting } from '../admin/common.tsx';
 import { useServices } from '../env.tsx';
 import { accountLabel, closingBalanceText, LINE_STATUS_WORD, newKey } from './bank-logic.ts';
-import { BankForbidden, BankRefusal, dateText, Region, useBankContext } from './common.tsx';
+import {
+  BankForbidden,
+  BankRefusal,
+  dateText,
+  Region,
+  useBankContext,
+  ZoneNotice,
+} from './common.tsx';
 import { FailedPayoutsRegion } from './FailedPayoutsRegion.tsx';
 import type { Report } from './client.ts';
 
@@ -127,6 +134,7 @@ export function ReportPage({
           Back to the statement lines
         </Link>
       </p>
+      <ZoneNotice account={account} />
       <div className="admin-filters">
         <form className="field wide bank-closing" onSubmit={submit} noValidate>
           <label htmlFor="closing-balance">Closing balance on the statement</label>

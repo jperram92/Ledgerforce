@@ -1,0 +1,79 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35337
+ ❯ |api-db| apps/api/src/tax/bas-waiting.db.test.ts (2 tests | 2 failed) 1520ms
+     × October lodged without the note: November lists the decrease with its period and lodgement day 199ms
+     × the note issued after November is lodged: November still lists it, with the note 145ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas-waiting.db.test.ts > SS-PLAT-565 over HTTP: the BAS preparation returns the earlier decreases still waiting for their note [T-0460] > October lodged without the note: November lists the decrease with its period and lodgement day
+AssertionError: expected undefined to deeply equal [ { …(16) } ]
+
+- Expected:
+[
+  {
+    "claimed_at": "g1_1a",
+    "contract_id": Any<String>,
+    "decrease_net": "1000.0000",
+    "decrease_tax": "100.0000",
+    "document_date": "2026-10-20",
+    "entry_date": "2026-10-20",
+    "entry_id": Any<String>,
+    "lodged_on": "2026-11-21",
+    "note_issued_on": null,
+    "note_no": null,
+    "party_id": Any<String>,
+    "period_from": "2026-10-01",
+    "period_to": "2026-10-31",
+    "reference": "WAIT-1",
+    "source_id": "8d30b793-f915-461d-9f7d-7493b1cd66c1",
+    "source_type": "single_supply_variation",
+  },
+]
+
++ Received:
+undefined
+
+ ❯ apps/api/src/tax/bas-waiting.db.test.ts:130:38
+    128|     expect(r.status).toBe(201);
+    129|     const nov = await prepare('from=2026-11-01&to=2026-11-30&as_at=202…
+    130|     expect(nov['waiting_for_notes']).toEqual([
+       |                                      ^
+    131|       {
+    132|         source_type: 'single_supply_variation',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas-waiting.db.test.ts > SS-PLAT-565 over HTTP: the BAS preparation returns the earlier decreases still waiting for their note [T-0460] > the note issued after November is lodged: November still lists it, with the note
+AssertionError: expected undefined to deeply equal [ ObjectContaining{…} ]
+
+- Expected:
+[
+  ObjectContaining {
+    "note_issued_on": "2026-12-12",
+    "note_no": "CN-000001",
+    "source_id": "8d30b793-f915-461d-9f7d-7493b1cd66c1",
+  },
+]
+
++ Received:
+undefined
+
+ ❯ apps/api/src/tax/bas-waiting.db.test.ts:179:38
+    177|     );
+    178|     const nov = await prepare('from=2026-11-01&to=2026-11-30');
+    179|     expect(nov['waiting_for_notes']).toEqual([
+       |                                      ^
+    180|       expect.objectContaining({
+    181|         source_id: variation,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  06:51:33
+   Duration  5.93s (transform 2.35s, setup 0ms, import 3.52s, tests 1.52s, environment 0ms)
+

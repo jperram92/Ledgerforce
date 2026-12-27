@@ -1,0 +1,48 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:33179
+(node:25096) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/stripe-payout-sweep.db.test.ts (4 tests | 1 failed | 3 skipped) 1204ms
+     × SS-PLAT-559 after a successful sweep the job runs the late-match recheck in the owner company and logs it (T-0500, DL-1806) 170ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/stripe-payout-sweep.db.test.ts > SS-PLAT-409 the payout sweep is scheduled nightly and runs as a job [T-0402] > SS-PLAT-559 after a successful sweep the job runs the late-match recheck in the owner company and logs it (T-0500, DL-1806)
+AssertionError: expected [ { level: 'info', …(4) } ] to deep equally contain { level: 'info', …(2) }
+
+- Expected:
+{
+  "event": "stripe.payout_late_match_recheck_done",
+  "level": "info",
+  "published": 0,
+}
+
++ Received:
+[
+  {
+    "arrivalFrom": "2026-11-10",
+    "event": "stripe.payout_sweep_done",
+    "level": "info",
+    "listed": 5,
+    "posted": 3,
+  },
+]
+
+ ❯ apps/worker/src/stripe-payout-sweep.db.test.ts:128:19
+    126|     // The fixture has no late match, so nothing is published; the rec…
+    127|     expect(published).toEqual([]);
+    128|     expect(lines).toContainEqual({
+       |                   ^
+    129|       level: 'info',
+    130|       event: 'stripe.payout_late_match_recheck_done',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 skipped (4)
+   Start at  19:48:44
+   Duration  3.66s (transform 934ms, setup 0ms, import 1.36s, tests 1.20s, environment 0ms)
+
