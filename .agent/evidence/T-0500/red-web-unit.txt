@@ -1,0 +1,33 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |web| apps/web/src/settings/bank-timezone-logic.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/settings/bank-timezone-logic.test.ts [ apps/web/src/settings/bank-timezone-logic.test.ts ]
+Error: Failed to resolve import "./bank-timezone-logic.ts" from "apps/web/src/settings/bank-timezone-logic.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/apps/web/src/settings/bank-timezone-logic.test.ts:15:7
+  5  |  */
+  6  |  import { describe, expect, it } from "vitest";
+  7  |  ...hangePreviewText, zoneLabel, zoneNotice, zoneStatus } from "./bank-timezone-logic.ts";
+     |                                                                 ^
+  8  |  const match = (id) => ({
+  9  |  	stripe_payout_id: id,
+ ❯ TransformPluginContext._formatLog node_modules/.pnpm/vite@8.3.8_@types+node@22.20.5_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:8865:39
+ ❯ TransformPluginContext.error node_modules/.pnpm/vite@8.3.8_@types+node@22.20.5_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:8862:14
+ ❯ resolveId node_modules/.pnpm/vite@8.3.8_@types+node@22.20.5_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:26552:18
+ ❯ node_modules/.pnpm/vite@8.3.8_@types+node@22.20.5_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:26651:23
+ ❯ TransformPluginContext.transform node_modules/.pnpm/vite@8.3.8_@types+node@22.20.5_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:26624:4
+ ❯ EnvironmentPluginContainer.transform node_modules/.pnpm/vite@8.3.8_@types+node@22.20.5_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:8636:14
+ ❯ loadAndTransform node_modules/.pnpm/vite@8.3.8_@types+node@22.20.5_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:20112:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  06:18:38
+   Duration  919ms (transform 14ms, setup 147ms, import 0ms, tests 0ms, environment 560ms)
+

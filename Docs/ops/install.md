@@ -340,6 +340,15 @@ After the Owner's first sign-in, setup refuses to reissue.
   hosted; T-0228).
 - **Updates**: pull the new version, then `up -d --build`. Setup applies new migrations before
   the new api and worker start. Migrations are forward-only.
+  **Deploy the worker before the API** when you run more than one copy of either, or update them
+  one at a time: start every new `worker` first, then the new `api`. A worker older than an event
+  topic completes that topic's events without acting on them (the outbox counts an event without a
+  handler as delivered), so an older worker beside a newer API can drop work silently. Example
+  (T-0500): a bank account's statement time zone change writes events that only a new worker's
+  late-match check reads; change no zone until every worker is new. The nightly Stripe payout sweep
+  rechecks late matches and raises any case missed this way the next night (DL-1806). With
+  `docker compose … up -d --build` on one server, both are replaced together; check that the
+  `worker` container is running the new image before people use new screens.
 - **Hardening in the stack**: every service has `no-new-privileges`; app containers drop all Linux
   capabilities and run read-only as non-root users; images are pinned by digest.
 

@@ -1,0 +1,124 @@
+
+Running 5 tests using 2 workers
+
+[1/5] [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:333:3 › SS-PLAT-558: an unconfirmed Bankwest account gets a notice; adding an account preselects the suggested zone with its reason @ 1440 [T-0500]
+[2/5] [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:390:3 › SS-PLAT-559: changing the zone shows what it would raise before saving, then says what was raised @ 390 [T-0500]
+[3/5] [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:390:3 › SS-PLAT-559: changing the zone shows what it would raise before saving, then says what was raised @ 1440 [T-0500]
+  1) [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:390:3 › SS-PLAT-559: changing the zone shows what it would raise before saving, then says what was raised @ 390 [T-0500] 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('region', { name: 'Statement time zone' }).getByLabel('Bank account').getByRole('option', { name: /Old Bankwest .*archived/ })
+    Expected: 1
+    Received: 0
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('region', { name: 'Statement time zone' }).getByLabel('Bank account').getByRole('option', { name: /Old Bankwest .*archived/ }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Statement time zone' }).getByLabel('Bank account').getByRole('option', { name: /Old Bankwest .*archived/ })
+        14 × locator resolved to 0 elements
+           - unexpected value "0"
+
+
+      407 |         .getByLabel('Bank account')
+      408 |         .getByRole('option', { name: /Old Bankwest .*archived/ }),
+    > 409 |     ).toHaveCount(1);
+          |       ^
+      410 |     await zone.getByRole('button', { name: 'Check what changes' }).click();
+      411 |     const preview = zone.getByRole('region', {
+      412 |       name: 'Change Bankwest Operating from Sydney time (New South Wales) to Perth time (Western Australia)',
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/settings-bank-timezone.spec.ts:409:7
+
+    Error Context: test-results/web-settings-bank-timezone-87bb5-what-was-raised-390-T-0500--chromium/error-context.md
+
+    Error Context: test-results/web-settings-bank-timezone-87bb5-what-was-raised-390-T-0500--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-settings-bank-timezone-87bb5-what-was-raised-390-T-0500--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-settings-bank-timezone-87bb5-what-was-raised-390-T-0500--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[4/5] [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:464:1 › SS-PLAT-558: the Accountant sees each zone and the notice, but no form to change it [T-0500]
+  2) [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:390:3 › SS-PLAT-559: changing the zone shows what it would raise before saving, then says what was raised @ 1440 [T-0500] 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('region', { name: 'Statement time zone' }).getByLabel('Bank account').getByRole('option', { name: /Old Bankwest .*archived/ })
+    Expected: 1
+    Received: 0
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('region', { name: 'Statement time zone' }).getByLabel('Bank account').getByRole('option', { name: /Old Bankwest .*archived/ }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Statement time zone' }).getByLabel('Bank account').getByRole('option', { name: /Old Bankwest .*archived/ })
+        14 × locator resolved to 0 elements
+           - unexpected value "0"
+
+
+      407 |         .getByLabel('Bank account')
+      408 |         .getByRole('option', { name: /Old Bankwest .*archived/ }),
+    > 409 |     ).toHaveCount(1);
+          |       ^
+      410 |     await zone.getByRole('button', { name: 'Check what changes' }).click();
+      411 |     const preview = zone.getByRole('region', {
+      412 |       name: 'Change Bankwest Operating from Sydney time (New South Wales) to Perth time (Western Australia)',
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/settings-bank-timezone.spec.ts:409:7
+
+    Error Context: test-results/web-settings-bank-timezone-542ee-hat-was-raised-1440-T-0500--chromium/error-context.md
+
+    Error Context: test-results/web-settings-bank-timezone-542ee-hat-was-raised-1440-T-0500--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-settings-bank-timezone-542ee-hat-was-raised-1440-T-0500--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-settings-bank-timezone-542ee-hat-was-raised-1440-T-0500--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[5/5] [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:333:3 › SS-PLAT-558: an unconfirmed Bankwest account gets a notice; adding an account preselects the suggested zone with its reason @ 390 [T-0500]
+  3) [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:333:3 › SS-PLAT-558: an unconfirmed Bankwest account gets a notice; adding an account preselects the suggested zone with its reason @ 390 [T-0500] 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "Statement time zone",
+    + ]
+
+      324 |       .map((td) => td.getAttribute('data-label')),
+      325 |   );
+    > 326 |   expect(overlaps).toEqual([]);
+          |                    ^
+      327 | }
+      328 |
+      329 | const NOTICE =
+        at assertStackedLabels (/home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/settings-bank-timezone.spec.ts:326:20)
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/settings-bank-timezone.spec.ts:349:5
+
+    Error Context: test-results/web-settings-bank-timezone-3aa90-with-its-reason-390-T-0500--chromium/error-context.md
+
+    Error Context: test-results/web-settings-bank-timezone-3aa90-with-its-reason-390-T-0500--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-settings-bank-timezone-3aa90-with-its-reason-390-T-0500--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-settings-bank-timezone-3aa90-with-its-reason-390-T-0500--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  3 failed
+    [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:390:3 › SS-PLAT-559: changing the zone shows what it would raise before saving, then says what was raised @ 1440 [T-0500] 
+    [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:333:3 › SS-PLAT-558: an unconfirmed Bankwest account gets a notice; adding an account preselects the suggested zone with its reason @ 390 [T-0500] 
+    [chromium] › tests/e2e/web/settings-bank-timezone.spec.ts:390:3 › SS-PLAT-559: changing the zone shows what it would raise before saving, then says what was raised @ 390 [T-0500] 
+  2 passed (27.8s)
