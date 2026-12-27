@@ -1,0 +1,18 @@
+# T-0499 review 5 and security review 1 RED (before any production change)
+## census migration test
+     × refuses companies with two bases or a contract on another basis, in any tenant: the count, 20 ids then "and N more", no names, what to do; no data changed 91ms
+     × n2: one basis everywhere, but a contract stored on another basis than its settings: still refused, naming that company 83ms
+     × L2: a change of tax settings in flight makes the upgrade wait, then stop in plain words; nothing applied 3ms
+     × applies once the data is supported; afterwards the census policy shows lf_migrator no tenant (L1), the helper is not executable by PUBLIC (I2) 75ms
+     × L3: a settings write whose transaction switches app.tenant_id before commit is refused at commit 18ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'LedgerForce cannot be upgraded: 22 co…' to contain '23 companies'
+AssertionError: expected '' to contain '1 company'
+AssertionError: expected undefined to be '0121_tax_basis_change_guard.sql' // Object.is equality
+TypeError: .toMatch() expects to receive a string, but got undefined
+      Tests  5 failed (5)
+## n1 adjustmentCoding fence
+     × n1: adjustmentCoding (credit notes, contracts) holds the BAS recording fence before it reads the settings: during a first-date save to cash it waits, then codes nothing 73ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected '01a2b936-3a53-7b36-92d6-313a6a65a080' to be 'pending' // Object.is equality
+      Tests  1 failed | 22 skipped (23)

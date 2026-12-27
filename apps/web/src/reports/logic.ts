@@ -201,8 +201,8 @@ const REFUSALS: Readonly<Record<string, string>> = {
   INVALID_FILTER: 'Check the account and other filters: choose them from the lists.',
   NO_TAX_SETTINGS:
     'There are no GST settings for the start of this period. Set the GST basis and BAS frequency in Settings first.',
-  // T-0499 (DL-1809): only older settings change basis, and LedgerForce prepares no BAS from the
-  // change on; the part before it can still be prepared.
+  // T-0499 (DL-1809, DL-1837): no save makes two bases (only a direct write can); LedgerForce
+  // prepares no BAS from the change on; the part before it can still be prepared.
   BASIS_CHANGED_IN_PERIOD:
     'The GST basis changes inside these dates. Prepare the part before the change on its own; from the change on, prepare the BAS with a registered tax or BAS agent.',
   INVALID_PERIOD: 'Check the dates: they must be real days, with From on or before To.',

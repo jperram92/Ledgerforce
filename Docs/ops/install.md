@@ -295,10 +295,15 @@ After the Owner's first sign-in, setup refuses to reissue.
   hosted; T-0228).
 - **Updates**: pull the new version, then `up -d --build`. Setup applies new migrations before
   the new api and worker start. Migrations are forward-only.
-- **Update refused because a company holds two GST bases (T-0499, DL-1837)**: LedgerForce supports
+- **Update refused because a company holds two GST bases (T-0499, DL-1837, DL-1839)**: LedgerForce supports
   one GST basis (cash or accruals) per company. If a company's tax settings hold both, the update
-  stops before changing anything and setup prints how many companies and their ids. Keep the old
-  version running, do not record further BASs for those companies in it, and contact support.
+  step stops and setup prints how many companies and their ids (at most 20, then "and N more"). A
+  company whose single-supply contract was made on another basis than its settings is refused the
+  same way. No company data is changed by that step, but earlier steps of the same update stay
+  applied, so restore the database backup taken before the update (see `backup-restore.md`)
+  before you start the old version again. Do not record further BASs for those companies, and
+  contact support. If setup says tax settings are being changed, stop the old version (api and
+  worker) and run the update again.
 - **Hardening in the stack**: every service has `no-new-privileges`; app containers drop all Linux
   capabilities and run read-only as non-root users; images are pinned by digest.
 

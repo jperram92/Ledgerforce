@@ -165,7 +165,7 @@ export const oneBasisMessage = (firstFrom: string): string =>
   'A company has one GST basis in LedgerForce, and after this save its settings would hold both ' +
   `the cash and the accruals basis. ${BASIS_CHANGE_REASON} ${firstDateSave(firstFrom)}`;
 
-/** The refusal of a save that would change the basis of one row in older data (review 3 R2). */
+/** The refusal of a save that would change the basis of one row (review 3 R2; a defence, DL-1837). */
 export const oneRowMessage = (firstFrom: string): string =>
   'A company has one GST basis in LedgerForce, and this save would change the basis of one ' +
   `settings row only. ${BASIS_CHANGE_REASON} ${firstDateSave(firstFrom)}`;
@@ -247,8 +247,8 @@ async function lockedByHistory(
  *
  * T-0499 (DL-1809, superseding DL-1786; review 3 DL-1823): a company has one GST basis over its
  * whole settings history. The one save that changes a basis is the save from the first settings
- * date: it applies its basis to every row, however many there are (the set-up correction, and the
- * way to one basis in older settings that hold two). It is allowed when every recorded BAS, contract
+ * date: it applies its basis to every row, however many there are (the set-up correction; settings
+ * with two bases are refused by the upgrade, DL-1837). It is allowed when every recorded BAS, contract
  * and GST-ADJ line was made on that basis (none at all counts as yes), else refused in plain words
  * with the way out. Any other save keeps the basis: one that would leave two bases is refused
  * (BASIS_CHANGE_REFUSED), naming the first-date save. The history check runs under the BAS

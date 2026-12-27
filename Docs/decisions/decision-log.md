@@ -9073,3 +9073,22 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - T-0464 note: no period after a change exists to be entered.
 - Why: review 4 found three majors, all on older data with two bases. Building for a state nobody has made the product promise what it does not keep.
 - ADR: none (replaces DL-1809's "settings that already hold two bases … can undo" and DL-1823 R1; the one-basis rule, R2 for one basis, R3, m1 and m3 to m7 of DL-1823 stand) · Status: accepted (gate 1 accounting, delegated, DL-0263)
+
+### DL-1839 — T-0499 accounting review 5 and security review 1: fixes, and DL-1837's wording corrected
+- Date: 2026-12-27 · By: claude · Task: T-0499 · Category: accounting
+- Decision. Review 5 passed with n1 to n5; the security review passed with L1 to L3 and I1 to I3. All were fixed RED first (`.agent/evidence/T-0499/red-review-5.txt`).
+- Corrections to DL-1837's wording:
+  - `bas_lodgement.gst_basis` is "the basis in LedgerForce's tax settings in force on `period_from` when the BAS was recorded", not "the basis the BAS was made on" (n3). The T-0464 form does not ask the lodged basis (noted on that card). NULL means no setting was in force, or a row recorded before the migration. The checks treat NULL as made on the other basis, so it blocks every change over its period (I1).
+  - "Nothing was changed" is true of the census step only. Each migration commits on its own, so earlier steps of the same update stay applied. Whether the old version runs on such a database cannot be checked for every version, so the message and `Docs/ops/install.md` say to restore the backup taken before the update before starting the old version again (n4).
+  - DL-1837 m1 said a contract on another basis "needs a direct write". That is not so for data written before this version (n2).
+- Changes:
+  - n2: the upgrade census also refuses a company with a single-supply contract stored on a basis its settings do not hold. A BAS recorded before the migration has no stored basis, so it cannot be checked.
+  - n1: `adjustmentCoding` (credit notes, contract adjustments) holds the BAS recording fence before it reads the settings. Two-session test. No other caller reads the settings before the fence and then posts GST-ADJ: `write-off.ts` codes GST-ADJ from the tax code alone and reads no settings.
+  - L1: `ALTER POLICY tenant_census … USING (false)` after the census. Tested that lf_migrator then sees no tenant through it.
+  - L2: the census first locks `app.tax_settings` and `app.single_supply_contract` (SHARE ROW EXCLUSIVE), waiting at most 5 s, then refuses in plain words ("stop the old version"). Two-session test.
+  - L3: the settings trigger raises when `app.tenant_id` at commit differs from the row's tenant. With no tenant set, it still leaves the row to RLS.
+  - I2: `app.tax_basis_changed_on` is revoked from PUBLIC and granted to lf_app.
+  - I3: the message names at most 20 ids, then "and N more".
+  - n5: leftover comments, the SS-PLAT-564 row and the release-conditions row.
+- Why: the reviewers' findings; the coordinator merges after these without another review.
+- ADR: none (corrects DL-1837) · Status: accepted (gate 1 accounting, delegated, DL-0263)

@@ -25,6 +25,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { type GstBasis } from './bas.ts';
 import { prepareBas } from './bas-preparation.ts';
+import { adjustmentCoding } from './credit-note-bas.ts';
 import { recordBasLodgement } from './bas-lodgement.ts';
 import { seedTaxCodes, taxCodeIdOn } from './tax-codes.ts';
 import { setTaxSettings, type BasFrequency } from './tax-settings.ts';
@@ -681,5 +682,45 @@ describe('SS-PLAT-563 the lock reads the basis a BAS was recorded on, and names 
     await invoice(coded, '2026-08-05', 'GST-ADJ');
     const c = await refusalOf(save(coded, '2026-07-01', 'cash'));
     expect(c?.message).toMatch(/Found: a line coded GST-ADJ dated 5 Aug 2026 \(entry [^)]+\)\./);
+  });
+});
+
+describe('SS-PLAT-563 the GST-ADJ coding waits for a basis change in flight [T-0499 review 5 n1, DL-1839]', () => {
+  it('n1: adjustmentCoding (credit notes, contracts) holds the BAS recording fence before it reads the settings: during a first-date save to cash it waits, then codes nothing', async () => {
+    const co = await company();
+    await f.inTenant((trx) =>
+      setTaxSettings(trx, {
+        companyId: co.id,
+        effectiveFrom: '2026-07-01',
+        gstBasis: 'accrual',
+        basFrequency: 'monthly',
+        creditNoteBas: 'ato_adjustment',
+      }),
+    );
+    const coding = (trx: Parameters<Parameters<LedgerFixture['inTenant']>[0]>[0]) =>
+      adjustmentCoding(trx, {
+        companyId: co.id,
+        eventDate: '2026-09-10',
+        attributedOn: '2026-08-05',
+      });
+    expect(await f.inTenant(coding)).not.toBeNull();
+    const checked = gate();
+    const commit = gate();
+    const change = f.inTenant(async (trx) => {
+      await setTaxSettings(trx, {
+        companyId: co.id,
+        effectiveFrom: '2026-07-01',
+        gstBasis: 'cash',
+        basFrequency: 'monthly',
+      });
+      checked.open();
+      await commit.wait;
+    });
+    await checked.wait;
+    const read = f.inTenant(coding);
+    expect(await within(read, 400)).toBe('pending');
+    commit.open();
+    await change;
+    expect(await read).toBeNull();
   });
 });

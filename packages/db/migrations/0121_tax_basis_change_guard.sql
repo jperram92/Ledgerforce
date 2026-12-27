@@ -28,13 +28,36 @@
 -- * Rows of another tenant are left to RLS. Every function pins search_path (pg_catalog first,
 --   pg_temp last) and runs as the invoker (lf_app reads its own tenant's rows under RLS).
 
--- * First, a census (T-0499 accounting review 4, DL-1837): settings with two GST bases are not
---   supported at all. Every company of every tenant is checked; when one holds two bases the
---   migration stops before changing anything, naming how many companies and their ids (no names)
---   and what to do. To see every tenant (earlier policies let lf_migrator read only tenants with a
---   slug or active ones), lf_migrator, the owner that already runs every migration, may now read
---   all rows of app.tenant (policy tenant_census); lf_app's view is unchanged. Each tenant is read
---   with app.tenant_id set for this transaction only (set_config local), as RLS requires.
+-- * First, a census (T-0499 accounting reviews 4 and 5, security review 1; DL-1837, DL-1839): data
+--   the one-basis rule does not support is refused by the upgrade. app.tax_settings and
+--   app.single_supply_contract are locked first (SHARE ROW EXCLUSIVE, at most 5 s, then a plain
+--   refusal), so a change made by a still-running old version can neither slip past the check nor
+--   land after it (L2). Every company of every tenant is then checked: two GST bases in its
+--   settings, or a single-supply contract stored on a basis its settings do not hold (n2). A BAS
+--   recorded before this migration stores no basis, so it cannot be checked (DL-1839). When any
+--   company is found the migration stops: no company data was changed by it, but earlier steps
+--   of the same update stay applied, so the message says to restore the backup taken before the
+--   update before running the old version again (n4). It names how many companies and at most 20
+--   ids, then "and N more" (I3), never names.
+--   To see every tenant under FORCE RLS it follows 0014 (slug_lookup) and 0064 (daily_job_fanout):
+--   a permissive SELECT policy tenant_census on app.tenant for lf_migrator only, and each tenant is
+--   read with app.tenant_id set for this transaction only (set_config local). After the check the
+--   policy is switched off (USING (false), L1): not a DROP, which the runner refuses; lf_migrator
+--   then sees exactly what it saw before. lf_app's view never changes.
+
+DO $$
+BEGIN
+  PERFORM set_config('lock_timeout', '5s', true);
+  LOCK TABLE app.tax_settings, app.single_supply_contract IN SHARE ROW EXCLUSIVE MODE;
+  PERFORM set_config('lock_timeout', '0', true);
+EXCEPTION WHEN lock_not_available THEN
+  RAISE EXCEPTION USING
+    ERRCODE = 'lock_not_available',
+    MESSAGE = 'LedgerForce cannot be upgraded now: tax settings are being changed by a running '
+              'version. Stop the old version (api and worker), then run the update again. No '
+              'company data was changed by this step.';
+END
+$$;
 
 CREATE POLICY tenant_census ON app.tenant
   FOR SELECT TO lf_migrator
@@ -49,9 +72,15 @@ DECLARE
 BEGIN
   FOR t IN SELECT id FROM app.tenant ORDER BY id LOOP
     PERFORM set_config('app.tenant_id', t::text, true);
-    ids := ids || ARRAY(SELECT s.company_id::text FROM app.tax_settings s
-                         GROUP BY s.company_id HAVING count(DISTINCT s.gst_basis) > 1
-                         ORDER BY 1);
+    ids := ids || ARRAY(
+      SELECT c.id::text FROM app.company c
+       WHERE (SELECT count(DISTINCT s.gst_basis) FROM app.tax_settings s
+               WHERE s.company_id = c.id) > 1
+          OR EXISTS (SELECT 1 FROM app.single_supply_contract k
+                      WHERE k.company_id = c.id
+                        AND NOT EXISTS (SELECT 1 FROM app.tax_settings s
+                                         WHERE s.company_id = c.id AND s.gst_basis = k.gst_basis))
+       ORDER BY 1);
   END LOOP;
   PERFORM set_config('app.tenant_id', coalesce(prev, ''), true);
   n := cardinality(ids);
@@ -59,20 +88,28 @@ BEGIN
     RAISE EXCEPTION USING
       ERRCODE = 'check_violation',
       MESSAGE = format(
-        'LedgerForce cannot be upgraded: %s %s two GST bases (cash and accruals) in its tax settings, '
-        'which this version does not support (T-0499). Company ids: %s. Nothing was changed. '
-        'Keep the old version running, do not record further BASs for these companies in it, and '
-        'contact support.',
+        'LedgerForce cannot be upgraded: %s %s data this version does not support: two GST bases '
+        '(cash and accruals) in the tax settings, or a single-supply contract made on another basis '
+        'than the settings (T-0499). Company ids: %s%s. No company data was changed by this step, '
+        'but earlier steps of this update may be applied: restore the database backup taken before '
+        'the update before you start the old version again, do not record further BASs for these '
+        'companies, and contact support.',
         n, CASE WHEN n = 1 THEN 'company holds' ELSE 'companies hold' END,
-        array_to_string(ids, ', '));
+        array_to_string(ids[1:20], ', '),
+        CASE WHEN n > 20 THEN format(' and %s more', n - 20) ELSE '' END);
   END IF;
 END
 $$;
 
+-- L1: the census is done; the policy stays (no DROP) but shows lf_migrator nothing.
+ALTER POLICY tenant_census ON app.tenant USING (false);
+COMMENT ON POLICY tenant_census ON app.tenant IS
+  'T-0499 one-off upgrade census (DL-1837, DL-1839). Switched off by the same migration (USING false).';
+
 ALTER TABLE app.bas_lodgement
   ADD COLUMN gst_basis text CHECK (gst_basis IN ('cash', 'accrual'));
 COMMENT ON COLUMN app.bas_lodgement.gst_basis IS
-  'T-0499 review 4 S2 (DL-1837): the GST basis the BAS was made on, set at recording from the settings in force on period_from (never from the caller). NULL only for rows recorded before this migration. Immutable with the row (bas_lodgement_immutable).';
+  'T-0499 (DL-1837, DL-1839): the basis in LedgerForce''s tax settings in force on period_from when the BAS was recorded, set by the recording trigger, never by the caller; not the basis an agent lodged on (T-0464 does not ask it). NULL when no setting was in force then, or for rows recorded before this migration; the basis-change checks treat NULL as made on the other basis, so it blocks every change of basis over its period. Immutable with the row (bas_lodgement_immutable).';
 
 CREATE FUNCTION app.tax_settings_basis_guard() RETURNS trigger
   LANGUAGE plpgsql
@@ -84,6 +121,14 @@ DECLARE
   span_to   date;
 BEGIN
   IF NEW.tenant_id IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN
+    -- Security review 1 L3: RLS checked the row's tenant at the write; a different tenant set at
+    -- commit means the transaction switched tenants, and the row would go unchecked. Refused. With
+    -- no tenant set (the owner or a superuser), other tenants' rows are left to RLS as before.
+    IF nullif(current_setting('app.tenant_id', true), '') IS NOT NULL THEN
+      RAISE EXCEPTION USING
+        ERRCODE = 'check_violation',
+        MESSAGE = 'tax_settings: app.tenant_id changed before commit; the row of another tenant cannot be checked (T-0499)';
+    END IF;
     RETURN NULL;
   END IF;
   SELECT count(DISTINCT s.gst_basis) INTO bases
@@ -155,6 +200,8 @@ AS $$
                    ORDER BY p.effective_from DESC LIMIT 1) prev ON prev.gst_basis <> s.gst_basis
    WHERE s.company_id = p_company AND s.effective_from <= p_on_or_before
 $$;
+REVOKE ALL ON FUNCTION app.tax_basis_changed_on(uuid, date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.tax_basis_changed_on(uuid, date) TO lf_app;
 COMMENT ON FUNCTION app.tax_basis_changed_on(uuid, date) IS
   'T-0499: the first change of GST basis on or before the date (a direct write; the census refuses older data), or NULL.';
 

@@ -14,7 +14,7 @@
  * the caller codes the Approved taxable lines unchanged. No settings in force → the default `net`.
  * Reads only; posts nothing.
  */
-import type { Database } from '@ledgerforce/db';
+import { holdBasRecordingFence, type Database } from '@ledgerforce/db';
 import { sql, type Transaction } from 'kysely';
 import { taxCodeIdOn } from './tax-codes.ts';
 import {
@@ -86,6 +86,10 @@ export async function adjustmentCoding(
       `the adjusted GST is attributed (${q.attributedOn}) after the adjustment (${q.eventDate})`,
     );
   }
+  // T-0499 review 5 n1 (DL-1839): hold the BAS recording fence before reading the settings, as
+  // contract creation does, so a first-date basis change in flight is waited for, never read stale
+  // and then crossed by a GST-ADJ line (the posting holds the fence too; SHARE is re-entrant).
+  await holdBasRecordingFence(trx, q.companyId);
   const s = await taxSettingsOf(trx, q.companyId, q.eventDate);
   if (!s || s.creditNoteBas !== 'ato_adjustment' || s.gstBasis !== 'accrual') return null;
   if (q.attributedOn >= basPeriodOf(q.eventDate, s.basFrequency).from) return null;
