@@ -9205,3 +9205,16 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   lists a card twice with different statuses misleads the next session.
 - **Consequence:** no card is changed or removed (349 before and after). Payment links still need the
   Stripe test-mode checks in `Docs/process/release-conditions.md` before a release.
+
+### DL-1815 — BAS browser specs wait for the report before reading its amounts
+- **Date:** 2026-12-27 · **By:** claude (builder) · **Task:** T-0456 (and the T-0420 and T-0457 specs)
+- **Decision:** The `amounts()` helper in `bas-r6-labels.spec.ts`, `bas-preparation.spec.ts` and
+  `bas-lodged-snapshot.spec.ts` waits for the first `[data-amount]` of its table before reading.
+- **Why:** `evaluateAll` does not wait. `open()` waits only for the h1, so a slow report response
+  gave `[]`: seen once in a combined run (SS-PLAT-541 @1440). It is not the DL-1793 kind (two
+  statuses at once).
+- **Proof:** a temporary 1.5 s delay on the report response, not committed:
+  - old helper: 2 failed, 19 passed, the same `[]` failure;
+  - new helper: 21 of 21 passed.
+  Logs are in `.agent/evidence/T-0456/amounts-wait-*.txt`.
+- **Consequence:** no product change; the assertions check the same values.
