@@ -9457,3 +9457,36 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   remaining Low findings are fixed and were read by the lead.
 - **Limits:** see the ADR (a zone confirmation raises an ignored late match once more; a completed
   reconciliation cannot be reopened, T-0514).
+
+### DL-1826 — The oldest unrecorded BAS link names the oldest uncovered DAYS; a partly recorded period is not finished (replaces DL-1767's overlap rule)
+- **Date:** 2026-12-27 · **By:** claude (builder E, taking over T-0503) · **Task:** T-0503 (accounting review 1: FAIL, 0 blockers, 1 major, 4 minors; `.agent/evidence/T-0503/accounting-review-1.md`) · Category: accounting
+- **Decision:**
+  - **M1.** `oldestUnrecordedBasPeriod` returns the oldest days that no recorded lodgement covers, counted by day as DL-1672 counts gaps. It looks only at ended periods from the first settings row. The days named are the first uncovered run inside the oldest period that has one. The answer also gives:
+    - the period (`bas_period`) and the part of it already recorded (`recorded_in_period`);
+    - `recorded_before`.
+    - The days never cross a period boundary or a recorded day, so they overlap no lodgement and no change of basis, and they prepare and record as they are (db test).
+    - The page names the days and the recorded part, and asks the preparer to check which dates the lodged BAS covered: "the recorded dates may be the mistake".
+    - This **replaces DL-1767's bullet** "a period a recorded lodgement overlaps counts as recorded … a link to it would lead nowhere". DL-1767 is not edited. Its reason did not hold: the uncovered days of such a period prepare and record without refusal.
+    - The SS-PLAT-550 test that expected the skip was replaced by one that expects the uncovered September. It asserted the wrong rule, so this **is not a weakening**: the new test asserts more (the days, the period, the recorded part).
+  - A fast-check property test (400 random histories against a day-by-day oracle) checks that:
+    - the named days are never recorded, never in the future and never before the first settings row;
+    - they lie in their period;
+    - no older uncovered day exists;
+    - the recorded part is right day by day.
+  - **m1.** A period cut by a settings change or start carries `part_of_period`, `settings_change_on` and `settings_start_on`, worked out as for the default period. The link text adds the default period's sentence: "It is part of a quarter, because the BAS settings change on … Check that the ATO gave you a BAS for these dates." (DL-1759).
+  - **m2.** The link also shows when the period on screen is refused, so a company whose default period cannot be prepared still sees older days it can prepare.
+    - Once T-0499 is merged, older data with two bases refuses (BASIS_CHANGED) every period ending on or after the first change (DL-1809). The walk must then name the oldest days that can be prepared. When every day before the change is recorded, it must say plainly that later periods cannot be prepared in LedgerForce, rather than link to a refused period for good.
+    - This is tested on whichever of T-0503 and T-0499 merges second. It is written on both cards.
+  - **m3.** With nothing recorded before the days named (`recorded_before` false), the text adds: "If you lodged it before you started using LedgerForce, open it and record that lodgement here, so this link moves on to the next days not recorded."
+    - Today recording stores LedgerForce's own figures, as the recording note above the form says. Once T-0464 (entering the figures as lodged) is merged, this sentence should name that form; that is on the T-0503 card.
+  - **m4.** The limit stays, and is recorded here: days before the first settings row are never named, even with GST documents on them, because their frequency is unknown and a BAS lodged before LedgerForce is not recorded here. There is no GST registration date in the schema.
+  - **Other answers:**
+    - The reviewer checked the frequency rule against DL-1759, not T-0502 (a worker clock card); DL-1759 is the right source.
+    - DL-1768's pointer, wording and silent failure stand, with m1 added.
+- **Why:** the review showed that a partly recorded period hid unrecorded days. With quarterly settings and only July recorded, the answer was "none", although August and September were recorded by no BAS. That contradicted DL-1672 and the warnings on the same page.
+- **Alternatives:**
+  - Keep skipping partly recorded periods (DL-1767). Rejected: it is the bug.
+  - Name the whole period. Rejected: recording it again is refused (PERIOD_OVERLAPS_LODGEMENT), so that link would lead nowhere.
+- **Consequence:**
+  - Additive response fields on `GET /tax/bas/oldest-unrecorded-period`. No migration. No posting. Goldens: none change.
+- ADR: none · Status: accepted (delegated accounting gate, DL-0263; accounting re-review pending)

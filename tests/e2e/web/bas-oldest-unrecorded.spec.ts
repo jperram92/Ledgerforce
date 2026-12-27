@@ -6,6 +6,10 @@
  * when every ended period is recorded, or when the oldest is the period shown. The API is faked
  * with `page.route` using the response shapes of apps/api BasController (asserted by
  * apps/api/src/tax/bas-oldest-unrecorded.db.test.ts and bas-default-period.db.test.ts).
+ *
+ * Accounting review 1 (DL-1826): a partly recorded period names its uncovered days and the part
+ * recorded, and the page opens on exactly those days, prepares and records them (M1); the link is
+ * also shown when the period on screen cannot be prepared (m2).
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -93,12 +97,49 @@ const prepared = (from: string, to: string, freq: string) => ({
   lodged_bas_warnings: [],
 });
 
-type Oldest = { from: string; to: string; frequency: string } | null;
+interface OldestDays {
+  from: string;
+  to: string;
+  frequency: string;
+  bas_period: { from: string; to: string };
+  recorded_in_period: { from: string; to: string }[];
+  part_of_period: boolean;
+  settings_change_on: string | null;
+  settings_start_on: string | null;
+  recorded_before: boolean;
+}
+type Oldest = OldestDays | null;
+const days = (from: string, to: string, o: Partial<OldestDays> = {}): OldestDays => ({
+  from,
+  to,
+  frequency: 'quarterly',
+  bas_period: { from, to },
+  recorded_in_period: [],
+  part_of_period: false,
+  settings_change_on: null,
+  settings_start_on: null,
+  recorded_before: true,
+  ...o,
+});
 
-async function fakeApi(page: Page, oldest: Oldest) {
-  const f = { errors: [] as string[], calls: [] as string[] };
+async function fakeApi(
+  page: Page,
+  oldest: Oldest,
+  o: {
+    /** The preparation of the default quarter is refused (422) with this code. */
+    refuse?: string;
+    /** The answer after a lodgement is recorded. */
+    afterRecord?: Oldest;
+  } = {},
+) {
+  const f = {
+    errors: [] as string[],
+    calls: [] as string[],
+    posts: [] as unknown[],
+    recorded: null as { from: string; to: string; lodged_on: string } | null,
+  };
   page.on('console', (m) => {
-    if (m.type() === 'error') f.errors.push(m.text());
+    if (m.type() === 'error' && !/status of 422/.test(m.text())) f.errors.push(m.text());
   });
   page.on('pageerror', (e) => f.errors.push(String(e)));
   const send = (route: Route, status: number, body: unknown) =>
@@ -107,7 +148,8 @@ async function fakeApi(page: Page, oldest: Oldest) {
   await page.route(
     (url) => url.origin === origin && /^\/(auth|companies|tax|gl)(\/|$)/.test(url.pathname),
     async (route) => {
-      const url = new URL(route.request().url());
+      const req = route.request();
+      const url = new URL(req.url());
       const path = url.pathname;
       if (path === '/auth/me')
         return send(route, 200, {
@@ -123,14 +165,52 @@ async function fakeApi(page: Page, oldest: Oldest) {
       if (path === '/tax/bas/default-period') return send(route, 200, QUARTER);
       if (path === '/tax/bas/oldest-unrecorded-period')
         return send(route, 200, {
-          period: oldest,
+          period: f.recorded && o.afterRecord !== undefined ? o.afterRecord : oldest,
           today: '2026-10-01',
           time_zone: 'Australia/Sydney',
         });
       if (path === '/tax/bas/single-supply') {
         const from = url.searchParams.get('from') ?? '';
         const to = url.searchParams.get('to') ?? '';
-        return send(route, 200, prepared(from, to, 'quarterly'));
+        if (o.refuse && from === QUARTER.from && to === QUARTER.to)
+          return send(route, 422, {
+            error: o.refuse,
+            message: 'the GST basis changes inside these dates',
+          });
+        const r = f.recorded;
+        return send(route, 200, {
+          ...prepared(from, to, 'quarterly'),
+          lodgement:
+            r && r.from === from && r.to === to
+              ? {
+                  lodgement_id: id(0x5039),
+                  company_id: CO,
+                  from,
+                  to,
+                  lodged_on: r.lodged_on,
+                  reference: null,
+                  recorded_by: id(0x5032),
+                  recorded_at: '2026-10-01T03:00:00.000000Z',
+                  replayed: false,
+                }
+              : null,
+        });
+      }
+      if (path === '/tax/bas/lodgements' && req.method() === 'POST') {
+        const body = req.postDataJSON() as { from: string; to: string; lodged_on: string };
+        f.posts.push(body);
+        f.recorded = body;
+        return send(route, 201, {
+          lodgement_id: id(0x5039),
+          company_id: CO,
+          from: body.from,
+          to: body.to,
+          lodged_on: body.lodged_on,
+          reference: null,
+          recorded_by: id(0x5032),
+          recorded_at: '2026-10-01T03:00:00.000000Z',
+          replayed: false,
+        });
       }
       return send(route, 404, { error: 'not_found' });
     },
@@ -166,7 +246,7 @@ async function assertPage(page: Page, width: number) {
   });
 }
 
-const OLDEST = { from: '2026-01-01', to: '2026-03-31', frequency: 'quarterly' };
+const OLDEST = days('2026-01-01', '2026-03-31');
 const TEXT =
   'The oldest BAS period not recorded as lodged in LedgerForce is 1 Jan 2026 to 31 Mar 2026. It may have been lodged with the ATO without being recorded here.';
 const LINK = 'Open 1 Jan 2026 to 31 Mar 2026';
@@ -213,5 +293,63 @@ for (const width of [1440, 390]) {
     await assertPage(page, width);
     expect(f.errors).toEqual([]);
     await evidence('SS-PLAT-551', `bas-oldest-unrecorded-none-${String(width)}`);
+  });
+
+  test(`SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ ${String(width)} [T-0503]`, async ({
+    page,
+    evidence,
+  }) => {
+    // Only January of the quarter is recorded: February to March is named.
+    const part = days('2026-02-01', '2026-03-31', {
+      bas_period: { from: '2026-01-01', to: '2026-03-31' },
+      recorded_in_period: [{ from: '2026-01-01', to: '2026-01-31' }],
+    });
+    const f = await fakeApi(page, part, { afterRecord: null });
+    await open(page, '/reports/bas', width);
+    await expect(
+      page.getByText(
+        'The oldest days not recorded as lodged in LedgerForce are 1 Feb 2026 to 31 Mar 2026, in the BAS period 1 Jan 2026 to 31 Mar 2026: 1 Jan 2026 to 31 Jan 2026 of it is already recorded. Check which dates the BAS you lodged covered: if it covered the whole period, the recorded dates may be the mistake.',
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await assertPage(page, width);
+    await evidence('SS-PLAT-551', `bas-oldest-unrecorded-part-recorded-${String(width)}`);
+
+    await page.getByRole('link', { name: 'Open 1 Feb 2026 to 31 Mar 2026' }).click();
+    await expect(page.getByLabel('From')).toHaveValue('2026-02-01');
+    await expect(page.getByLabel('To')).toHaveValue('2026-03-31');
+    await expect(page.getByText(/, 1 Feb 2026 to 31 Mar 2026, accruals basis/)).toBeVisible();
+    expect(f.calls).toContain(
+      `/tax/bas/single-supply?company_id=${CO}&from=2026-02-01&to=2026-03-31`,
+    );
+    const form = page.getByRole('form', { name: 'Record the lodgement' });
+    await form.getByLabel('Lodged on').fill('2026-04-28');
+    await form.getByRole('button', { name: 'Record lodgement' }).click();
+    await expect(page.getByText('Lodged on 28 Apr 2026.')).toBeVisible();
+    expect(f.posts).toEqual([
+      { company_id: CO, from: '2026-02-01', to: '2026-03-31', lodged_on: '2026-04-28' },
+    ]);
+    // Every ended period is now recorded: no link.
+    await expect(page.getByText(/oldest (BAS period|days)/)).toHaveCount(0);
+    await assertPage(page, width);
+    expect(f.errors).toEqual([]);
+    await evidence('SS-PLAT-551', `bas-oldest-unrecorded-part-recorded-done-${String(width)}`);
+  });
+
+  test(`SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ ${String(width)} [T-0503]`, async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, OLDEST, { refuse: 'BASIS_CHANGED_IN_PERIOD' });
+    await open(page, '/reports/bas', width);
+    await expect(page.getByText('The GST basis changes inside these dates.')).toBeVisible();
+    await expect(page.getByText(TEXT)).toBeVisible();
+    const link = page.getByRole('link', { name: LINK });
+    await expect(link).toBeVisible();
+    await assertPage(page, width);
+    await evidence('SS-PLAT-551', `bas-oldest-unrecorded-refused-${String(width)}`);
+    await link.click();
+    await expect(page.getByText(/, 1 Jan 2026 to 31 Mar 2026, accruals basis/)).toBeVisible();
+    expect(f.errors).toEqual([]);
   });
 }

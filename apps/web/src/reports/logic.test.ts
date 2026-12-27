@@ -220,18 +220,88 @@ describe('SS-PLAT-536 BAS default note after accounting review 1 (DL-1759) [T-04
 });
 
 describe('SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503]', () => {
-  const oldest = {
-    period: { from: '2025-10-01', to: '2025-12-31', frequency: 'quarterly' as const },
-    today: '2026-11-15',
-    time_zone: 'Australia/Sydney',
+  const whole = {
+    from: '2025-10-01',
+    to: '2025-12-31',
+    frequency: 'quarterly' as const,
+    bas_period: { from: '2025-10-01', to: '2025-12-31' },
+    recorded_in_period: [],
+    part_of_period: false,
+    settings_change_on: null,
+    settings_start_on: null,
+    recorded_before: true,
   };
+  const oldest = { period: whole, today: '2026-11-15', time_zone: 'Australia/Sydney' };
+  const shownQ3 = { from: '2026-07-01', to: '2026-09-30' };
+  const LODGED_ELSEWHERE =
+    'If you lodged it before you started using LedgerForce, open it and record that lodgement here, so this link moves on to the next days not recorded.';
 
   it('SS-PLAT-551 names the period, says "not recorded as lodged in LedgerForce" and does not claim it is unlodged', () => {
-    expect(basOldestUnrecorded(oldest, { from: '2026-07-01', to: '2026-09-30' })).toEqual({
+    expect(basOldestUnrecorded(oldest, shownQ3)).toEqual({
       text: 'The oldest BAS period not recorded as lodged in LedgerForce is 1 Oct 2025 to 31 Dec 2025. It may have been lodged with the ATO without being recorded here.',
       link: 'Open 1 Oct 2025 to 31 Dec 2025',
       search: { from: '2025-10-01', to: '2025-12-31' },
     });
+  });
+
+  it('SS-PLAT-551 review M1: a partly recorded period names its uncovered days and says which part is recorded', () => {
+    const part = {
+      ...whole,
+      from: '2025-12-01',
+      recorded_in_period: [{ from: '2025-10-01', to: '2025-11-30' }],
+    };
+    expect(basOldestUnrecorded({ ...oldest, period: part }, shownQ3)).toEqual({
+      text: 'The oldest days not recorded as lodged in LedgerForce are 1 Dec 2025 to 31 Dec 2025, in the BAS period 1 Oct 2025 to 31 Dec 2025: 1 Oct 2025 to 30 Nov 2025 of it is already recorded. Check which dates the BAS you lodged covered: if it covered the whole period, the recorded dates may be the mistake. These days may have been lodged with the ATO without being recorded here.',
+      link: 'Open 1 Dec 2025 to 31 Dec 2025',
+      search: { from: '2025-12-01', to: '2025-12-31' },
+    });
+    // Two recorded parts are both named.
+    const two = {
+      ...whole,
+      from: '2025-11-01',
+      to: '2025-11-30',
+      recorded_in_period: [
+        { from: '2025-10-01', to: '2025-10-31' },
+        { from: '2025-12-01', to: '2025-12-31' },
+      ],
+    };
+    expect(basOldestUnrecorded({ ...oldest, period: two }, shownQ3)?.text).toContain(
+      ': 1 Oct 2025 to 31 Oct 2025 and 1 Dec 2025 to 31 Dec 2025 of it are already recorded.',
+    );
+  });
+
+  it('SS-PLAT-551 review m1: a period cut at a settings change gets the default period’s note', () => {
+    const cut = {
+      ...whole,
+      to: '2025-10-31',
+      bas_period: { from: '2025-10-01', to: '2025-10-31' },
+      part_of_period: true,
+      settings_change_on: '2025-11-01',
+    };
+    expect(basOldestUnrecorded({ ...oldest, period: cut }, shownQ3)?.text).toBe(
+      'The oldest BAS period not recorded as lodged in LedgerForce is 1 Oct 2025 to 31 Oct 2025. It may have been lodged with the ATO without being recorded here. It is part of a quarter, because the BAS settings change on 1 Nov 2025. Check that the ATO gave you a BAS for these dates.',
+    );
+    const start = {
+      ...whole,
+      from: '2025-08-01',
+      to: '2025-09-30',
+      bas_period: { from: '2025-08-01', to: '2025-09-30' },
+      part_of_period: true,
+      settings_start_on: '2025-08-01',
+    };
+    expect(basOldestUnrecorded({ ...oldest, period: start }, shownQ3)?.text).toContain(
+      'It is part of a quarter, because the BAS settings start on 1 Aug 2025. Check that the ATO gave you a BAS for these dates.',
+    );
+  });
+
+  it('SS-PLAT-551 review m3: with nothing recorded before it, the text says what to do with a BAS lodged before LedgerForce', () => {
+    expect(
+      basOldestUnrecorded({ ...oldest, period: { ...whole, recorded_before: false } }, shownQ3)
+        ?.text,
+    ).toBe(
+      `The oldest BAS period not recorded as lodged in LedgerForce is 1 Oct 2025 to 31 Dec 2025. It may have been lodged with the ATO without being recorded here. ${LODGED_ELSEWHERE}`,
+    );
+    expect(basOldestUnrecorded(oldest, shownQ3)?.text).not.toContain('before you started');
   });
 
   it('SS-PLAT-551 nothing when every ended period is recorded, when it is the period shown, or before the answer', () => {

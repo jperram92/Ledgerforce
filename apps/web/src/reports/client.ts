@@ -6,6 +6,7 @@
  */
 import type { AppEnv } from '../env.tsx';
 import { AdminApiError } from '../admin/client.ts';
+import type { OldestUnrecordedDays } from './logic.ts';
 
 export interface ReportCompany {
   id: string;
@@ -186,7 +187,8 @@ export interface BasDefaultPeriod {
 
 /** GET /tax/bas/oldest-unrecorded-period (apps/api BasController, T-0503). */
 export interface BasOldestUnrecordedPeriod {
-  period: { from: string; to: string; frequency: 'monthly' | 'quarterly' | 'annual' } | null;
+  /** The oldest days no recorded lodgement covers, in the period holding them (DL-1826). */
+  period: OldestUnrecordedDays | null;
   today: string;
   time_zone: string;
 }

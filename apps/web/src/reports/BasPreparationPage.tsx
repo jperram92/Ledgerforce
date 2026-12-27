@@ -639,7 +639,18 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
     enabled: !!co,
     retry: false,
   });
-  const oldest = bas ? basOldestUnrecorded(oq.data, { from: bas.from, to: bas.to }) : null;
+  // Review m2 (DL-1826): also when the period on screen is refused, so a company whose default
+  // period cannot be prepared still sees the older days it can prepare and record.
+  const shownRange = bas ? { from: bas.from, to: bas.to } : q.isError ? period : null;
+  const oldest = shownRange ? basOldestUnrecorded(oq.data, shownRange) : null;
+  const oldestNote = oldest ? (
+    <p className="admin-note">
+      {oldest.text}{' '}
+      <Link to="/reports/bas" search={oldest.search}>
+        {oldest.link}
+      </Link>
+    </p>
+  ) : null;
   const labelsId = useId();
   const notesHeadingId = useId();
   const carriedHeadingId = useId();
@@ -654,6 +665,11 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
             Nothing is prepared until the dates are known: try again, or choose the dates above.
           </p>
         ) : null}
+      </>
+    ) : q.isError ? (
+      <>
+        {queryState(q, 'the BAS preparation')}
+        {oldestNote}
       </>
     ) : (
       queryState(q, 'the BAS preparation')
@@ -689,14 +705,7 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   LedgerForce knows only the lodgements recorded in it: a BAS lodged with the ATO
                   but not recorded here is not part of these figures or warnings.
                 </p>
-                {oldest ? (
-                  <p className="admin-note">
-                    {oldest.text}{' '}
-                    <Link to="/reports/bas" search={oldest.search}>
-                      {oldest.link}
-                    </Link>
-                  </p>
-                ) : null}
+                {oldestNote}
                 {bas.lodgement ? (
                   <>
                     <p>
