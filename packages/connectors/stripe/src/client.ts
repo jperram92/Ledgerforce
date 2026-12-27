@@ -6,6 +6,7 @@
  * prefix must match the mode, and every returned object's `livemode` must match too.
  * The key comes from the runtime environment (LF_STRIPE_SECRET_KEY) and never appears in errors.
  */
+import { randomUUID } from 'node:crypto';
 import type { StripeBalanceTransaction, StripeFeeDetail } from './payout.ts';
 
 export const STRIPE_API_VERSION = '2026-10-28.endive';
@@ -314,7 +315,10 @@ export class StripeClient {
   }
 
   /** LF_STRIPE_SECRET_KEY (required) and LF_STRIPE_MODE (`test` by default, or `live`). */
-  static fromEnv(env: Readonly<Record<string, string | undefined>>): StripeClient {
+  static fromEnv(
+    env: Readonly<Record<string, string | undefined>>,
+    opts: { timeoutMs?: number } = {},
+  ): StripeClient {
     const key = env['LF_STRIPE_SECRET_KEY'];
     if (!key)
       throw new StripeConfigError('LF_STRIPE_SECRET_KEY is required for Stripe payment links');
@@ -322,7 +326,11 @@ export class StripeClient {
     if (mode !== 'test' && mode !== 'live') {
       throw new StripeConfigError('LF_STRIPE_MODE must be test or live');
     }
-    return new StripeClient({ secretKey: key, mode });
+    return new StripeClient({
+      secretKey: key,
+      mode,
+      ...(opts.timeoutMs === undefined ? {} : { timeoutMs: opts.timeoutMs }),
+    });
   }
 
   async createPaymentLink(p: CreatePaymentLink, idempotencyKey: string): Promise<PaymentLink> {
@@ -352,10 +360,100 @@ export class StripeClient {
     );
   }
 
-  /** Deactivate a link so its URL can no longer be paid (it stays in Stripe). */
+  /**
+   * Deactivate a link so its URL can no longer be paid (it stays in Stripe). Repeating it is safe,
+   * so each attempt carries a new Idempotency-Key: a stored failure is never replayed to the retry
+   * (T-0501 security review L2).
+   */
   async deactivatePaymentLink(id: string): Promise<PaymentLink> {
     if (!/^plink_[A-Za-z0-9]+$/.test(id)) throw new StripeConfigError('not a Payment Link id');
-    return this.#paymentLink(`/v1/payment_links/${id}`, { active: false }, `lf-plink-off-v1-${id}`);
+    return this.#paymentLink(
+      `/v1/payment_links/${id}`,
+      { active: false },
+      `lf-plink-off-v2-${id}-${randomUUID()}`,
+    );
+  }
+
+  /**
+   * Read a Payment Link (`GET /v1/payment_links/:id`): whether it is still active (T-0501 security
+   * re-review N4: a link a person switched off in Stripe is recorded as off, not deactivated again).
+   */
+  async retrievePaymentLink(id: string): Promise<PaymentLink> {
+    if (!/^plink_[A-Za-z0-9]+$/.test(id)) throw new StripeConfigError('not a Payment Link id');
+    const { status, body } = await this.#get(`/v1/payment_links/${id}`, {});
+    return this.#linkOf(status, body);
+  }
+
+  /**
+   * The ids of a Payment Link's open Checkout Sessions (T-0501, RQ-0265 S2):
+   * `GET /v1/checkout/sessions?payment_link=…&status=open&limit=100`, paged with `starting_after`.
+   */
+  async listOpenCheckoutSessions(paymentLinkId: string): Promise<string[]> {
+    if (!/^plink_[A-Za-z0-9]+$/.test(paymentLinkId)) {
+      throw new StripeConfigError('not a Payment Link id');
+    }
+    const ids: string[] = [];
+    let after: string | undefined;
+    for (let page = 0; page < 50; page++) {
+      const { status, body } = await this.#get('/v1/checkout/sessions', {
+        payment_link: paymentLinkId,
+        status: 'open',
+        limit: '100',
+        ...(after ? { starting_after: after } : {}),
+      });
+      const data = body['data'];
+      if (!Array.isArray(data) || typeof body['has_more'] !== 'boolean') {
+        throw new StripeApiError(status, 'malformed_response', 'not a list of Checkout Sessions');
+      }
+      for (const item of data as unknown[]) {
+        const id = (item as Record<string, unknown> | null)?.['id'];
+        if (typeof id !== 'string' || !/^cs_[A-Za-z0-9_]+$/.test(id)) {
+          throw new StripeApiError(status, 'malformed_response', 'not a Checkout Session');
+        }
+        ids.push(id);
+      }
+      if (!body['has_more'] || data.length === 0) return ids;
+      after = ids[ids.length - 1];
+    }
+    throw new StripeApiError(
+      null,
+      'too_many_pages',
+      'more than 50 pages of open Checkout Sessions',
+    );
+  }
+
+  /**
+   * Expire an open Checkout Session so it can no longer be paid (RQ-0265 S2). A new
+   * Idempotency-Key per attempt (review L2). After a 400 the session is read again (review L1):
+   * only `expired`, or `complete` (paid; the webhook records the payment), counts as finished
+   * (`not_open`); a session still open or of unknown status rethrows the 400.
+   */
+  async expireCheckoutSession(id: string): Promise<'expired' | 'not_open'> {
+    if (!/^cs_[A-Za-z0-9_]+$/.test(id)) throw new StripeConfigError('not a Checkout Session id');
+    try {
+      await this.#post(
+        `/v1/checkout/sessions/${id}/expire`,
+        {},
+        `lf-cs-expire-v2-${id}-${randomUUID()}`,
+      );
+      return 'expired';
+    } catch (error) {
+      if (!(error instanceof StripeApiError) || error.status !== 400) throw error;
+      const status = await this.checkoutSessionStatus(id);
+      if (status === 'expired' || status === 'complete') return 'not_open';
+      throw error;
+    }
+  }
+
+  /** A Checkout Session's status (`GET /v1/checkout/sessions/:id`): open, complete or expired. */
+  async checkoutSessionStatus(id: string): Promise<'open' | 'complete' | 'expired'> {
+    if (!/^cs_[A-Za-z0-9_]+$/.test(id)) throw new StripeConfigError('not a Checkout Session id');
+    const { status, body } = await this.#get(`/v1/checkout/sessions/${id}`, {});
+    const s = body['status'];
+    if (body['id'] !== id || (s !== 'open' && s !== 'complete' && s !== 'expired')) {
+      throw new StripeApiError(status, 'malformed_response', 'not a Checkout Session');
+    }
+    return s;
   }
 
   /**
@@ -702,7 +800,15 @@ export class StripeClient {
         } catch {
           throw new StripeApiError(null, 'unreachable', 'the Stripe API could not be reached');
         }
-        return { r, t: await r.text() };
+        // Review L3: a connection lost while the answer is read is unreachable too (the outcome
+        // is unknown; every caller is safe to repeat).
+        let t: string;
+        try {
+          t = await r.text();
+        } catch {
+          throw new StripeApiError(null, 'unreachable', 'the Stripe answer was cut off');
+        }
+        return { r, t };
       })();
       // A late failure after the deadline won is not an unhandled rejection.
       exchange.catch(() => undefined);
@@ -735,6 +841,10 @@ export class StripeClient {
     idempotencyKey: string,
   ): Promise<PaymentLink> {
     const { status, body } = await this.#post(path, params, idempotencyKey);
+    return this.#linkOf(status, body);
+  }
+
+  #linkOf(status: number, body: Record<string, unknown>): PaymentLink {
     const id = body['id'];
     const url = body['url'];
     const active = body['active'];

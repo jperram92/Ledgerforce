@@ -7,27 +7,98 @@
  * write-offs reduce it); the stored active link is reused while it matches. When the amount due
  * changes, the old link is deactivated in Stripe and marked here, then a new one is created; when
  * nothing is due, no link. The Stripe call carries an idempotency key derived from the invoice and
- * the amount in cents, so a retry after a rolled-back transaction gets the same link back.
+ * the amount in cents and the number of links already stored (v2, T-0501), so a retry after a
+ * rolled-back transaction gets the same link back and a repeated amount gets a new one.
  * Reads the subledger only; writes nothing to ledger tables. Money via decimal.js.
  */
 import type { Database } from '@ledgerforce/db';
 import type { InvoicePaymentLinkProvider } from '@ledgerforce/documents';
 import { Decimal } from 'decimal.js';
 import { sql, type Transaction } from 'kysely';
-import type { StripeClient } from './client.ts';
+import { StripeApiError, type StripeClient } from './client.ts';
 
 type Trx = Transaction<Database>;
 
+/**
+ * Shown by Stripe on a link that was switched off. T-0501 review I4: a part-paid invoice gets no
+ * new invoice, so the message does not send the customer to "the latest invoice".
+ */
 export const PAYMENT_LINK_INACTIVE_MESSAGE =
-  'This payment link is no longer valid. Please use the link on the latest invoice or contact the sender.';
+  'This payment link is no longer valid: the amount owed has changed or the invoice is settled. Please contact the sender for the amount still owed.';
 
+/**
+ * `LINK_NOT_FOUND_FOR_KEY` (the configured key does not know the link: another Stripe account, or a
+ * test link after a move to live mode) and `STRIPE_NOT_CONFIGURED` (no key) are permanent
+ * (`retryable: false`): the outbox raises a Sync issue at once, which a person resolves and retries
+ * (T-0501 security review M2, M3).
+ */
 export class PaymentLinkError extends Error {
-  readonly code: 'NOT_FOUND' | 'NOT_POSTED' | 'AMOUNT_NOT_CENTS';
+  readonly code:
+    | 'NOT_FOUND'
+    | 'NOT_POSTED'
+    | 'AMOUNT_NOT_CENTS'
+    | 'LINK_NOT_FOUND_FOR_KEY'
+    | 'STRIPE_NOT_CONFIGURED';
+  readonly retryable: boolean;
+  /** The code as the Sync issue shows it (`describeFailure` reads `errorCode`). */
+  readonly errorCode: string;
   constructor(code: PaymentLinkError['code'], message: string) {
     super(message);
     this.name = 'PaymentLinkError';
     this.code = code;
+    this.errorCode = code;
+    this.retryable = code !== 'LINK_NOT_FOUND_FOR_KEY' && code !== 'STRIPE_NOT_CONFIGURED';
   }
+}
+
+/**
+ * Switch a link off in Stripe: deactivate it, then expire each of its open Checkout Sessions (a
+ * session opened before cannot be paid once expired, RQ-0265 S2). Used by the check's switch-off
+ * and by `ensureInvoicePaymentLink` when it replaces a link (review I2). A 404 on the link is
+ * LINK_NOT_FOUND_FOR_KEY. Returns the number of sessions expired. Safe to repeat.
+ */
+/**
+ * The Sync issue texts of a switch-off that cannot work (T-0501 security re-review N4, DL-1796 addendum 1):
+ * what to do, and how the issue closes. A Retry with a key that finds the link succeeds whether
+ * the link is still active (deactivated now) or was switched off in Stripe by a person (recorded).
+ */
+export const linkNotFoundMessage = (invoiceId: string) =>
+  `The Stripe key set on the workers cannot find the payment link of invoice ${invoiceId}: it was ` +
+  `made with another Stripe account or mode, and it may still be payable. Set LF_STRIPE_SECRET_KEY ` +
+  `to that account's key and press Retry: the worker then switches the link off, or records that ` +
+  `it is already off, and the issue closes. If you ignore this issue instead, the link stays ` +
+  `marked active and the next payment or credit for this company raises it again.`;
+
+export const stripeNotConfiguredMessage = (invoiceId: string) =>
+  `LF_STRIPE_SECRET_KEY is not set on this worker, so the Stripe payment link of invoice ` +
+  `${invoiceId}, still payable for an amount no longer owed, cannot be switched off. Set ` +
+  `LF_STRIPE_SECRET_KEY on every worker and press Retry: the worker then switches the link off, or ` +
+  `records that it is already off, and the issue closes. If you ignore this issue instead, the ` +
+  `next payment or credit for this company raises it again.`;
+
+export async function switchOffStripeLink(
+  client: StripeClient,
+  stripeId: string,
+  invoiceId: string,
+): Promise<number> {
+  try {
+    await client.deactivatePaymentLink(stripeId);
+  } catch (error) {
+    if (error instanceof StripeApiError && error.status === 404) {
+      throw new PaymentLinkError('LINK_NOT_FOUND_FOR_KEY', linkNotFoundMessage(invoiceId));
+    }
+    throw error;
+  }
+  return expireOpenSessions(client, stripeId);
+}
+
+/** Expire each open Checkout Session of a link; returns how many were expired. */
+export async function expireOpenSessions(client: StripeClient, stripeId: string): Promise<number> {
+  let expired = 0;
+  for (const session of await client.listOpenCheckoutSessions(stripeId)) {
+    if ((await client.expireCheckoutSession(session)) === 'expired') expired++;
+  }
+  return expired;
 }
 
 export interface StoredPaymentLink {
@@ -39,8 +110,13 @@ export interface StoredPaymentLink {
   readonly livemode: boolean;
 }
 
-export const paymentLinkIdempotencyKey = (invoiceId: string, cents: string) =>
-  `lf-plink-v1-${invoiceId}-${cents}`;
+/**
+ * v2 (T-0501, RQ-0265 F8): `n` is the number of links already stored for the invoice, so an amount
+ * that comes back (100 → 60 → 100) gets a new link instead of Stripe's replay of the deactivated
+ * one, while a retry after a rolled-back transaction sees the same `n` and gets the same link.
+ */
+export const paymentLinkIdempotencyKey = (invoiceId: string, cents: string, n: number) =>
+  `lf-plink-v2-${invoiceId}-${cents}-${String(n)}`;
 
 export async function ensureInvoicePaymentLink(
   trx: Trx,
@@ -91,7 +167,8 @@ export async function ensureInvoicePaymentLink(
     .where('invoice_id', '=', invoiceId)
     .where('status', '=', 'active')
     .executeTakeFirst();
-  if (current && due.equals(current.amount_due)) {
+  // Reused only for the same amount in the invoice's currency (review I2).
+  if (current && due.equals(current.amount_due) && current.currency === inv.currency) {
     return {
       stripeId: current.stripe_id,
       url: current.url,
@@ -101,7 +178,7 @@ export async function ensureInvoicePaymentLink(
     };
   }
   if (current) {
-    await client.deactivatePaymentLink(current.stripe_id);
+    await switchOffStripeLink(client, current.stripe_id, invoiceId);
     await trx
       .updateTable('app.stripe_payment_link')
       .set({ status: 'deactivated', deactivated_at: sql<Date>`clock_timestamp()` })
@@ -117,7 +194,13 @@ export async function ensureInvoicePaymentLink(
       `amount due ${due.toFixed()} is not whole cents`,
     );
   }
-  const key = paymentLinkIdempotencyKey(invoiceId, cents.toFixed(0));
+  const stored = await trx
+    .selectFrom('app.stripe_payment_link')
+    .select((eb) => eb.fn.countAll<string>().as('n'))
+    .where('company_id', '=', companyId)
+    .where('invoice_id', '=', invoiceId)
+    .executeTakeFirstOrThrow();
+  const key = paymentLinkIdempotencyKey(invoiceId, cents.toFixed(0), Number(stored.n));
   const meta = {
     lf_tenant_id: inv.tenant_id,
     lf_company_id: companyId,

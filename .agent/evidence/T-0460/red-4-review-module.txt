@@ -1,0 +1,56 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38879
+ ❯ |db| packages/modules/ar/src/bas-waiting-notes-review.db.test.ts (5 tests | 2 failed) 2055ms
+     × m1 lodged November keeps its list; the row says that October is now confirmed as claiming the decrease 42ms
+     × m3 each row names the customer 39ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes-review.db.test.ts > SS-PLAT-565 accounting review 1: the list says only what LedgerForce does, and each row is told apart [T-0460] > m1 lodged November keeps its list; the row says that October is now confirmed as claiming the decrease
+AssertionError: expected undefined to be null
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/modules/ar/src/bas-waiting-notes-review.db.test.ts:178:77
+    176|   it('m1 lodged November keeps its list; the row says that October is …
+    177|     const nov = await prepare(h2, NOV);
+    178|     expect(nov.waitingForNotes.find((w) => w.sourceId === x)?.claimedN…
+       |                                                                             ^
+    179|     await confirm(h2, octId, [x]);
+    180|     const again = await prepare(h2, NOV);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes-review.db.test.ts > SS-PLAT-565 accounting review 1: the list says only what LedgerForce does, and each row is told apart [T-0460] > m3 each row names the customer
+AssertionError: expected [ undefined ] to deeply equal [ 'Acme 01 Pty Ltd' ]
+
+- Expected
++ Received
+
+  [
+-   "Acme 01 Pty Ltd",
++   undefined,
+  ]
+
+ ❯ packages/modules/ar/src/bas-waiting-notes-review.db.test.ts:198:57
+    196|     );
+    197|     expect(name).toBeTruthy();
+    198|     expect(nov.waitingForNotes.map((w) => w.partyName)).toEqual([name]…
+       |                                                         ^
+    199|   });
+    200|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+   Start at  05:13:16
+   Duration  4.64s (transform 1.07s, setup 0ms, import 1.38s, tests 2.05s, environment 0ms)
+

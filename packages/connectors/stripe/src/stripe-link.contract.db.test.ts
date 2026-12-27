@@ -252,8 +252,8 @@ describe('SS-UC03-01: Invoice carries a Stripe payment link', () => {
     // (amount due 1,375.00 → 137500 cents, AUD, one completed payment, invoice metadata).
     expect(stub.mismatches).toEqual([]);
     expect(stub.received.map((r) => [r.idempotencyKey, r.matched])).toEqual([
-      [`lf-plink-v1-${stripeInvoice.id}-137500`, 'create-link-amount-due-1375.00'],
-      [`lf-plink-v1-${stripeInvoice.id}-137500`, 'create-link-amount-due-1375.00'],
+      [`lf-plink-v2-${stripeInvoice.id}-137500-0`, 'create-link-amount-due-1375.00'],
+      [`lf-plink-v2-${stripeInvoice.id}-137500-0`, 'create-link-amount-due-1375.00'],
     ]);
     expect(stub.received[1]?.form['metadata[lf_invoice_id]']).toBe(stripeInvoice.id);
 
@@ -342,8 +342,10 @@ describe('SS-UC03-01: Invoice carries a Stripe payment link', () => {
       });
     });
     expect(stub.mismatches).toEqual([]);
-    expect(stub.received.slice(-2).map((r) => r.matched)).toEqual([
+    // The replaced link's open sessions are listed (and expired) too: T-0501 review I2, DL-1796.
+    expect(stub.received.slice(-3).map((r) => r.matched)).toEqual([
       'deactivate-link-after-amount-due-changed',
+      'list-open-sessions-of-replaced-link',
       'create-link-amount-due-375.00-after-part-payment',
     ]);
     expect(

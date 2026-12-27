@@ -1,0 +1,100 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:40137
+ ❯ |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts (6 tests | 6 failed) 5069ms
+     × AC-2 November (not lodged): recorded and unrecorded earlier periods, each with its period; $75.00 and held notes are not listed 96ms
+     × AC-2 a period lists none of its own decreases as waiting; September lists nothing earlier 68ms
+     × AC-2 the later cancellation on contract S leaves its earlier variation waiting for its own note 49ms
+     × AC-2 note issued: lodged November still lists W1 and shows the note; December carries it in; a held note in an unrecorded period leaves the list 112ms
+     × AC-2 ato_adjustment: the waiting decrease is claimed at 1B once held 44ms
+     × AC-2 cash basis: the waiting refund is listed with a notice that the held-note rule is the conservative reading 59ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts > SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] > AC-2 November (not lodged): recorded and unrecorded earlier periods, each with its period; $75.00 and held notes are not listed
+TypeError: Cannot read properties of undefined (reading 'map')
+ ❯ ids packages/modules/ar/src/bas-waiting-notes.db.test.ts:212:6
+    210|
+    211| const ids = (ws: readonly { sourceType: string; sourceId: string }[]) …
+    212|   ws.map((w) => `${w.sourceType}:${w.sourceId}`);
+       |      ^
+    213|
+    214| describe('SS-PLAT-565: earlier decreases still waiting for an adjustme…
+ ❯ packages/modules/ar/src/bas-waiting-notes.db.test.ts:217:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts > SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] > AC-2 a period lists none of its own decreases as waiting; September lists nothing earlier
+AssertionError: expected undefined to deeply equal []
+
+- Expected:
+[]
+
++ Received:
+undefined
+
+ ❯ packages/modules/ar/src/bas-waiting-notes.db.test.ts:261:33
+    259|   it('AC-2 a period lists none of its own decreases as waiting; Septem…
+    260|     const sep = await prepare(acc, SEP);
+    261|     expect(sep.waitingForNotes).toEqual([]);
+       |                                 ^
+    262|     expect(sep.missingAdjustmentNotes.map((m) => m.sourceId).sort()).t…
+    263|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts > SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] > AC-2 the later cancellation on contract S leaves its earlier variation waiting for its own note
+TypeError: Cannot read properties of undefined (reading 'filter')
+ ❯ packages/modules/ar/src/bas-waiting-notes.db.test.ts:267:35
+    265|   it('AC-2 the later cancellation on contract S leaves its earlier var…
+    266|     const nov = await prepare(acc, NOV, '2026-12-05');
+    267|     const s = nov.waitingForNotes.filter((w) => w.contractId === sCont…
+       |                                   ^
+    268|     expect(s.map((w) => [w.sourceType, w.periodFrom, w.lodgedOn])).toE…
+    269|       ['single_supply_variation', '2026-09-01', '2026-10-21'],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts > SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] > AC-2 note issued: lodged November still lists W1 and shows the note; December carries it in; a held note in an unrecorded period leaves the list
+TypeError: Cannot read properties of undefined (reading 'find')
+ ❯ packages/modules/ar/src/bas-waiting-notes.db.test.ts:278:32
+    276|     const note = await issue(acc, 'single_supply_variation', w1, '2026…
+    277|     const nov = await prepare(acc, NOV);
+    278|     expect(nov.waitingForNotes.find((w) => w.sourceId === w1)).toEqual(
+       |                                ^
+    279|       expect.objectContaining({
+    280|         lodgedOn: '2026-10-21',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts > SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] > AC-2 ato_adjustment: the waiting decrease is claimed at 1B once held
+TypeError: Cannot read properties of undefined (reading 'map')
+ ❯ packages/modules/ar/src/bas-waiting-notes.db.test.ts:301:32
+    299|   it('AC-2 ato_adjustment: the waiting decrease is claimed at 1B once …
+    300|     const nov = await prepare(ato, NOV, '2026-12-05');
+    301|     expect(nov.waitingForNotes.map((w) => [w.sourceId, w.claimedAt, w.…
+       |                                ^
+    302|       [atoVar, '1b', '2026-11-21'],
+    303|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts > SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] > AC-2 cash basis: the waiting refund is listed with a notice that the held-note rule is the conservative reading
+TypeError: Cannot read properties of undefined (reading 'map')
+ ❯ packages/modules/ar/src/bas-waiting-notes.db.test.ts:309:32
+    307|   it('AC-2 cash basis: the waiting refund is listed with a notice that…
+    308|     const nov = await prepare(cash, NOV, '2026-12-05');
+    309|     expect(nov.waitingForNotes.map((w) => [w.sourceType, w.sourceId, w…
+       |                                ^
+    310|       ['single_supply_refund', cashRefund, 'g1_1a'],
+    311|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed (6)
+   Start at  06:47:25
+   Duration  7.98s (transform 1.11s, setup 0ms, import 1.52s, tests 5.07s, environment 0ms)
+

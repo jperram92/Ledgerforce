@@ -1,0 +1,26 @@
+
+Running 21 tests using 2 workers
+
+  ✓   1 [chromium] › tests/e2e/web/bas-lodged-snapshot.spec.ts:302:3 › SS-PLAT-447 a lodged October shows what it stored and the attribution warning naming August @ 1440 [T-0457] (3.2s)
+  ✓   2 [chromium] › tests/e2e/web/bas-lodged-snapshot.spec.ts:302:3 › SS-PLAT-447 a lodged October shows what it stored and the attribution warning naming August @ 390 [T-0457] (3.4s)
+  ✓   3 [chromium] › tests/e2e/web/bas-lodged-snapshot.spec.ts:326:3 › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 1440 [T-0457] (3.3s)
+  ✓   4 [chromium] › tests/e2e/web/bas-lodged-snapshot.spec.ts:326:3 › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 390 [T-0457] (3.3s)
+  ✓   5 [chromium] › tests/e2e/web/bas-lodged-snapshot.spec.ts:360:3 › SS-PLAT-447 an auditor (tax.read only) sees the confirmation warning without the form @ 1440 [T-0457] (1.0s)
+  ✓   6 [chromium] › tests/e2e/web/bas-lodged-snapshot.spec.ts:360:3 › SS-PLAT-447 an auditor (tax.read only) sees the confirmation warning without the form @ 390 [T-0457] (1.0s)
+  ✓   8 [chromium] › tests/e2e/web/bas-preparation.spec.ts:348:1 › SS-PLAT-405 a period with every note held shows no warning [T-0420] (1.7s)
+  ✓   9 [chromium] › tests/e2e/web/bas-preparation.spec.ts:360:1 › SS-PLAT-405 someone without tax.read is told who can prepare the BAS, and sees no figures [T-0420] (935ms)
+  ✓   7 [chromium] › tests/e2e/web/bas-preparation.spec.ts:267:3 › SS-PLAT-405 BAS preparation shows the lodgement warning beside the labels, with its totals and the decreases @ 1440 [T-0420] (3.2s)
+  ✓  10 [chromium] › tests/e2e/web/bas-preparation.spec.ts:372:1 › SS-PLAT-405 the Reports page lists BAS preparation [T-0420] (1.3s)
+  ✓  11 [chromium] › tests/e2e/web/bas-preparation.spec.ts:318:3 › SS-PLAT-405 recording the lodgement shows it, and the warning then names the lodgement day @ 1440 [T-0420] (3.3s)
+  ✓  12 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:357:3 › SS-PLAT-437 November lists the decrease carried in from the lodged October BAS, with the reconciliation @ 1440 [T-0427] (4.2s)
+  ✓  13 [chromium] › tests/e2e/web/bas-preparation.spec.ts:267:3 › SS-PLAT-405 BAS preparation shows the lodgement warning beside the labels, with its totals and the decreases @ 390 [T-0420] (3.9s)
+  ✓  14 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:390:3 › SS-PLAT-439 October shows the decrease left out and the reconciliation of GST collected to 1A @ 1440 [T-0427] (4.0s)
+  ✓  15 [chromium] › tests/e2e/web/bas-preparation.spec.ts:318:3 › SS-PLAT-405 recording the lodgement shows it, and the warning then names the lodgement day @ 390 [T-0420] (3.7s)
+  ✓  16 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:357:3 › SS-PLAT-437 November lists the decrease carried in from the lodged October BAS, with the reconciliation @ 390 [T-0427] (4.2s)
+  ✓  17 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:413:5 › T-0456 › SS-PLAT-541 under the ATO adjustment setting the carried 1B decrease reconciles with no unexplained difference @ 1440 [T-0456] (4.4s)
+  ✓  18 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:390:3 › SS-PLAT-439 October shows the decrease left out and the reconciliation of GST collected to 1A @ 390 [T-0427] (4.1s)
+  ✓  19 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:413:5 › T-0456 › SS-PLAT-541 under the ATO adjustment setting the carried 1B decrease reconciles with no unexplained difference @ 390 [T-0456] (3.9s)
+  ✓  20 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:447:5 › T-0456 › SS-PLAT-541 on the cash basis the page explains that unpaid invoices show in the difference @ 1440 [T-0456] (2.9s)
+  ✓  21 [chromium] › tests/e2e/web/bas-r6-labels.spec.ts:447:5 › T-0456 › SS-PLAT-541 on the cash basis the page explains that unpaid invoices show in the difference @ 390 [T-0456] (2.5s)
+
+  21 passed (37.3s)

@@ -1,0 +1,66 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:46113
+(node:496) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |api-db| apps/api/src/ar/payment-link-posting.db.test.ts (2 tests | 2 failed) 2116ms
+     × M1 POST /ar/receipts (part payment, allocated): the $1,375.00 link and its session are switched off 310ms
+     × M1 POST /ar/credit-notes/:id/approve: the link is switched off 176ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ar/payment-link-posting.db.test.ts > SS-PLAT-567 a receipt or credit note recorded over HTTP switches off the stale payment link [T-0501 review M1] > M1 POST /ar/receipts (part payment, allocated): the $1,375.00 link and its session are switched off
+AssertionError: expected [] to deeply equal ArrayContaining{…}
+
+- Expected
++ Received
+
+- ArrayContaining [
+-   "ledger.entry.posted",
+-   "stripe.payment_link.check",
+-   "stripe.payment_link.switch_off",
+- ]
++ []
+
+ ❯ expectSwitchedOffOnce apps/api/src/ar/payment-link-posting.db.test.ts:186:41
+    184| async function expectSwitchedOffOnce(s: Setup, done: Set<string>) {
+    185|   const delivered = await drain(s, done);
+    186|   expect(delivered.map((d) => d.topic)).toEqual(
+       |                                         ^
+    187|     expect.arrayContaining(['ledger.entry.posted', PAYMENT_LINK_CHECK,…
+    188|   );
+ ❯ apps/api/src/ar/payment-link-posting.db.test.ts:248:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/ar/payment-link-posting.db.test.ts > SS-PLAT-567 a receipt or credit note recorded over HTTP switches off the stale payment link [T-0501 review M1] > M1 POST /ar/credit-notes/:id/approve: the link is switched off
+AssertionError: expected [] to deeply equal ArrayContaining{…}
+
+- Expected
++ Received
+
+- ArrayContaining [
+-   "ledger.entry.posted",
+-   "stripe.payment_link.check",
+-   "stripe.payment_link.switch_off",
+- ]
++ []
+
+ ❯ expectSwitchedOffOnce apps/api/src/ar/payment-link-posting.db.test.ts:186:41
+    184| async function expectSwitchedOffOnce(s: Setup, done: Set<string>) {
+    185|   const delivered = await drain(s, done);
+    186|   expect(delivered.map((d) => d.topic)).toEqual(
+       |                                         ^
+    187|     expect.arrayContaining(['ledger.entry.posted', PAYMENT_LINK_CHECK,…
+    188|   );
+ ❯ apps/api/src/ar/payment-link-posting.db.test.ts:269:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  06:30:36
+   Duration  10.65s (transform 5.19s, setup 0ms, import 7.17s, tests 2.12s, environment 0ms)
+

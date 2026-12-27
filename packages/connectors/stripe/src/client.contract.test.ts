@@ -81,10 +81,10 @@ describe('Stripe client (fetch, form-encoded, test mode)', () => {
         name: 'Invoice INV-000001',
         singleUse: true,
         inactiveMessage:
-          'This payment link is no longer valid. Please use the link on the latest invoice or contact the sender.',
+          'This payment link is no longer valid: the amount owed has changed or the invoice is settled. Please contact the sender for the amount still owed.',
         metadata: meta,
       },
-      'lf-plink-v1-i-1-137500',
+      'lf-plink-v2-i-1-137500-0',
     );
     expect(stub.mismatches).toEqual([]);
     expect(link).toEqual({

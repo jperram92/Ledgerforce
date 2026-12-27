@@ -8905,6 +8905,192 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: wait for T-0464 (rejected: it blocks T-0500); merge T-0464 with its known defects (rejected).
 - ADR: ADR-0145 (Accepted) · Status: accepted
 
+### DL-1772 — T-0501: the invoice email offers only a stored link for the exact amount owed; a missing link is prepared outside the email's locks
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: security
+- Decision:
+  - The worker's stored invoice email takes `paymentLinkStore` (`storedInvoicePaymentLinks`), a database read under its locks. It offers only the active link stored for exactly the amount owed that it has just read under the open-item lock, in the invoice's currency.
+  - When none is stored and the format uses Stripe links, the email publishes `stripe.payment_link.requested` and sends nothing. The prepare handler holds only the link lock and calls Stripe with a 5 s deadline (a client of its own, `PAYMENT_LINK_TIMEOUT_MS`). It then publishes `documents.invoice_pdf.stored` again with `paymentLink: 'ready' | 'unavailable'`.
+  - With the marker present, the email never asks again: it sends with the link if it matches, otherwise without it, showing the other ways to pay or the contact line (DL-1770).
+  - The prepare handler does nothing once the invoice email has been sent.
+  - The re-published topic is the existing one, because it has no other subscriber and the review's Sync-issue query keys on it.
+  - `paymentLinks.ensure` stays for in-process callers only; the worker never passes it.
+- Why: the coordinator's T-0501 brief and AC-2. Calling Stripe under the invoice-email and open-item locks would hold them for the whole network call (RQ-0265 F5), and a slow Stripe must not stop or delay the email.
+- Alternatives:
+  - Call Stripe inside the email with a short timeout (rejected: the locks are still held during the call).
+  - Create the link at posting time (rejected: the amount can change before the email goes out, and a posting must not wait for Stripe).
+  - Send first, then a second email with the link (rejected: two emails for one invoice).
+- Evidence: SS-PLAT-552, SS-PLAT-553 (`apps/worker/src/invoice-email-payment-link.db.test.ts`).
+- ADR: ADR-0147 (Proposed) · Status: accepted
+
+### DL-1773 — T-0501 AC-4: stale links are deactivated in Stripe and their open Checkout Sessions expired
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: security
+- Decision:
+  - The handler `stripe.payment_link_check` runs on `ledger.entry.posted` and on `stripe.payment_link.check`.
+  - The API publishes `stripe.payment_link.check` (`requestPaymentLinkCheck`) after `POST /ar/receipts/:id/allocations`, unless replayed, and after `PUT /setup/billing/invoice` when the accepted methods change.
+  - The handler takes every active link of the company that:
+    - no longer equals what is owed, or is in the wrong currency;
+    - or Stripe is no longer allowed for (live methods, or the format's `payment_link`);
+    - or belongs to a void invoice.
+  - Under the link lock it deactivates such a link in Stripe, lists and expires its open Checkout Sessions, and marks the row.
+  - A Stripe failure fails the delivery, which the outbox retries and then raises as a Sync issue. A customer who opens the old link sees `PAYMENT_LINK_INACTIVE_MESSAGE`.
+- Why: T-0489 re-review N5 (AC-4) and the brief: an old link must not take a second payment for a settled or credited invoice, nor the full amount after a part payment. Whether an open session survives deactivation is unverified (RQ-0265 F4), so sessions are expired as well.
+- Alternatives:
+  - Check the methods at checkout in the webhook (rejected: the money has already been taken by then).
+  - Expire links on a schedule (rejected: leaves a window of up to a day).
+  - Narrow the check to the invoices of the posted entry (rejected: a receipt can allocate to any invoice, and allocations post no entry).
+- Evidence: SS-PLAT-554 (worker and API db tests).
+- ADR: ADR-0147 (Proposed) · Status: accepted
+
+### DL-1774 — T-0501: payment-link idempotency key v2 with a per-invoice sequence; logs carry ids and codes only
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: security
+- Decision:
+  - The key becomes `lf-plink-v2-<invoice>-<cents>-<n>`, where `n` is the number of links already stored for the invoice.
+  - The documented fixture `stripe-payment-links-20261102.json` and the two contract tests now use the v2 keys (`-0`, then `-1` after the part payment). This is a change in our own request, not in Stripe's.
+  - The link handlers log `{event, invoiceId, outcome|code|sessionsExpired}` only, never the key, a link URL or a response body.
+- Why: RQ-0265 F8. With v1, an amount that came back (100 → 60 → 100) got Stripe's replay of the deactivated link, and `UNIQUE (tenant_id, stripe_id)` would have failed every retry, so the email would have waited forever. The brief also asks for no key, secret or full link in logs.
+- Alternatives:
+  - A random key per attempt (rejected: a retry after a rollback would create a second live link in Stripe).
+  - Reactivate the old link (rejected: an old URL already emailed would come back to life).
+- Evidence: SS-PLAT-552 (new key after a deactivated link of the same amount; retry with the same key), SS-PLAT-553 (log check).
+- ADR: ADR-0147 (Proposed) · Status: accepted
+
+### DL-1775 — T-0501 AC-5: the invoice's payment-link blocks write the currency code when it is not AUD
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: ux
+- Decision:
+  - `formatMoneyIn(amount, currency)` in documents writes "$1,375.00" for AUD and "1,375.00 USD" otherwise.
+  - The T-0073 link block and the Stripe block use it.
+  - The email's `amountText` now delegates to it, so the email and the invoice write amounts alike.
+- Why: T-0489 re-review N6: "$" must never stand for another currency.
+- Alternatives: a currency symbol table (rejected: symbols such as "$" are shared by several currencies; the ISO code is unambiguous).
+- Evidence: SS-PLAT-555 (`invoice-html-link-currency.test.ts`).
+- Status: accepted
+
+### DL-1790 — T-0501 covers the invoice email only; payment reminders keep having no payment link
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: scope
+- Decision:
+  - Payment reminders keep having no payment link, as today. They already tell the customer so.
+  - The T-0501 card title and its release-conditions row now say "invoice email", not "invoice email and the reminder".
+- Why: the coordinator's decision, and security review 1, answer 8. A reminder is sent later and more than once, so it would need its own exact-amount handling, and it already tells customers that it has no link.
+- Alternatives: a link in reminders (rejected for now: a separate design, not needed for the release condition).
+- Status: accepted
+
+### DL-1794 — T-0501 review M1: receipts and credit notes recorded over HTTP raise ledger.entry.posted; audit of every route and job that posts (corrects DL-1773, RQ-0265 F9)
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: security
+- Decision:
+  - `POST /ar/receipts` passes `{ outbox: POSTING_OUTBOX }` to `recordReceipt`, and `POST /ar/credit-notes/:id/approve` passes `{ posting: { outbox } }` to `approveCreditNote`. Their entries raise `ledger.entry.posted`, which leads to the link check (DL-1795).
+  - DL-1773's claim that every posting raises the check is corrected; DL-1773 otherwise stands as amended by DL-1795.
+  - Audit (routes and worker jobs that post):
+    - Publish `ledger.entry.posted`:
+      - invoice approval;
+      - receipts (now);
+      - credit-note approval (now);
+      - customer refunds (Stripe and bank, refunds controller);
+      - manual journals;
+      - bank reconciliation entries;
+      - AP payment-batch confirmation (including customer refunds paid in a batch);
+      - the Stripe webhook (card receipts, refund outcomes, payouts);
+      - the worker's payout sweep and refund send.
+    - Raises the check directly, because it posts no entry: `POST /ar/receipts/:id/allocations`.
+    - Do not publish, and change no amount owed on an existing invoice, so no link is affected (card T-0512):
+      - bill approval (AP);
+      - opening balances (their AR items have no sales invoice, hence no link);
+      - the worker's batch run (new invoices).
+    - No caller today: write-off, prepayment and application, the single-supply documents. Any future route must pass the posting outbox (T-0512).
+  - Handlers that `ledger.entry.posted` wakes for a receipt or credit note:
+    - `email.remittance_advice` returns unless the source is an AP payment batch;
+    - `stripe.payout.late_match` returns unless it is a GP-061 payout failure;
+    - `stripe.payment_link_posted` publishes at most one check.
+
+    All three are idempotent by the inbox row. SS-PLAT-567 delivers them through HTTP with real outboxes: no email, no Sync issue, and a second delivery skips.
+- Why: security review 1, M1. A customer paying by transfer kept a payable link for the full amount.
+- Alternatives: publish the check in the two routes instead (rejected: other handlers of `ledger.entry.posted` should see these entries too, and the posting engine already offers the hook).
+- Evidence: `apps/api/src/ar/payment-link-posting.db.test.ts` (RED with no event at all; GREEN).
+- ADR: ADR-0147 amendment 1 (A1) · Status: accepted
+
+### DL-1795 — T-0501 review M2 and M3: stale links are switched off one by one; link work has its own queue and its handlers are always registered (amends DL-1772, DL-1773)
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: security
+- Decision:
+  - The link work is split into three handlers:
+    - `stripe.payment_link_posted` (on `ledger.entry.posted`) only publishes `stripe.payment_link.check`, and only for a company with an active link;
+    - `stripe.payment_link_check` publishes one `stripe.payment_link.switch_off` per stale link (`linkStaleReason`), unless one is still undelivered for that link;
+    - `stripe.payment_link_switch_off` switches off one link: it reads the link again under its lock, deactivates it, expires its sessions and marks the row.
+  - A failure fails only that link's event: it is retried, then becomes a Sync issue.
+    - A 404 for the link is `LINK_NOT_FOUND_FOR_KEY`, a permanent error.
+    - No Stripe client is `STRIPE_NOT_CONFIGURED`, also permanent.
+  - The four link handlers are registered with or without a key. Without a key, prepare answers `unavailable` and the email goes out with the other ways to pay. The email always reads stored links.
+  - The topics `stripe.payment_link.requested`, `.check` and `.switch_off` go to the pg-boss queue `outbox.payment_link`. It is installed by `installOutboxQueues` and consumed by every worker of this release. A worker of an earlier release does not consume it, so a request waits instead of being lost. `deliver()` is unchanged.
+  - The handler name `stripe.payment_link_check` keeps its name with a narrower topic list. It was never released.
+  - Two T-0501 tests changed with the decision, not weakened:
+    - "none without a key" became "always registered";
+    - "Stripe fails during the check" became "during the switch-off".
+- Why:
+  - M2: one link that could not be switched off blocked every later link and every later handler of the company's postings.
+  - M3: a worker without the handler marked the request delivered, and the invoice email was lost.
+  - The coordinator asked for the simplest thing that cannot lose an email, without changing `deliver()` for all events.
+- Alternatives:
+  - The email request stays pending in our own data and is picked up again (rejected: a new table and a sweeper; the queue gives the same guarantee with no schema change).
+  - Change `deliver()` to fail an event with no handler (rejected: it would affect every topic; the coordinator asked to be told first).
+  - Release step "stop old workers first" alone (kept as advice in install.md, not relied on).
+- Limitation: a `ledger.entry.posted` delivered by an old worker during an upgrade misses its check until the next posting.
+- Evidence: SS-PLAT-567 worker tests (M2, M3) and consumers SS-PLAT-518/519 (ten queues).
+- ADR: ADR-0147 amendment 1 (A2, A3) · Status: accepted
+
+### DL-1796 — T-0501 review L1 to L5 and I1 to I4: session re-read, a key per attempt, cut answers, rule tests, key permissions; the Info points answered
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: security
+- Decision:
+  - L1: after a 400 from expire, `checkoutSessionStatus` reads the session. Only `expired` or `complete` (paid; left to the webhook) is `not_open`; otherwise the 400 is thrown.
+  - L2: deactivate and expire carry a new Idempotency-Key per attempt.
+  - L3: a failure while reading the answer is `StripeApiError(null, 'unreachable')`.
+  - L4: tests now pin the four rules no test caught:
+    - prepare after the email is sent;
+    - lookup by currency;
+    - a void invoice;
+    - the format's `payment_link`.
+
+    The last two are tested through the pure `linkStaleReason`. Four mutations each failed one test.
+  - L5: install.md states the key's permissions (Payment Links write; Checkout Sessions read and write; Refunds if used), and the RQ-0265 addendum states that a future billing-format route must call `requestPaymentLinkCheck`.
+  - I1 (a link created at Stripe but not stored): answered, not fixed. Its URL reaches nobody, so it is not payable in practice. Its metadata names the invoice, so a clean-up can find it; the check is listed for release testing.
+  - I2: `ensureInvoicePaymentLink` reuses a link only in the invoice's currency, and replaces one through `switchOffStripeLink` (deactivate and expire sessions).
+  - I3: a ready link publishes a check.
+  - I4: the inactive message says the amount changed or the invoice is settled, and asks the customer to contact the sender. No new link is sent after a part payment until the next email (reminders have none, DL-1790).
+  - The eight Stripe test-mode points of the review are a check before release in `Docs/process/release-conditions.md`.
+- Why: security review 1, Low and Info findings, and the coordinator's decisions.
+- Alternatives:
+  - L2: omit the key (rejected: every write keeps a key, by the client's rule).
+  - I1: store before calling Stripe (rejected: a row for a link that may never exist).
+- Evidence: `payment-link-review.test.ts` (client RED 4/4, GREEN 8/8); the worker SS-PLAT-567 tests; `.agent/evidence/T-0501/mutation-review-*.txt`.
+- ADR: ADR-0147 amendment 1 (A4 to A6) · Status: accepted
+
+### DL-1796 addendum 1 — T-0501 security re-review N1 to N4: an ended switch-off asks again, the lock before the look, a link switched off by a person is recorded, complete key permissions
+- Date: 2026-12-25 · By: claude · Task: T-0501 · Category: security
+- Recorded as an addendum to DL-1796, because no new decision id was reserved for this round (DL-1797 is taken on the working branch).
+- Decision:
+  - N1: a switch-off event counts as waiting only while it has no inbox row and no Sync issue that is `ignored` or `resolved`. The issue can be the handler's own, or `outbox.deliver` for a delivery abandoned without a recorded error. An ignored issue therefore no longer hides a payable link: the next posting or check publishes a new event. While an issue is open or retried, no second event is published, so there is at most one open issue per link.
+  - N2: the check takes the link lock (`stripe_payment_link:<invoice>`) before it looks for a waiting event, so a switch-off still running for the link has committed first.
+  - N4: the switch-off reads the link from Stripe (`GET /v1/payment_links/:id`) before it acts.
+    - An inactive link (switched off by a person in Stripe) is recorded as deactivated, and its open sessions are expired. So Retry succeeds and the issue closes.
+    - A 404 gives `LINK_NOT_FOUND_FOR_KEY`. The message says to set the other account's key and press Retry, and that ignoring leaves the link payable and raises it again.
+    - The `STRIPE_NOT_CONFIGURED` message says the same for a missing key. Neither message suggests a retry that cannot work.
+  - N3: install.md, RQ-0265 addendum 2 and test-mode check (h) now list every access the one key needs:
+    - payment links;
+    - Checkout Sessions;
+    - refunds;
+    - read access to Events, Balance transactions and Payouts for the sweeps.
+
+    They also give the upgrade order (install-queue first, then stop the old workers, then start the new workers and the API) and what a rollback with waiting jobs means.
+  - I4: tests now pin the currency rule of `ensure` on reuse and the switch-off's second staleness check.
+  - I5: corrected in RQ-0265 addendum 2.
+  - T-0512 keeps AC-2.
+- Why: security re-review of T-0501 (PASS with four Low findings; `.agent/evidence/T-0501/security-review-2.md`), and the coordinator's decisions.
+- Alternatives:
+  - N1: re-ask an ignored link only after a delay, or only when the facts change (rejected: the coordinator chose to ask again at the next posting, which floods nothing because only one open issue per link exists).
+  - N4: an API action to record a link as switched off (rejected for now: Retry with a working key does it, with no new endpoint).
+- Evidence:
+  - `red-8-review2.txt`: N1 and N4 RED; the two I4 guards already passed.
+  - `mutation-review2-*.txt`: four mutations, each caught.
+  - Worker db 32/32.
+- ADR: ADR-0147 amendment 1 · Status: accepted
+
 ### DL-1746 — T-0482: system-role re-binds and report time zone changes hold the BAS recording fence first
 - Date: 2026-12-24 · By: claude · Task: T-0482 · Category: security
 - Decision:
@@ -9000,3 +9186,91 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   rewritten (directive 6).
 - **Consequence:** any other finding still fails the scan. Test values shaped like keys are built at run
   time. A pull request starts a second set of checks; the lead waits for those too before merging.
+
+### DL-1811 — The security contract test accepts the one exception of DL-1797 (owner approved)
+- **Date:** 2026-12-25 · **By:** product owner (approval in the session), claude (lead) · **Task:** T-0501
+- **Decision:** `infra/test/security-workflow.contract.test.ts` accepts exactly the DL-1797 entry: the
+  full fingerprint of one line in one commit. Any other entry for the Stripe key rule still fails it.
+- **Why:** the test allows only the generic rule, apart from the narrow case of DL-0464, so it refused
+  the entry the owner had approved. The lead did not know of this limit when asking the first time and
+  asked again before changing a security test.
+- **Consequence:** tried with a second, invented Stripe entry: the test fails, as it should.
+
+### DL-1812 — ADR-0147 accepted with amendment 1; duplicate backlog index rows removed
+- **Date:** 2026-12-25 · **By:** claude (lead, delegated by DL-0691) · **Task:** T-0501
+- **Decision:** ADR-0147 (payment links in the invoice email) is Accepted with amendment 1. "DL-1796
+  addendum 1" keeps its name. The backlog index keeps one row per card: 38 repeated rows of 35 cards,
+  left by earlier merges, are removed; the row with the card's own status is kept.
+- **Why:** the independent security re-review passed and its four Low findings are fixed. An index that
+  lists a card twice with different statuses misleads the next session.
+- **Consequence:** no card is changed or removed (349 before and after). Payment links still need the
+  Stripe test-mode checks in `Docs/process/release-conditions.md` before a release.
+
+### DL-1815 — BAS browser specs wait for the report before reading its amounts
+- **Date:** 2026-12-27 · **By:** claude (builder) · **Task:** T-0456 (and the T-0420 and T-0457 specs)
+- **Decision:** The `amounts()` helper in `bas-r6-labels.spec.ts`, `bas-preparation.spec.ts` and
+  `bas-lodged-snapshot.spec.ts` waits for the first `[data-amount]` of its table before reading.
+- **Why:** `evaluateAll` does not wait. `open()` waits only for the h1, so a slow report response
+  gave `[]`: seen once in a combined run (SS-PLAT-541 @1440). It is not the DL-1793 kind (two
+  statuses at once).
+- **Proof:** a temporary 1.5 s delay on the report response, not committed:
+  - old helper: 2 failed, 19 passed, the same `[]` failure;
+  - new helper: 21 of 21 passed.
+  Logs are in `.agent/evidence/T-0456/amounts-wait-*.txt`.
+- **Consequence:** no product change; the assertions check the same values.
+
+### DL-1818 — Creating the first company is a release condition (T-0516)
+- **Date:** 2026-12-27 · **By:** claude (lead) · **Task:** T-0516, T-0499
+- **Decision:** T-0516 is added and must be done before the first release, with an end-to-end test that
+  starts from an empty database and uses only the product.
+- **Why:** the self-hosted setup creates a tenant and an owner but no company, and no product code
+  inserts one. DL-0465 noted it and it was never made a release condition. All tests and screenshots so
+  far start from seeded companies, so none could show it.
+- **Consequence:** T-0508 waits. Further gaps found by that test become release conditions too.
+
+### DL-1791 — BAS preparation lists earlier decreases still waiting for an adjustment note, with their period
+- Date: 2026-12-25 · By: claude · Task: T-0460 · Category: accounting
+- Decision:
+  - `prepareSingleSupplyBas` returns `waitingForNotes` and `waitingForNotesTotal`; on the cash basis it also returns `waitingNotice`. The API returns `waiting_for_notes`, `waiting_for_notes_total` and `waiting_notice`. The BAS screen lists the rows after this period's decreases without a note.
+  - A decrease is waiting when all of these hold:
+    - it is one of the four R6 sources, with GST over $75.00, and its entry is dated before the period;
+    - its note is not held for this BAS (the R8 test that carry-in uses: for an unlodged BAS, issued by the as-at date; for a lodged BAS, issued by its lodgement day and recorded before the lodgement was recorded);
+    - no snapshot claims it;
+    - it lies in an earlier recorded period that left it out, or in a period with no lodgement record.
+  - For a lodged BAS the list is fixed at its lodgement: a note recorded later does not change it, but the note's number and date are shown. For an unlodged BAS, issuing the note moves the row to `carriedIn`.
+  - Rows are named as T-0488 names a decrease: contract, decrease type, entry date. Each row gives its period with the lodgement day, or says that no lodgement record covers the day; it does not repeat the EARLIER_PERIOD_NOT_LODGED text.
+  - Each row says where the decrease is claimed once held: G1 and 1A, or 1B (G1 unchanged) when the entry is coded GST-ADJ (`ato_adjustment`). On the cash basis a notice says that waiting for the note is the conservative reading (RQ-0262), to be confirmed with a registered agent.
+- Why: T-0427 accounting review m2 (DL-1625) and the coordinator's release condition: a decrease left out of its BAS was shown nowhere after its own period until its note was held, so it could be forgotten, which overpays GST. RQ-0267 Findings 3 and 4.
+- Alternatives:
+  - A lodgement warning instead of a list (rejected: it would repeat the T-0488 warnings' naming in another form, and a list gives each period).
+  - List only recorded periods (rejected: the coordinator asked for unrecorded ones too).
+- Goldens: none change. The preparation reads; nothing posts.
+- ADR: none (additive response fields under ADR-0140 R6) · Status: accepted
+
+### DL-1792 — No time limit on a decrease waiting for its note is shown; T-0460 AC-3 not built
+- Date: 2026-12-25 · By: claude · Task: T-0460 · Category: accounting
+- Decision:
+  - RQ-0267 finds no sourced time limit. An ATO compendium extract to MT 2024/1 says the four-year entitlement period (s 93-5) covers input tax credits and fuel tax credits only, not adjustments. The decrease is claimed in a current BAS, so no earlier period is amended.
+  - Any other limit (s 29-80, Div 93, the period of review when a refund results) is unverified. It is added to T-0428 and to the registered-agent row of the release conditions.
+  - The product shows no limit, and AC-3 is not built. A limit found later gets a new card.
+- Why: the coordinator: AC-3 only if a source supports it, and no unverified limit in the product. A wrong limit would mislead the preparer as much as a missing one.
+- Alternatives: warn at four years as a precaution (rejected: no source, and it could make a preparer give up a valid claim).
+- ADR: none · Status: accepted
+
+### DL-1817 — T-0460 review 1: the waiting list promises the carry only for a recorded period (refines DL-1791)
+- **Date:** 2026-12-27 · **By:** claude (builder) · **Task:** T-0460 (accounting review 1; RQ-0267 Addendum 1)
+- **Decision:**
+  - **M1.** DL-1791's list stays as decided. Only its wording is limited:
+    - For a decrease of an earlier period recorded as lodged, the list says LedgerForce carries it into the first BAS lodged while its note is held.
+    - For a decrease of a period with no lodgement record, it says, in the T-0488 warning's words: "get the note. If the BAS for that period was lodged, record the lodgement: until then nothing carries it forward (a decrease never claimed overpays GST)".
+    - Both the warning and the list stay: two different actions.
+  - **m1.** A lodged BAS's list is headed "when this BAS was lodged". A row shows the period of a lodgement record stored later that claims it (`claimedNowIn` / `claimed_now_in`).
+  - **m2.** With warnings and the list on one page, the sentence above the labels points to both.
+  - **m3.** Rows name the customer (`partyName` / `party_name`).
+  - **m4.** A later-dated note names its day ("is dated D, after H: it counts from D"). The cash notice and the page no longer show internal numbers (RQ-0262, ADR-0140 R6).
+  - **m5.** A final invoice below the price: tested, listed when GST was reported before, no row otherwise.
+- **Why:** the accounting review found the carry sentence untrue for unrecorded periods. A probe (October unrecorded, note issued) showed nothing carried until October was recorded. A preparer who followed the list alone would overpay GST.
+- **Consequence:**
+  - Tested by following the text literally: each kind is claimed exactly once.
+  - Other internal numbers in user-facing error and warning texts (about a dozen, in several modules) are listed in the T-0460 card for a card of their own.
+  - Goldens: none change.
