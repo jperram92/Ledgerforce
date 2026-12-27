@@ -38,6 +38,8 @@ import type {
   MissingAdjustmentNote,
   RecordStatement,
   StatementCandidate,
+  CorrectionSource,
+  StatementCorrection,
 } from './client.ts';
 import { queryState, ReportFilters, ReportScope, useReportGate } from './common.tsx';
 import {
@@ -372,6 +374,205 @@ function RecordHistory({ snapshot }: { snapshot: LodgedBasSnapshot }) {
 }
 
 /**
+ * T-0464 re-review 2: the corrections of earlier BASs the effective record includes (what this BAS
+ * reported for them), so the preparer and an auditor see them with the record.
+ */
+function IncludedCorrections({
+  snapshot,
+  sources,
+}: {
+  snapshot: LodgedBasSnapshot;
+  sources: readonly CorrectionSource[];
+}) {
+  const list = (snapshot.corrections ?? []).filter(
+    (c) => c.kind === 'labels' || c.kind === 'double_claim',
+  );
+  if (list.length === 0) return null;
+  const named = (id: string) => {
+    const x = sources.find((s) => s.lodgement_id === id);
+    return x ? `the BAS for ${dayWords(x.from)} to ${dayWords(x.to)}` : 'an earlier BAS';
+  };
+  const cents = (v: string) => v.replace(/^-/, '').replace(/(\.\d\d)00$/, '$1');
+  return (
+    <ul className="admin-note" aria-label="Corrections of earlier BASs in this record">
+      {list.map((c) => (
+        <li key={`${c.source_lodgement_id}:${c.kind}:${'source_id' in c ? c.source_id : ''}`}>
+          {c.kind === 'labels'
+            ? `$${cents(c.amount)} ${c.amount.startsWith('-') ? 'less' : 'more'} GST for ${named(c.source_lodgement_id)} (a difference of its labels)`
+            : `$${'amount' in c ? cents(c.amount) : ''} more GST for ${named(c.source_lodgement_id)}: a decrease it claimed twice, paid back`}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One correction of an earlier BAS in the statement form (re-review 2). */
+interface CorrectionRow {
+  source: string;
+  kind: 'labels' | 'double_claim';
+  /** Labels: more GST on this BAS (else less). */
+  more: boolean;
+  amount: string;
+  /** Double claim: `<source type>:<source id>` of a decrease the earlier BAS's record claims. */
+  decrease: string;
+}
+
+/**
+ * T-0464 re-review 2 (ADR-0140 A13): the GST of earlier lodged BASs this BAS reported, as the
+ * warnings advise: a label difference reported as more or less GST, or a double claim paid back.
+ * Recorded with the statement; nothing posts.
+ */
+function CorrectionsFieldset({
+  base,
+  sources,
+  candidates,
+  rows,
+  onChange,
+}: {
+  base: string;
+  sources: readonly CorrectionSource[];
+  candidates: readonly StatementCandidate[];
+  rows: readonly CorrectionRow[];
+  onChange: (rows: CorrectionRow[]) => void;
+}) {
+  const set = (i: number, patch: Partial<CorrectionRow>) => {
+    onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  };
+  const first = sources[0];
+  const decreaseWords = (d: { source_type: string; source_id: string; decrease_tax: string }) => {
+    const c = candidates.find(
+      (x) => x.source_type === d.source_type && x.source_id === d.source_id,
+    );
+    return c ? `The ${c.reference} decrease of ${dayWords(c.entry_date)}` : 'A decrease';
+  };
+  return (
+    <fieldset>
+      <legend>Corrections of earlier BASs this BAS reported</legend>
+      <p className="admin-note">
+        If this BAS reported GST to correct an earlier BAS, as a warning advised (a label
+        difference, or a decrease claimed twice and paid back here), record it so the warning on the
+        earlier BAS ends. Leave this empty if it did not.
+      </p>
+      {rows.map((r, i) => {
+        const source = sources.find((x) => x.lodgement_id === r.source);
+        const id = `${base}-corr-${String(i)}`;
+        return (
+          <div
+            className="bas-correction"
+            key={id}
+            role="group"
+            aria-label={`Correction ${String(i + 1)}`}
+          >
+            <div className="field">
+              <label htmlFor={`${id}-source`}>Earlier BAS</label>
+              <select
+                id={`${id}-source`}
+                value={r.source}
+                onChange={(e) => {
+                  set(i, { source: e.target.value, decrease: '' });
+                }}
+              >
+                {sources.map((x) => (
+                  <option key={x.lodgement_id} value={x.lodgement_id}>
+                    {dayWords(x.from)} to {dayWords(x.to)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor={`${id}-kind`}>What this BAS reported for it</label>
+              <select
+                id={`${id}-kind`}
+                value={r.kind}
+                onChange={(e) => {
+                  set(i, { kind: e.target.value === 'double_claim' ? 'double_claim' : 'labels' });
+                }}
+              >
+                <option value="labels">A GST difference of its labels</option>
+                <option value="double_claim">A decrease it claimed twice, paid back here</option>
+              </select>
+            </div>
+            {r.kind === 'labels' ? (
+              <>
+                <div className="field">
+                  <label htmlFor={`${id}-dir`}>Reported on this BAS as</label>
+                  <select
+                    id={`${id}-dir`}
+                    value={r.more ? 'more' : 'less'}
+                    onChange={(e) => {
+                      set(i, { more: e.target.value === 'more' });
+                    }}
+                  >
+                    <option value="less">Less GST (the earlier BAS over-paid)</option>
+                    <option value="more">More GST (the earlier BAS under-paid)</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor={`${id}-amount`}>GST amount</label>
+                  <input
+                    id={`${id}-amount`}
+                    type="text"
+                    inputMode="decimal"
+                    value={r.amount}
+                    onChange={(e) => {
+                      set(i, { amount: e.target.value });
+                    }}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="field">
+                <label htmlFor={`${id}-decrease`}>Decrease paid back (its GST)</label>
+                <select
+                  id={`${id}-decrease`}
+                  value={r.decrease}
+                  onChange={(e) => {
+                    set(i, { decrease: e.target.value });
+                  }}
+                >
+                  <option value="">Choose a decrease</option>
+                  {(source?.claimed ?? []).map((d) => (
+                    <option
+                      key={`${d.source_type}:${d.source_id}`}
+                      value={`${d.source_type}:${d.source_id}`}
+                    >
+                      {decreaseWords(d)}, GST of ${d.decrease_tax.replace(/(\.\d\d)00$/, '$1')}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                onChange(rows.filter((_, j) => j !== i));
+              }}
+            >
+              Remove correction {i + 1}
+            </button>
+          </div>
+        );
+      })}
+      {first ? (
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            onChange([
+              ...rows,
+              { source: first.lodgement_id, kind: 'labels', more: false, amount: '', decrease: '' },
+            ]);
+          }}
+        >
+          Add a correction of an earlier BAS
+        </button>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/**
  * T-0464: record what a lodged BAS reported when it differs from the stored record. Decreases are
  * named by contract reference and date (as the warnings do, T-0488 DL-1747).
  */
@@ -396,6 +597,34 @@ function StatementForm({
   const [reason, setReason] = useState('');
   const [lodgedWithAto, setLodgedWithAto] = useState(false);
   const [atoReference, setAtoReference] = useState('');
+  const [latestConfirmed, setLatestConfirmed] = useState(false);
+  // Re-review 2 R1/R2: corrections of earlier BASs this BAS reported, prefilled from the record.
+  const sources = bas.correction_sources ?? [];
+  const [corrections, setCorrections] = useState<CorrectionRow[]>(() =>
+    (snapshot?.corrections ?? []).flatMap((c): CorrectionRow[] =>
+      c.kind === 'labels'
+        ? [
+            {
+              source: c.source_lodgement_id,
+              kind: 'labels',
+              more: !c.amount.startsWith('-'),
+              amount: c.amount.replace(/^-/, '').replace(/(\.\d\d)00$/, '$1'),
+              decrease: '',
+            },
+          ]
+        : c.kind === 'double_claim'
+          ? [
+              {
+                source: c.source_lodgement_id,
+                kind: 'double_claim',
+                more: true,
+                amount: c.amount,
+                decrease: `${c.source_type}:${c.source_id}`,
+              },
+            ]
+          : [],
+    ),
+  );
   // Review 1 B1/M5: prefilled with the stored labels as presented on the BAS; empty where none
   // were stored (never today's prepared figures). Only the labels filled in are sent.
   const [labels, setLabels] = useState<Record<string, string>>(() =>
@@ -429,8 +658,29 @@ function StatementForm({
             ? {
                 lodged_with_ato: lodgedWithAto,
                 ...(atoReference.trim() ? { ato_reference: atoReference.trim() } : {}),
+                ...(latestConfirmed ? { latest_confirmed: true } : {}),
               }
             : {}),
+          corrections: corrections.map((c): StatementCorrection => {
+            if (c.kind === 'labels') {
+              return {
+                kind: 'labels',
+                source_lodgement_id: c.source,
+                amount: `${c.more ? '' : '-'}${c.amount.trim()}`,
+              };
+            }
+            const [sourceType = '', sourceId = ''] = c.decrease.split(':');
+            const claim = sources
+              .find((x) => x.lodgement_id === c.source)
+              ?.claimed.find((d) => d.source_type === sourceType && d.source_id === sourceId);
+            return {
+              kind: 'double_claim',
+              source_lodgement_id: c.source,
+              source_type: sourceType,
+              source_id: sourceId,
+              amount: (claim?.decrease_tax ?? c.amount).replace(/(\.\d\d)00$/, '$1'),
+            };
+          }),
           ...(Object.values(labels).some((v) => v.trim() !== '')
             ? {
                 labels: Object.fromEntries(
@@ -536,6 +786,20 @@ function StatementForm({
               }}
             />
           </div>
+          <div className="field">
+            <input
+              id={`${base}-latest`}
+              type="checkbox"
+              checked={latestConfirmed}
+              onChange={(e) => {
+                setLatestConfirmed(e.target.checked);
+              }}
+            />{' '}
+            <label htmlFor={`${base}-latest`}>
+              This is the latest revision the ATO holds (tick it if an earlier recorded revision has
+              a later revision day)
+            </label>
+          </div>
         </>
       ) : null}
       {kind === 'correction' ? (
@@ -635,6 +899,15 @@ function StatementForm({
             ))}
           </ul>
         </fieldset>
+      ) : null}
+      {sources.length > 0 ? (
+        <CorrectionsFieldset
+          base={base}
+          sources={sources}
+          candidates={candidates}
+          rows={corrections}
+          onChange={setCorrections}
+        />
       ) : null}
       <div className="field">
         <label htmlFor={`${base}-reason`}>Reason</label>
@@ -971,6 +1244,12 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                     </p>
                     {bas.snapshot ? (
                       <StoredNote snapshot={bas.snapshot} lodgedOn={bas.lodgement.lodged_on} />
+                    ) : null}
+                    {bas.snapshot ? (
+                      <IncludedCorrections
+                        snapshot={bas.snapshot}
+                        sources={bas.correction_sources ?? []}
+                      />
                     ) : null}
                     {bas.snapshot ? <RecordHistory snapshot={bas.snapshot} /> : null}
                     {access.can('tax.bas.prepare') ? (

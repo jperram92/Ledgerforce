@@ -11,6 +11,10 @@
  * decrease as claimed and checked, and records the statement; the API stores it (201) and the page
  * shows the version with its labels. A revision is refused until it is confirmed as lodged with
  * the ATO, then recorded with its ATO reference.
+ *
+ * Re-review 2 (ADR-0140 A13, DL-1807): October records that it reported $10.00 less GST to correct
+ * September's labels (R1's remedy); the API stores the correction with the record (201) and the
+ * page lists it with the record.
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -35,6 +39,8 @@ let real: {
   companyId: string;
   lodgementId: string;
   variation: string;
+  /** T-0464 re-review 2: the lodged September BAS, an earlier BAS October can correct. */
+  septemberId: string;
 };
 
 test.use({ evidenceTaskId: 'T-0464', timezoneId: 'Australia/Sydney', locale: 'en-AU' });
@@ -190,5 +196,44 @@ test('SS-PLAT-562 a revision needs the confirmation that it was lodged with the 
   await accessible(page, 390);
   await evidence('SS-PLAT-562', 'bas-statement-real-api-revised-390');
   expect(f.posted).toHaveLength(2);
+  expect(f.errors).toEqual([]);
+});
+
+test('SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]', async ({
+  page,
+  evidence,
+}) => {
+  const f = await realApi(page);
+  for (const [i, width] of [1440, 390].entries()) {
+    await open(page, width);
+    const form = page.getByRole('form', { name: 'Record what was lodged' });
+    const fieldset = form.getByRole('group', {
+      name: 'Corrections of earlier BASs this BAS reported',
+    });
+    if (i === 0) {
+      await fieldset.getByRole('button', { name: 'Add a correction of an earlier BAS' }).click();
+      const row = fieldset.getByRole('group', { name: 'Correction 1' });
+      await expect(row.getByLabel('Earlier BAS')).toHaveValue(real.septemberId);
+      await row.getByLabel('Reported on this BAS as').selectOption('less');
+      await row.getByLabel('GST amount').fill('10.00');
+      await form.getByLabel('Reason').fill('September over-reported 1A by $10.00, corrected here');
+      await accessible(page, width);
+      await evidence('SS-PLAT-560', `bas-statement-real-api-correction-form-${String(width)}`);
+      const saved = page.waitForResponse((r) =>
+        r.url().endsWith(`/tax/bas/lodgements/${real.lodgementId}/statements`),
+      );
+      await form.getByRole('button', { name: 'Record what was lodged' }).click();
+      expect((await saved).status()).toBe(201);
+      expect((f.posted.at(-1) as Record<string, unknown>)['corrections']).toEqual([
+        { kind: 'labels', source_lodgement_id: real.septemberId, amount: '-10.00' },
+      ]);
+    }
+    const included = page.getByRole('list', { name: 'Corrections of earlier BASs in this record' });
+    await expect(included).toContainText(
+      '$10.00 less GST for the BAS for 1 Sept 2026 to 30 Sept 2026',
+    );
+    await accessible(page, width);
+    await evidence('SS-PLAT-560', `bas-statement-real-api-correction-recorded-${String(width)}`);
+  }
   expect(f.errors).toEqual([]);
 });

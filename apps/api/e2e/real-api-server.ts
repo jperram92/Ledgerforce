@@ -4,7 +4,7 @@
  * seeded with a lodged October BAS that left out a variation decrease (GP-057b, no adjustment
  * note), and the API compiled by SWC (decorator metadata, DL-0061) into a temp folder and started
  * on a free port, with the page's origin (LF_E2E_PUBLIC_ORIGIN) as its public origin. Run as a child process by a Playwright spec: it prints one JSON line
- * `{api, cookie, companyId, lodgementId, variation}` and, when stdin closes or on SIGTERM, stops
+ * `{api, cookie, companyId, lodgementId, variation, septemberId}` and, when stdin closes or on SIGTERM, stops
  * the API, the database and removes every temp folder it made.
  *
  * Not part of the API build (outside src/); Node runs it with type stripping. The seed uses the
@@ -163,6 +163,14 @@ try {
       idempotencyKey: 'e2e-vary',
       createdBy: owner,
     });
+    // T-0464 re-review 2: September lodged before October, an earlier BAS October can correct.
+    const sep = await recordLodgedBas(trx, {
+      companyId: f.companyId,
+      from: '2026-09-01',
+      to: '2026-09-30',
+      lodgedOn: '2026-10-21',
+      recordedBy: accountant,
+    });
     const l = await recordLodgedBas(trx, {
       companyId: f.companyId,
       from: '2026-10-01',
@@ -170,7 +178,11 @@ try {
       lodgedOn: '2026-11-21',
       recordedBy: accountant,
     });
-    return { variation: v.variationId, lodgementId: l.lodgement.lodgementId };
+    return {
+      variation: v.variationId,
+      lodgementId: l.lodgement.lodgementId,
+      septemberId: sep.lodgement.lodgementId,
+    };
   });
 
   // 4. The API on a free port, with a session for the accountant (step-up fresh).

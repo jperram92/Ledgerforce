@@ -676,6 +676,285 @@
       "provider": "unknown",
       "timestamp": "2026-12-25T06:29:33.349Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-051140-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:11:40.884Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-051142-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:11:42.131Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-051144-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:11:44.931Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-051146-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:11:46.018Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-051849-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:18:49.841Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-051851-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:18:51.222Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-051854-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:18:54.225Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-051855-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:18:55.438Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-051858-SS-PLAT-560-bas-statement-real-api-correction-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:18:58.407Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-051948-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:48.326Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-051949-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:49.906Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-051950-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:50.692Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-051952-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:52.775Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-051953-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:53.975Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-051955-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:55.668Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-051956-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:56.848Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-051958-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:58.606Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052002-SS-PLAT-560-bas-statement-real-api-correction-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:20:02.089Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052003-SS-PLAT-560-bas-statement-real-api-correction-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:20:03.748Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052006-SS-PLAT-560-bas-statement-real-api-correction-recorded-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:20:06.392Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-052116-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:16.031Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-052117-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:17.766Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052118-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:18.059Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052120-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:20.404Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-052122-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:22.380Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-052124-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:24.053Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-052125-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:25.147Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-052126-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:26.628Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052129-SS-PLAT-560-bas-statement-real-api-correction-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:29.801Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052131-SS-PLAT-560-bas-statement-real-api-correction-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:31.489Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052134-SS-PLAT-560-bas-statement-real-api-correction-recorded-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:34.810Z",
+      "result": "passed"
     }
   ]
 }

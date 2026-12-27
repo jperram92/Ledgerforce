@@ -235,6 +235,54 @@ export async function lodgedBasStatementCandidates(
   }));
 }
 
+/** An earlier lodged BAS a statement can name in a correction (re-review 2). */
+export interface CorrectionSource {
+  readonly lodgementId: string;
+  readonly from: string;
+  readonly to: string;
+  /** The decreases its effective record claims (a double claim is paid back from these). */
+  readonly claimed: readonly { sourceType: string; sourceId: string; decreaseTax: string }[];
+}
+
+/**
+ * The earlier lodged BASs of the company a statement for this lodgement can correct, latest
+ * first (re-review 2 R1, R2): for the statement form.
+ */
+export async function lodgedBasCorrectionSources(
+  trx: Trx,
+  q: { companyId: string; lodgementId: string },
+): Promise<CorrectionSource[]> {
+  const companyId = q.companyId.toLowerCase();
+  if (!/^[0-9a-f-]{36}$/i.test(q.lodgementId)) return [];
+  const rows = (
+    await sql<{ id: string; from: string; to: string }>`
+      SELECT o.id::text, to_char(o.period_from, 'YYYY-MM-DD') AS from,
+             to_char(o.period_to, 'YYYY-MM-DD') AS to
+        FROM app.bas_lodgement_effective o
+        JOIN app.bas_lodgement_effective l ON l.tenant_id = o.tenant_id
+         AND l.id = ${q.lodgementId.toLowerCase()}::uuid AND l.company_id = o.company_id
+       WHERE o.company_id = ${companyId}::uuid AND o.period_to < l.period_from
+       ORDER BY o.period_from DESC`.execute(trx)
+  ).rows;
+  const out: CorrectionSource[] = [];
+  for (const r of rows) {
+    const snap = await lodgedBasSnapshot(trx, { companyId, lodgementId: r.id });
+    out.push({
+      lodgementId: r.id,
+      from: r.from,
+      to: r.to,
+      claimed: (snap?.decreases ?? [])
+        .filter((d) => d.treatment !== 'excluded')
+        .map((d) => ({
+          sourceType: d.sourceType,
+          sourceId: d.sourceId,
+          decreaseTax: d.decreaseTax,
+        })),
+    });
+  }
+  return out;
+}
+
 /** Record a lodgement statement (see the file comment). */
 export async function recordLodgedBasStatement(
   trx: Trx,
