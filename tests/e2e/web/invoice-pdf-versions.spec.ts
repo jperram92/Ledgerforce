@@ -156,6 +156,10 @@ const legVersions = {
   ],
 };
 const DIGEST = 'a1'.repeat(32);
+/** T-0508 R-3: digests of the recipients shown (64 hex). */
+const RECIPIENTS_A = 'a1'.repeat(32);
+const RECIPIENTS_N = 'b2'.repeat(32);
+
 const review = {
   version: 1,
   file_name: 'INV-000312.pdf',
@@ -177,9 +181,16 @@ const review = {
   },
   remittance: { account_name: 'Harbour & Co Pty Ltd', bsb: '063-000', last3: '080' },
   email_held: true,
-  email: { sends: true, reason: 'held', to: ['a•••@acme.example'], cc: ['b•••@acme.example'] },
+  email: {
+    sends: true,
+    reason: 'held',
+    to: ['a•••@acme.example'],
+    cc: ['b•••@acme.example'],
+    recipients_digest: RECIPIENTS_A,
+  },
   amounts: { total: '440.0000', owed: '440.0000' },
   pending: false,
+  pending_issue_id: null,
   mismatch_by_you: false,
   reissue_allowed: true,
   latest_review: null,
@@ -395,6 +406,8 @@ for (const width of [1440, 390]) {
       buyer_matches: true,
       lines_match: true,
       email_sends: true,
+      // T-0508 R-3: whom the page said the held email goes to.
+      email_recipients_digest: RECIPIENTS_A,
     });
     expect(fake.posted[1]?.key).toBe(fake.posted[0]?.key);
     await axe(page, width);
@@ -622,3 +635,82 @@ for (const width of [1440, 390]) {
     expect(fake.errors).toEqual([]);
   });
 }
+
+// T-0508 (security re-review 2 of T-0487, R-1 and R-3; DL-1801, DL-1802).
+test.describe('T-0508', () => {
+  test.use({ evidenceTaskId: 'T-0508' });
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-571: the recipient changed since the page was shown — the decision is refused, the page shows the new recipient, and the next decision carries it @ ${String(width)} [T-0508]`, async ({
+      page,
+      evidence,
+    }) => {
+      const fake = await fakeApi(page, 'approver');
+      const changed = {
+        ...review,
+        email: { ...review.email, to: ['n•••@acme.example'], recipients_digest: RECIPIENTS_N },
+      };
+      // The first view shows a•••; after the refusal the page reloads and shows n•••.
+      fake.views.push({ status: 200, body: review }, { status: 200, body: changed });
+      await open(page, `/sales/invoices/${LEG}`, width);
+      const check = await startCheck(page);
+      await check.getByLabel('The seller’s name and ABN are the same').check();
+      await check.getByLabel('The customer is the same').check();
+      await check.getByLabel('The dates, lines and amounts are the same').check();
+      await check
+        .getByLabel('What you checked and found')
+        .fill('Compared the June PDF: all the same.');
+      fake.answers.push({
+        status: 409,
+        body: {
+          error: 'review_recipient_changed',
+          message: 'the held invoice email would now go to other recipients than the page showed',
+        },
+      });
+      await check.getByRole('button', { name: 'They match — issue it again' }).click();
+      await expect(check.getByRole('alert')).toContainText(
+        'Who the invoice email goes to changed since this page was loaded. Check the new recipient, shown above, before you decide.',
+      );
+      expect(fake.posted[0]?.body).toMatchObject({
+        email_sends: true,
+        email_recipients_digest: RECIPIENTS_A,
+      });
+      await expect(check).toContainText('n•••@acme.example');
+      await axe(page, width);
+      await evidence('SS-PLAT-571', `invoice-pdf-review-recipient-changed-${String(width)}`);
+      fake.answers.push(recorded('reissue', 'invoice_email'));
+      await check.getByRole('button', { name: 'They match — issue it again' }).click();
+      await expect(check.getByRole('status')).toContainText('Recorded');
+      expect(fake.posted[1]?.body).toMatchObject({
+        email_sends: true,
+        email_recipients_digest: RECIPIENTS_N,
+      });
+      expect(fake.posted[1]?.key).not.toBe(fake.posted[0]?.key);
+      expect(fake.errors).toEqual([]);
+    });
+
+    test(`SS-PLAT-571: a decision whose PDF request failed names the Sync issue to retry or ignore @ ${String(width)} [T-0508]`, async ({
+      page,
+      evidence,
+    }) => {
+      const issue = id(0x508a1);
+      const fake = await fakeApi(page, 'approver');
+      fake.views.push({
+        status: 200,
+        body: { ...review, pending: true, pending_issue_id: issue, reissue_allowed: false },
+      });
+      await open(page, `/sales/invoices/${LEG}`, width);
+      const check = await startCheck(page);
+      await expect(check).toContainText('preparing the PDF again failed');
+      await expect(check.getByRole('link', { name: 'Open the Sync issue' })).toHaveAttribute(
+        'href',
+        `/settings/sync-issues/${issue}`,
+      );
+      await expect(check).toContainText('retry it there');
+      await expect(check).toContainText('ignore it');
+      await expect(check.getByRole('button', { name: /They (do not )?match/ })).toHaveCount(0);
+      await axe(page, width);
+      await evidence('SS-PLAT-571', `invoice-pdf-review-pending-issue-${String(width)}`);
+      expect(fake.errors).toEqual([]);
+    });
+  }
+});

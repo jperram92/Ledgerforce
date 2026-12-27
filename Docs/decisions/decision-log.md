@@ -9274,3 +9274,31 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - Tested by following the text literally: each kind is claimed exactly once.
   - Other internal numbers in user-facing error and warning texts (about a dozen, in several modules) are listed in the T-0460 card for a card of their own.
   - Goldens: none change.
+
+### DL-1801 — PDF review: a review is pending only while its PDF request can run; a decision to send is bound to the recipients shown (T-0487 security re-review 2, R-1 and R-3)
+- **Date:** 2026-12-27 · **By:** claude (builder C at 0a9571e0, completed by builder E) · **Task:** T-0508 · Category: security
+- **Decision:**
+  - **R-1.** A `reissue` review counts as pending only while its PDF request can still run.
+    - An ignored or resolved Sync issue of that request (any code) ends it, and so does an open REVIEW_OUTDATED issue. A new decision is then allowed.
+    - An open issue with another code keeps it pending. The view names that issue (`pendingIssueId` / `pending_issue_id`) so the page can point to it.
+  - **R-3.** `invoiceRecipientsDigest({to, cc})` is the SHA-256 of the lower-cased, sorted lists.
+    - The view gives it as `email.recipients_digest`. A reissue that sends the held email must pass it back as `email_recipients_digest`.
+    - The API answers 400 when the digest is malformed. It answers 409 `review_recipient_changed`, recording nothing, when the digest is missing or stale. EMAIL_CHANGED is checked first.
+    - The digest travels on the PDF request (`recipientsSha256`). The email handler sends only when today's recipients have the same digest.
+    - Otherwise the email fails permanently (InvoiceRecipientChangedError). The failure names the masked new recipients, the email stays held (`invoiceEmailHeld` counts RECIPIENT_CHANGED), and nothing is sent until a person retries that Sync issue. A further change asks again.
+- **Why:** the coordinator's rule: an ignored issue must not leave the PDF review stuck, and whoever approves sending an old PDF must have seen the address it goes to; if that address changes before the send, ask again.
+- **Alternatives:**
+  - Re-check the recipients only at decision time. Rejected: the contact can change between the decision and the worker's send.
+  - Send to the recipients shown even when they changed. Rejected: a removed contact would still get the invoice.
+- **Consequence:** additive response and request fields on GET/POST `/ar/invoices/:id/pdf/review`. No migration, no ledger change. Goldens: none.
+- ADR: none (additive fields on the T-0487 endpoints, ADR-0143 unchanged) · Status: accepted (independent security review pending)
+
+### DL-1802 — PDF review page: a decision whose PDF request failed names the Sync issue; a changed recipient is shown before deciding again (T-0508)
+- **Date:** 2026-12-27 · **By:** claude (builder E) · **Task:** T-0508 · Category: ui
+- **Decision:**
+  - With `pending_issue_id` set, the page says the decision was recorded but preparing the PDF failed, so nothing was issued and the email is still held. It links "Open the Sync issue" (`/settings/sync-issues/:id`), to retry it there or ignore it and decide again. Without an issue it keeps the "being carried out" text.
+  - Each decision sends `email_recipients_digest` from the view.
+  - On 409 `review_recipient_changed` the page says who the email goes to changed, reloads the details (the new recipient appears in the email sentence above the form) and takes a new idempotency key, as for `review_email_changed`.
+  - R-2: the per-invoice email lock and the plain email's payment link have tests that fail when the rule is removed. The plain body's own guard sits behind `linkFor`, which already returns no link when nothing is owed. Removing that guard alone changes no output, so the mutation removes both layers (`.agent/evidence/T-0508/mutations-r2.txt`).
+- **Why:** security re-review 2 found the page told a person to wait with nothing left to wait for (R-1). R-3 needs the page to show the new recipient before asking again.
+- ADR: none · Status: accepted

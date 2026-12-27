@@ -96,6 +96,9 @@ const reviewRefusalText = (e: unknown): string | null => {
     return 'The invoice details changed since this page was loaded. Compare them again below.';
   if (e.status === 409 && e.code === 'review_email_changed')
     return 'What happens to the email changed since this page was loaded. Check it again below.';
+  // T-0508 R-3 (DL-1801): whoever approves the send must have seen the address it goes to.
+  if (e.status === 409 && e.code === 'review_recipient_changed')
+    return 'Who the invoice email goes to changed since this page was loaded. Check the new recipient, shown above, before you decide.';
   if (
     (e.status === 409 || e.status === 422 || e.status === 404) &&
     typeof e.body['message'] === 'string'
@@ -187,6 +190,7 @@ function ReviewForm({
           buyer_matches: buyer,
           lines_match: lines,
           email_sends: review.email.sends,
+          email_recipients_digest: review.email.recipients_digest ?? null,
         },
         key,
       ),
@@ -196,7 +200,9 @@ function ReviewForm({
     onError: async (e) => {
       if (
         e instanceof AdminApiError &&
-        (e.code === 'review_details_changed' || e.code === 'review_email_changed')
+        (e.code === 'review_details_changed' ||
+          e.code === 'review_email_changed' ||
+          e.code === 'review_recipient_changed')
       ) {
         setKey(`pdf-review-${crypto.randomUUID()}`);
         await queryClient.invalidateQueries({ queryKey: ['ar', 'invoice', invoiceId, 'pdf'] });
@@ -552,6 +558,23 @@ export function InvoicePdfVersions({
               error={review.error}
               onRetry={() => void review.refetch()}
             />
+          ) : review.data.pending && review.data.pending_issue_id ? (
+            // T-0508 R-1 (DL-1802): the decision's PDF request failed; name the way out.
+            <div className="admin-state" role="status">
+              <p>
+                A decision to issue this invoice again was recorded, but preparing the PDF again
+                failed, so nothing was issued and the email is still held.
+              </p>
+              <p>
+                <Link
+                  to="/settings/sync-issues/$issueId"
+                  params={{ issueId: review.data.pending_issue_id }}
+                >
+                  Open the Sync issue
+                </Link>
+                : retry it there to prepare the PDF again, or ignore it to make a new decision here.
+              </p>
+            </div>
           ) : review.data.pending ? (
             <p className="admin-state" role="status">
               A decision to issue this invoice again is being carried out: it is being issued again

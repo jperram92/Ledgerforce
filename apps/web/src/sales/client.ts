@@ -322,9 +322,13 @@ export interface PdfReview {
     reason: 'held' | 'not_held' | 'no_recipient';
     to: string[];
     cc: string[];
+    /** T-0508 R-3: binds a decision to send to the recipients shown. Optional for older servers. */
+    recipients_digest?: string | null;
   };
   amounts: { total: string; owed: string };
   pending: boolean;
+  /** T-0508 R-1: the open Sync issue to retry while a decision is pending; null when none. */
+  pending_issue_id?: string | null;
   mismatch_by_you: boolean;
   reissue_allowed: boolean;
   latest_review: PdfReviewRecord | null;
@@ -341,6 +345,8 @@ export interface PdfReviewDecision {
   lines_match: boolean;
   /** What the page said about the held email (re-review 1 L-6). */
   email_sends: boolean;
+  /** Whom the page said it goes to (T-0508 R-3): the view's `email.recipients_digest`. */
+  email_recipients_digest: string | null;
 }
 
 export interface SalesClient {

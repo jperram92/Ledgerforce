@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0508",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261227-053529-SS-PLAT-571-invoice-pdf-review-recipient-changed-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 › SS-PLAT-571: the recipient changed since the page was shown — the decision is refused, the page shows the new recipient, and the next decision carries it @ 1440 [T-0508]",
+      "commit": "238743e8c253-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:35:29.925Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261227-053532-SS-PLAT-571-invoice-pdf-review-pending-issue-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 › SS-PLAT-571: a decision whose PDF request failed names the Sync issue to retry or ignore @ 1440 [T-0508]",
+      "commit": "238743e8c253-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:35:32.985Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261227-053536-SS-PLAT-571-invoice-pdf-review-recipient-changed-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 › SS-PLAT-571: the recipient changed since the page was shown — the decision is refused, the page shows the new recipient, and the next decision carries it @ 390 [T-0508]",
+      "commit": "238743e8c253-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:35:36.052Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261227-053538-SS-PLAT-571-invoice-pdf-review-pending-issue-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 › SS-PLAT-571: a decision whose PDF request failed names the Sync issue to retry or ignore @ 390 [T-0508]",
+      "commit": "238743e8c253-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:35:38.816Z",
+      "result": "passed"
+    }
+  ]
+}

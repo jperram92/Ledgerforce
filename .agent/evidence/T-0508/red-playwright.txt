@@ -1,0 +1,162 @@
+
+Running 4 tests using 2 workers
+
+  ✘  2 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:641:5 › T-0508 › SS-PLAT-571: the recipient changed since the page was shown — the decision is refused, the page shows the new recipient, and the next decision carries it @ 390 [T-0508] (9.8s)
+  ✘  1 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:641:5 › T-0508 › SS-PLAT-571: the recipient changed since the page was shown — the decision is refused, the page shows the new recipient, and the next decision carries it @ 1440 [T-0508] (10.5s)
+  ✘  3 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:689:5 › T-0508 › SS-PLAT-571: a decision whose PDF request failed names the Sync issue to retry or ignore @ 390 [T-0508] (10.0s)
+  ✘  4 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:689:5 › T-0508 › SS-PLAT-571: a decision whose PDF request failed names the Sync issue to retry or ignore @ 1440 [T-0508] (9.2s)
+
+
+  1) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:641:5 › T-0508 › SS-PLAT-571: the recipient changed since the page was shown — the decision is refused, the page shows the new recipient, and the next decision carries it @ 1440 [T-0508] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Check this PDF' }).getByRole('alert')
+    Expected substring: "Who the invoice email goes to changed since this page was loaded. Check the new recipient below before you decide."
+    Received string:    "the held invoice email would now go to other recipients than the page showed"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Check this PDF' }).getByRole('alert') with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Check this PDF' }).getByRole('alert')
+        14 × locator resolved to <p role="alert" class="refusal">the held invoice email would now go to other reci…</p>
+           - unexpected value "the held invoice email would now go to other recipients than the page showed"
+
+
+      666 |       });
+      667 |       await check.getByRole('button', { name: 'They match — issue it again' }).click();
+    > 668 |       await expect(check.getByRole('alert')).toContainText(
+          |                                              ^
+      669 |         'Who the invoice email goes to changed since this page was loaded. Check the new recipient below before you decide.',
+      670 |       );
+      671 |       expect(fake.posted[0]?.body).toMatchObject({
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:668:46
+
+    Error Context: test-results/web-invoice-pdf-versions-T-3e6aa-ion-carries-it-1440-T-0508--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-T-3e6aa-ion-carries-it-1440-T-0508--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-T-3e6aa-ion-carries-it-1440-T-0508--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-T-3e6aa-ion-carries-it-1440-T-0508--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:689:5 › T-0508 › SS-PLAT-571: a decision whose PDF request failed names the Sync issue to retry or ignore @ 1440 [T-0508] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Check this PDF' })
+    Expected substring: "Preparing the PDF again failed"
+    Received string:    "Check this PDFA decision to issue this invoice again is being carried out: it is being issued again with today’s details. The new PDF appears here when it is ready."
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Check this PDF' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Check this PDF' })
+        14 × locator resolved to <section class="admin-block" aria-labelledby="_r_6_">…</section>
+           - unexpected value "Check this PDFA decision to issue this invoice again is being carried out: it is being issued again with today’s details. The new PDF appears here when it is ready."
+
+
+      699 |       await open(page, `/sales/invoices/${LEG}`, width);
+      700 |       const check = await startCheck(page);
+    > 701 |       await expect(check).toContainText('Preparing the PDF again failed');
+          |                           ^
+      702 |       await expect(check.getByRole('link', { name: 'Open the Sync issue' })).toHaveAttribute(
+      703 |         'href',
+      704 |         `/settings/sync-issues/${issue}`,
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:701:27
+
+    Error Context: test-results/web-invoice-pdf-versions-T-db38d-etry-or-ignore-1440-T-0508--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-T-db38d-etry-or-ignore-1440-T-0508--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-T-db38d-etry-or-ignore-1440-T-0508--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-T-db38d-etry-or-ignore-1440-T-0508--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:641:5 › T-0508 › SS-PLAT-571: the recipient changed since the page was shown — the decision is refused, the page shows the new recipient, and the next decision carries it @ 390 [T-0508] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Check this PDF' }).getByRole('alert')
+    Expected substring: "Who the invoice email goes to changed since this page was loaded. Check the new recipient below before you decide."
+    Received string:    "the held invoice email would now go to other recipients than the page showed"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Check this PDF' }).getByRole('alert') with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Check this PDF' }).getByRole('alert')
+        14 × locator resolved to <p role="alert" class="refusal">the held invoice email would now go to other reci…</p>
+           - unexpected value "the held invoice email would now go to other recipients than the page showed"
+
+
+      666 |       });
+      667 |       await check.getByRole('button', { name: 'They match — issue it again' }).click();
+    > 668 |       await expect(check.getByRole('alert')).toContainText(
+          |                                              ^
+      669 |         'Who the invoice email goes to changed since this page was loaded. Check the new recipient below before you decide.',
+      670 |       );
+      671 |       expect(fake.posted[0]?.body).toMatchObject({
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:668:46
+
+    Error Context: test-results/web-invoice-pdf-versions-T-fa7e1-sion-carries-it-390-T-0508--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-T-fa7e1-sion-carries-it-390-T-0508--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-T-fa7e1-sion-carries-it-390-T-0508--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-T-fa7e1-sion-carries-it-390-T-0508--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:689:5 › T-0508 › SS-PLAT-571: a decision whose PDF request failed names the Sync issue to retry or ignore @ 390 [T-0508] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Check this PDF' })
+    Expected substring: "Preparing the PDF again failed"
+    Received string:    "Check this PDFA decision to issue this invoice again is being carried out: it is being issued again with today’s details. The new PDF appears here when it is ready."
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Check this PDF' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Check this PDF' })
+        14 × locator resolved to <section class="admin-block" aria-labelledby="_r_6_">…</section>
+           - unexpected value "Check this PDFA decision to issue this invoice again is being carried out: it is being issued again with today’s details. The new PDF appears here when it is ready."
+
+
+      699 |       await open(page, `/sales/invoices/${LEG}`, width);
+      700 |       const check = await startCheck(page);
+    > 701 |       await expect(check).toContainText('Preparing the PDF again failed');
+          |                           ^
+      702 |       await expect(check.getByRole('link', { name: 'Open the Sync issue' })).toHaveAttribute(
+      703 |         'href',
+      704 |         `/settings/sync-issues/${issue}`,
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:701:27
+
+    Error Context: test-results/web-invoice-pdf-versions-T-856f4-retry-or-ignore-390-T-0508--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-T-856f4-retry-or-ignore-390-T-0508--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-T-856f4-retry-or-ignore-390-T-0508--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-T-856f4-retry-or-ignore-390-T-0508--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4 failed
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:641:5 › T-0508 › SS-PLAT-571: the recipient changed since the page was shown — the decision is refused, the page shows the new recipient, and the next decision carries it @ 1440 [T-0508] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:689:5 › T-0508 › SS-PLAT-571: a decision whose PDF request failed names the Sync issue to retry or ignore @ 1440 [T-0508] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:641:5 › T-0508 › SS-PLAT-571: the recipient changed since the page was shown — the decision is refused, the page shows the new recipient, and the next decision carries it @ 390 [T-0508] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:689:5 › T-0508 › SS-PLAT-571: a decision whose PDF request failed names the Sync issue to retry or ignore @ 390 [T-0508] 
