@@ -172,14 +172,12 @@ export async function recordBasLodgement(trx: Trx, c: RecordBasLodgement): Promi
     );
   }
   const changed = (
-    await sql<{ d: string | null; first: string | null }>`
-      SELECT to_char(app.tax_basis_changed_on(${companyId}::uuid, ${c.to}::date), 'YYYY-MM-DD') AS d,
-             (SELECT to_char(min(effective_from), 'YYYY-MM-DD') FROM app.tax_settings
-               WHERE company_id = ${companyId}::uuid) AS first`.execute(trx)
+    await sql<{ d: string | null }>`
+      SELECT to_char(app.tax_basis_changed_on(${companyId}::uuid, ${c.to}::date), 'YYYY-MM-DD') AS d`.execute(
+      trx,
+    )
   ).rows[0];
-  if (changed?.d) {
-    fail('BASIS_CHANGED', basisChangedMessage('recorded', changed.d, changed.first ?? changed.d));
-  }
+  if (changed?.d) fail('BASIS_CHANGED', basisChangedMessage('recorded', changed.d));
   const inserted = await sql<{ id: string }>`
     INSERT INTO app.bas_lodgement (company_id, period_from, period_to, lodged_on, reference, recorded_by)
     VALUES (${companyId}::uuid, ${c.from}::date, ${c.to}::date, ${c.lodgedOn}::date,

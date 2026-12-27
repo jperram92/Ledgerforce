@@ -211,6 +211,8 @@ describe('SS-PLAT-563 one GST basis per company [T-0499, DL-1809]', () => {
       'registered tax or BAS agent',
       'already lodged must be corrected with the ATO',
       'stay right in LedgerForce',
+      // T-0499 review 4 m2: what happens to the credit-note choice on the way back.
+      'after a change back to accruals it stays net until ATO adjustment is chosen again',
     ])
       expect(BASIS_CHANGE_NOTE).toContain(words);
     expect(BASIS_CHANGE_NOTE).not.toMatch(/soon|coming|later release/i);

@@ -1,0 +1,24 @@
+# T-0499 review 4 RED (before any production change)
+## census migration test
+     × refuses while a company of any tenant holds two bases, naming how many and their ids (no names) and what to do; the database is unchanged 95ms
+     × applies once every company has one basis 166ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string
+    107|       (e: unknown) => e as Error,
+AssertionError: expected undefined to be '0121_tax_basis_change_guard.sql' // Object.is equality
+      Tests  2 failed (2)
+## module review-4 tests
+     × S2: a recorded BAS stores the basis it was made on 202ms
+     × S2: the first-date save to the basis a BAS stored is allowed even when today’s rows say otherwise; the other basis is refused, in the module and in the database 209ms
+     × S1, S3 (DL-1837): two bases written directly after a BAS was recorded: that BAS is refused like any other period from the change, with the reason and "contact support"; nothing is shown as recorded 255ms
+     × m4: the refusal names the recorded BAS period or the GST-ADJ line it found 202ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'BASIS_CHANGE_REFUSED' to be 'resolved' // Object.is equality
+AssertionError: expected undefined to be 'BASIS_CHANGED' // Object.is equality
+AssertionError: expected 'The GST basis cannot be changed to ca…' to contain 'Found: the BAS for 1 August 2026 to 3…'
+      Tests  4 failed | 18 skipped (22)
+## web m2 note
+     × the settings page says it before the form: one basis, the set-up correction and its three limits, and what a company on the wrong basis can do 83ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'A company has one GST basis in Ledger…' to contain 'after a change back to accruals it st…'
+      Tests  1 failed | 14 passed (15)

@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { createSingleSupplyContract } from '@ledgerforce/ar';
 import { seedBillableCustomers, seedBillingCompany } from '@ledgerforce/ar/testing';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
-import { recordBasLodgement, seedTaxCodes } from '@ledgerforce/tax';
+import { seedTaxCodes } from '@ledgerforce/tax';
 import { seedOlderTaxSettings } from '@ledgerforce/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApi, type Api } from '../app.ts';
@@ -238,52 +238,24 @@ const rowsOf = async (co: string) =>
 const prepVia = (co: string, from: string, to: string) =>
   call('GET', `/tax/bas/single-supply?company_id=${co}&from=${from}&to=${to}`, 'accountant');
 
-describe('SS-PLAT-564 a recorded BAS always opens, whatever the settings are (older data) [T-0499 review 3 R1]', () => {
-  it('September recorded with its snapshot and October recorded without one, then older settings change the basis on 1 September: both open with their record and a warning, the replay answers 200, October can be confirmed; November stays refused', async () => {
-    const co = await f.addCompany('Basis Recorded Older Co');
+describe('SS-PLAT-564 two bases written directly after a BAS was recorded are refused, the recorded BAS included [T-0499 review 4, DL-1837 superseding review 3 R1]', () => {
+  it('September recorded, then a direct write changes the basis on 1 September: September and November answer 422 BASIS_CHANGED with "contact support"; nothing is shown as recorded; recording November answers 409', async () => {
+    const co = await f.addCompany('Basis Recorded Direct Co');
     expect((await put(co, '2026-07-01', 'accrual')).status).toBe(200);
     expect((await lodgeVia(co, '2026-09-01', '2026-09-30', '2026-10-21')).status).toBe(201);
-    await f.inTenant((trx) =>
-      recordBasLodgement(trx, {
-        companyId: co,
-        from: '2026-10-01',
-        to: '2026-10-31',
-        lodgedOn: '2026-11-21',
-      }),
-    );
     await seedOlderTaxSettings(f.admin, co, [['2026-09-01', 'cash', 'monthly']]);
-
-    const sep = await prepVia(co, '2026-09-01', '2026-09-30');
-    expect(sep.status).toBe(200);
-    const sb = await json(sep);
-    expect(sb['lodgement']).toMatchObject({ lodged_on: '2026-10-21' });
-    expect(sb['snapshot']).not.toBeNull();
-    expect(sb['gst_reconciliation']).toBeDefined();
-    const warning = (sb['lodged_bas_warnings'] as { code: string; message: string }[]).find(
-      (w) => w.code === 'BASIS_CHANGED',
-    );
-    expect(warning?.message).toContain('1 Sep 2026');
-    expect(warning?.message).toContain('registered tax or BAS agent');
-
-    const replay = await lodgeVia(co, '2026-09-01', '2026-09-30', '2026-10-21');
-    expect(replay.status).toBe(200);
-    expect(await json(replay)).toMatchObject({ replayed: true });
-
-    const oct = await prepVia(co, '2026-10-01', '2026-10-31');
-    expect(oct.status).toBe(200);
-    const ob = await json(oct);
-    expect(ob['snapshot']).toBeNull();
-    const id = String(
-      (ob['lodgement'] as { id?: string; lodgement_id?: string }).id ??
-        (ob['lodgement'] as { lodgement_id?: string }).lodgement_id,
-    );
-    const confirm = await call('POST', `/tax/bas/lodgements/${id}/confirmation`, 'accountant', {
-      company_id: co,
-      claimed: [],
-    });
-    expect(confirm.status).toBe(201);
-
-    expect((await prepVia(co, '2026-11-01', '2026-11-30')).status).toBe(422);
+    for (const [from, to] of [
+      ['2026-09-01', '2026-09-30'],
+      ['2026-11-01', '2026-11-30'],
+    ] as const) {
+      const r = await prepVia(co, from, to);
+      expect(r.status, from).toBe(422);
+      const b = await json(r);
+      expect(b['error'], from).toBe('BASIS_CHANGED');
+      expect(String(b['message']), from).toContain('1 Sep 2026');
+      expect(String(b['message']), from).toContain('contact support');
+      expect(b['snapshot'], from).toBeUndefined();
+    }
     await refusedPlainly(await lodgeVia(co, '2026-11-01', '2026-11-30', '2026-12-21'), 409);
   });
 });

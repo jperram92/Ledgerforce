@@ -8,8 +8,7 @@
 -- * app.tax_settings, deferred constraint trigger (checked at commit, so changing every row in one
 --   transaction is judged on the result):
 --   - after any INSERT or UPDATE, the company's rows hold one basis (a frequency or credit-note
---     row on the same basis is allowed; in older data with two bases every save is refused until
---     the change is undone);
+--     row on the same basis is allowed; the census below makes sure no company starts with two);
 --   - a row whose basis changed (the set-up correction of every row, or undoing a change in older
 --     data) covered days on its old basis, from its date (from the beginning for the first row) to
 --     the next row; no recorded BAS may overlap them, no posted line coded with an adjustment code
@@ -23,10 +22,57 @@
 --   row and can leave two bases; no product path writes that way, and preparation then refuses.
 --   This trigger cannot take the fence (its key is built only in
 --   packages/db/src/bas-recording-fence.ts, DL-1769); it checks at commit what is committed then.
--- * app.bas_lodgement, BEFORE INSERT: refused for a period that ends on or after a change of basis
---   still in the settings (older data, written before this rule).
+-- * app.bas_lodgement, BEFORE INSERT: stores the basis in force on the period's first day
+--   (gst_basis, review 4 S2) and refuses a period that ends on or after a change of basis in the
+--   settings (only a direct write can make one after the census; a defence).
 -- * Rows of another tenant are left to RLS. Every function pins search_path (pg_catalog first,
 --   pg_temp last) and runs as the invoker (lf_app reads its own tenant's rows under RLS).
+
+-- * First, a census (T-0499 accounting review 4, DL-1837): settings with two GST bases are not
+--   supported at all. Every company of every tenant is checked; when one holds two bases the
+--   migration stops before changing anything, naming how many companies and their ids (no names)
+--   and what to do. To see every tenant (earlier policies let lf_migrator read only tenants with a
+--   slug or active ones), lf_migrator, the owner that already runs every migration, may now read
+--   all rows of app.tenant (policy tenant_census); lf_app's view is unchanged. Each tenant is read
+--   with app.tenant_id set for this transaction only (set_config local), as RLS requires.
+
+CREATE POLICY tenant_census ON app.tenant
+  FOR SELECT TO lf_migrator
+  USING (true);
+
+DO $$
+DECLARE
+  t     uuid;
+  ids   text[] := '{}';
+  prev  text := current_setting('app.tenant_id', true);
+  n     integer;
+BEGIN
+  FOR t IN SELECT id FROM app.tenant ORDER BY id LOOP
+    PERFORM set_config('app.tenant_id', t::text, true);
+    ids := ids || ARRAY(SELECT s.company_id::text FROM app.tax_settings s
+                         GROUP BY s.company_id HAVING count(DISTINCT s.gst_basis) > 1
+                         ORDER BY 1);
+  END LOOP;
+  PERFORM set_config('app.tenant_id', coalesce(prev, ''), true);
+  n := cardinality(ids);
+  IF n > 0 THEN
+    RAISE EXCEPTION USING
+      ERRCODE = 'check_violation',
+      MESSAGE = format(
+        'LedgerForce cannot be upgraded: %s %s two GST bases (cash and accruals) in its tax settings, '
+        'which this version does not support (T-0499). Company ids: %s. Nothing was changed. '
+        'Keep the old version running, do not record further BASs for these companies in it, and '
+        'contact support.',
+        n, CASE WHEN n = 1 THEN 'company holds' ELSE 'companies hold' END,
+        array_to_string(ids, ', '));
+  END IF;
+END
+$$;
+
+ALTER TABLE app.bas_lodgement
+  ADD COLUMN gst_basis text CHECK (gst_basis IN ('cash', 'accrual'));
+COMMENT ON COLUMN app.bas_lodgement.gst_basis IS
+  'T-0499 review 4 S2 (DL-1837): the GST basis the BAS was made on, set at recording from the settings in force on period_from (never from the caller). NULL only for rows recorded before this migration. Immutable with the row (bas_lodgement_immutable).';
 
 CREATE FUNCTION app.tax_settings_basis_guard() RETURNS trigger
   LANGUAGE plpgsql
@@ -60,6 +106,7 @@ BEGIN
      WHERE s.company_id = NEW.company_id AND s.effective_from > OLD.effective_from;
     IF EXISTS (SELECT 1 FROM app.bas_lodgement b
                 WHERE b.company_id = NEW.company_id
+                  AND coalesce(b.gst_basis, OLD.gst_basis) <> NEW.gst_basis
                   AND (span_from IS NULL OR b.period_to >= span_from)
                   AND (span_to IS NULL OR b.period_from < span_to)) THEN
       RAISE EXCEPTION USING
@@ -100,7 +147,7 @@ CREATE FUNCTION app.tax_basis_changed_on(p_company uuid, p_on_or_before date) RE
   SET search_path = pg_catalog, pg_temp
 AS $$
   -- The first day, on or before p_on_or_before, from which the company's GST basis differs from
-  -- the basis of its previous settings row; NULL when there is none (older data only).
+  -- the basis of its previous settings row; NULL when there is none (only a direct write makes one).
   SELECT min(s.effective_from)
     FROM app.tax_settings s
     JOIN LATERAL (SELECT p.gst_basis FROM app.tax_settings p
@@ -109,7 +156,7 @@ AS $$
    WHERE s.company_id = p_company AND s.effective_from <= p_on_or_before
 $$;
 COMMENT ON FUNCTION app.tax_basis_changed_on(uuid, date) IS
-  'T-0499: the first change of GST basis on or before the date (older data), or NULL.';
+  'T-0499: the first change of GST basis on or before the date (a direct write; the census refuses older data), or NULL.';
 
 CREATE FUNCTION app.bas_lodgement_basis_guard() RETURNS trigger
   LANGUAGE plpgsql
@@ -121,6 +168,10 @@ BEGIN
   IF NEW.tenant_id IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN
     RETURN NEW;
   END IF;
+  -- The basis the BAS is made on, from the settings in force on its first day (review 4 S2).
+  NEW.gst_basis := (SELECT s.gst_basis FROM app.tax_settings s
+                     WHERE s.company_id = NEW.company_id AND s.effective_from <= NEW.period_from
+                     ORDER BY s.effective_from DESC LIMIT 1);
   changed_on := app.tax_basis_changed_on(NEW.company_id, NEW.period_to);
   IF changed_on IS NOT NULL THEN
     RAISE EXCEPTION USING

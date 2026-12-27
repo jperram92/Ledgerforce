@@ -568,7 +568,8 @@ describe('SS-PLAT-563 the one save that changes a basis: from the first settings
     }
     const p = await refusalOf(prepare(co, '2026-10-01', '2026-10-31'));
     expect(p?.code).toBe('BASIS_CHANGED');
-    expect(p?.message).toContain('from the first settings date, 1 Jul 2026');
+    // Review 4 (DL-1837): two bases are not supported; the refusal promises no way out but support.
+    expect(p?.message).toContain('contact support');
     // The first-date save towards the basis the August BAS was not made on is refused, with the
     // way out, including what to do about BASs already lodged.
     const locked = await refusalOf(save(co, '2026-07-01', 'cash'));
@@ -609,5 +610,76 @@ describe('SS-PLAT-563 the one save that changes a basis: from the first settings
       ['2026-10-01', 'cash', 'monthly', 'net'],
     ]);
     await save(co, '2027-01-01', 'cash', 'quarterly');
+  });
+});
+
+/** Rewrite every settings row's basis past the triggers (a direct write, the defence case). */
+async function rewriteBasis(co: Co, basis: GstBasis): Promise<void> {
+  const c = await f.admin.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query('SET LOCAL session_replication_role = replica');
+    await c.query(`UPDATE app.tax_settings SET gst_basis = $2 WHERE company_id = $1`, [
+      co.id,
+      basis,
+    ]);
+    await c.query('COMMIT');
+  } catch (e) {
+    await c.query('ROLLBACK');
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+
+describe('SS-PLAT-563 the lock reads the basis a BAS was recorded on, and names what it found [T-0499 review 4 S2, m4; DL-1837]', () => {
+  it('S2: a recorded BAS stores the basis it was made on', async () => {
+    const co = await company();
+    await save(co, '2026-07-01', 'accrual');
+    await lodge(co, '2026-08-01', '2026-08-31', '2026-09-21');
+    const r = await f.admin.query<{ gst_basis: string | null }>(
+      `SELECT gst_basis FROM app.bas_lodgement WHERE company_id = $1`,
+      [co.id],
+    );
+    expect(r.rows).toEqual([{ gst_basis: 'accrual' }]);
+  });
+
+  it('S2: the first-date save to the basis a BAS stored is allowed even when today’s rows say otherwise; the other basis is refused, in the module and in the database', async () => {
+    const co = await company();
+    await save(co, '2026-07-01', 'cash');
+    await lodge(co, '2026-08-01', '2026-08-31', '2026-09-21');
+    await rewriteBasis(co, 'accrual');
+    expect(await codeOf(save(co, '2026-07-01', 'cash'))).toBe('resolved');
+    expect(await rows(co)).toEqual([['2026-07-01', 'cash', 'monthly']]);
+    expect(await codeOf(save(co, '2026-07-01', 'accrual'))).toBe('BASIS_CHANGE_REFUSED');
+    expect(await directBasis(co, 'accrual')).toMatch(/db: .*recorded/);
+    await rewriteBasis(co, 'accrual');
+    expect(await directBasis(co, 'cash')).toBe('resolved');
+  });
+
+  it('S1, S3 (DL-1837): two bases written directly after a BAS was recorded: that BAS is refused like any other period from the change, with the reason and "contact support"; nothing is shown as recorded', async () => {
+    const co = await company();
+    await save(co, '2026-07-01', 'accrual');
+    await invoice(co, '2026-09-05');
+    await lodge(co, '2026-09-01', '2026-09-30', '2026-10-21');
+    await olderData(co, [['2026-09-01', 'cash']]);
+    const p = await refusalOf(prepare(co, '2026-09-01', '2026-09-30'));
+    expect(p?.code).toBe('BASIS_CHANGED');
+    expect(p?.message).toContain('1 Sep 2026');
+    expect(p?.message).toContain('contact support');
+    expect(p?.message).not.toContain('written before');
+  });
+
+  it('m4: the refusal names the recorded BAS period or the GST-ADJ line it found', async () => {
+    const lodged = await company();
+    await save(lodged, '2026-07-01', 'accrual');
+    await lodge(lodged, '2026-08-01', '2026-08-31', '2026-09-21');
+    const r = await refusalOf(save(lodged, '2026-07-01', 'cash'));
+    expect(r?.message).toContain('Found: the BAS for 1 Aug 2026 to 31 Aug 2026.');
+    const coded = await company();
+    await save(coded, '2026-07-01', 'accrual');
+    await invoice(coded, '2026-08-05', 'GST-ADJ');
+    const c = await refusalOf(save(coded, '2026-07-01', 'cash'));
+    expect(c?.message).toMatch(/Found: a line coded GST-ADJ dated 5 Aug 2026 \(entry [^)]+\)\./);
   });
 });

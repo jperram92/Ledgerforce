@@ -249,8 +249,7 @@ export interface LodgedBasWarning extends DecreaseTotals {
     | 'CARRY_ASSUMED_BY_UNCONFIRMED'
     | 'LATER_PERIOD_NOT_RECORDED'
     | 'PERIOD_OVERLAPS_LODGEMENT'
-    | 'STORED_CLAIM_AFTER_LODGEMENT_DAY'
-    | 'BASIS_CHANGED';
+    | 'STORED_CLAIM_AFTER_LODGEMENT_DAY';
   message: string;
   from: string | null;
   to: string | null;

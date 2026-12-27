@@ -151,11 +151,10 @@ superseded_by:
    recorded BAS. In the first release a company therefore has one GST basis over its whole settings
    history. The basis is changed only by saving it from the first settings date, which applies it
    to every settings row; that is allowed while every recorded BAS, single-supply contract and line
-   coded GST-ADJ was made on that basis (none at all counts as yes). Settings that already hold two
-   bases (older data) prepare and record no new BAS from the change on; a BAS already recorded
-   still opens, replays, shows what it stored and can be confirmed (accounting review 3 R1,
-   DL-1823). Until the company has one basis again, LedgerForce's BASs from the change on must not
-   be recorded or relied on.
+   coded GST-ADJ was made on that basis (none at all counts as yes). Settings that hold two bases are
+   not supported: the upgrade refuses them (accounting review 4, DL-1837, superseding DL-1823 R1),
+   and should a direct write make them, no BAS from the change on is prepared or recorded, a
+   recorded one included.
 
    Release notes text (review 3 m5, m6, m7): "LedgerForce keeps one GST accounting method (cash or
    accruals) for each company. Choose it with care at set-up. You can change it in the tax settings

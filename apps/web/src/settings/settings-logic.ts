@@ -98,6 +98,7 @@ const WRONG_BASIS_ADVICE =
 export const BASIS_CHANGE_NOTE =
   `A company has one GST basis in LedgerForce. Choose it with care: ${BASIS_CHANGE_WHY} ` +
   'The basis is changed only by saving it from the first month, which applies it to every settings row; that is allowed until the company has a recorded BAS, a single-supply contract or a line coded GST-ADJ (a bad-debt write-off or an ATO adjustment of a credit note) made on the other basis. ' +
+  'A change to cash sets the credit-note choice to net on every row; after a change back to accruals it stays net until ATO adjustment is chosen again. ' +
   WRONG_BASIS_ADVICE;
 
 /** A tax-settings refusal in plain words; null for anything else. */

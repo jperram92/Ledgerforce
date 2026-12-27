@@ -171,33 +171,23 @@ export const oneRowMessage = (firstFrom: string): string =>
   `settings row only. ${BASIS_CHANGE_REASON} ${firstDateSave(firstFrom)}`;
 
 /** The refusal of the first-date save (T-0499 M1, M2, review 3 R2). */
-export const basisLockedMessage = (basis: GstBasis, firstFrom: string): string =>
+export const basisLockedMessage = (basis: GstBasis, firstFrom: string, found: string): string =>
   `The GST basis cannot be changed to ${basisWord(basis)} from ${longDate(firstFrom)}: the ` +
   'company has a recorded BAS, a single-supply contract or a line coded GST-ADJ (a bad-debt ' +
-  'write-off or an ATO adjustment of a credit note) made on the other basis. ' +
+  `write-off or an ATO adjustment of a credit note) made on the other basis. Found: ${found}. ` +
   `${BASIS_CHANGE_REASON} ${WRONG_BASIS_ADVICE}`;
 
-/** The refusal to prepare or record a BAS after a change in older settings (T-0499 SS-PLAT-564). */
-export const basisChangedMessage = (
-  what: 'prepared' | 'recorded',
-  changedOn: string,
-  firstFrom: string,
-): string =>
-  `This BAS cannot be ${what}: the company's settings change its GST basis on ` +
-  `${longDate(changedOn)}, written before LedgerForce allowed one basis only. ${BASIS_CHANGE_REASON} ` +
-  `To give the company one basis, save the basis every recorded BAS was made on from the first ` +
-  `settings date, ${longDate(firstFrom)}: that save applies it to every settings row. ` +
-  WRONG_BASIS_ADVICE;
-
 /**
- * The warning on a recorded BAS of a period on or after a change in older settings (T-0499 review 3
- * R1): the page opens from the stored record.
+ * The refusal to prepare or record a BAS when the settings hold two bases (T-0499 SS-PLAT-564;
+ * review 4, DL-1837). The upgrade refuses such data and no save makes it, so only a direct write
+ * can: a defence, with no way out promised in the product.
  */
-export const recordedAfterChangeMessage = (changedOn: string): string =>
-  `The company's settings change its GST basis on ${longDate(changedOn)}, written before ` +
-  'LedgerForce allowed one basis only. This BAS is recorded: what it stored is shown as recorded. ' +
-  `${BASIS_CHANGE_REASON} Figures prepared now for this period may differ from what was lodged; ` +
-  'have a registered tax or BAS agent check them before relying on them.';
+export const basisChangedMessage = (what: 'prepared' | 'recorded', changedOn: string): string =>
+  `This BAS cannot be ${what}: the company's settings change its GST basis on ` +
+  `${longDate(changedOn)}, and LedgerForce does not support settings with two bases (they cannot ` +
+  `be saved in LedgerForce). ${BASIS_CHANGE_REASON} Do not record further BASs for this company ` +
+  'in LedgerForce and contact support. ' +
+  WRONG_BASIS_ADVICE;
 
 interface Span {
   readonly from: string | null;
@@ -205,35 +195,51 @@ interface Span {
 }
 
 /**
- * Whether anything made on the replaced basis lies on the days whose basis a save changes: a
- * recorded BAS overlapping them, a GST-ADJ line dated in them, or a contract on another basis.
+ * What, made on another basis than `basis`, lies on the days whose basis a save changes: a recorded
+ * BAS overlapping them (on the basis it stored; review 4 S2), a GST-ADJ line dated in them, or a
+ * contract on another basis. Null when nothing does; else the first thing found, in plain words
+ * (review 4 m4).
  */
 async function lockedByHistory(
   trx: Trx,
   companyId: string,
   basis: GstBasis,
   spans: readonly Span[],
-): Promise<boolean> {
-  const contract = await sql<{ n: number }>`
-    SELECT count(*)::int AS n FROM app.single_supply_contract
-     WHERE company_id = ${companyId}::uuid AND gst_basis <> ${basis}`.execute(trx);
-  if ((contract.rows[0]?.n ?? 0) > 0) return true;
+): Promise<string | null> {
+  const contract = await sql<{ reference: string }>`
+    SELECT reference FROM app.single_supply_contract
+     WHERE company_id = ${companyId}::uuid AND gst_basis <> ${basis}
+     ORDER BY reference, id LIMIT 1`.execute(trx);
+  const c = contract.rows[0];
+  if (c) return `the single-supply contract ${c.reference}`;
   for (const { from, to } of spans) {
-    const r = await sql<{ n: number }>`
-      SELECT ((SELECT count(*) FROM app.bas_lodgement b
-               WHERE b.company_id = ${companyId}::uuid
-                 AND (${from}::date IS NULL OR b.period_to >= ${from}::date)
-                 AND (${to}::date IS NULL OR b.period_from < ${to}::date))
-           + (SELECT count(*) FROM app.journal_line l
-                JOIN app.journal_entry e ON e.id = l.entry_id
-                JOIN app.tax_code t ON t.id = l.tax_code_id
-               WHERE e.company_id = ${companyId}::uuid AND e.status <> 'draft'
-                 AND t.kind = 'adjustment'
-                 AND (${from}::date IS NULL OR e.entry_date >= ${from}::date)
-                 AND (${to}::date IS NULL OR e.entry_date < ${to}::date)))::int AS n`.execute(trx);
-    if ((r.rows[0]?.n ?? 0) > 0) return true;
+    const bas = await sql<{ period_from: string; period_to: string }>`
+      SELECT to_char(b.period_from, 'YYYY-MM-DD') AS period_from,
+             to_char(b.period_to, 'YYYY-MM-DD') AS period_to
+        FROM app.bas_lodgement b
+       WHERE b.company_id = ${companyId}::uuid
+         AND (b.gst_basis IS NULL OR b.gst_basis <> ${basis})
+         AND (${from}::date IS NULL OR b.period_to >= ${from}::date)
+         AND (${to}::date IS NULL OR b.period_from < ${to}::date)
+       ORDER BY b.period_from LIMIT 1`.execute(trx);
+    const b = bas.rows[0];
+    if (b) return `the BAS for ${longDate(b.period_from)} to ${longDate(b.period_to)}`;
+    const line = await sql<{ entry_date: string; entry_no: string | null }>`
+      SELECT to_char(e.entry_date, 'YYYY-MM-DD') AS entry_date, e.entry_no
+        FROM app.journal_line l
+        JOIN app.journal_entry e ON e.id = l.entry_id
+        JOIN app.tax_code t ON t.id = l.tax_code_id
+       WHERE e.company_id = ${companyId}::uuid AND e.status <> 'draft'
+         AND t.kind = 'adjustment'
+         AND (${from}::date IS NULL OR e.entry_date >= ${from}::date)
+         AND (${to}::date IS NULL OR e.entry_date < ${to}::date)
+       ORDER BY e.entry_date, e.entry_no LIMIT 1`.execute(trx);
+    const l = line.rows[0];
+    if (l) {
+      return `a line coded GST-ADJ dated ${longDate(l.entry_date)} (entry ${l.entry_no ?? 'unnumbered'})`;
+    }
   }
-  return false;
+  return null;
 }
 
 /**
@@ -298,10 +304,11 @@ export async function setTaxSettings(trx: Trx, s: SetTaxSettings): Promise<TaxSe
     : [];
   if (spans.length > 0) {
     await closeBasRecordingFence(trx, s.companyId);
-    if (await lockedByHistory(trx, s.companyId, s.gstBasis, spans)) {
+    const found = await lockedByHistory(trx, s.companyId, s.gstBasis, spans);
+    if (found !== null) {
       throw new TaxSettingsError(
         'BASIS_CHANGE_REFUSED',
-        basisLockedMessage(s.gstBasis, first?.effective_from ?? s.effectiveFrom),
+        basisLockedMessage(s.gstBasis, first?.effective_from ?? s.effectiveFrom, found),
       );
     }
   }
