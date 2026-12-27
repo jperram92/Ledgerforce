@@ -492,12 +492,12 @@ export async function insertLodgementStatement(
         INSERT INTO app.bas_lodgement_statement
           (company_id, lodgement_id, version, kind, lodged_on, revised_on, reason, label_count,
            decrease_count, recorded_by, label_form, lodged_with_ato, ato_reference,
-           latest_confirmed)
+           latest_confirmed, correction_count)
         VALUES (${s.companyId}::uuid, ${s.lodgementId}::uuid, ${s.version}, ${s.kind},
                 ${s.lodgedOn}::date, ${s.revisedOn}::date, ${s.reason},
                 ${labelKeys.length}, ${s.rows.length}, ${s.recordedBy}::uuid,
                 ${labelForm}, ${s.lodgedWithAto ?? false}, ${s.atoReference ?? null},
-                ${s.latestConfirmed ?? false})
+                ${s.latestConfirmed ?? false}, ${(s.corrections ?? []).length})
         RETURNING id::text`.execute(trx)
     ).rows[0]?.id ?? '';
   if (s.labels && labelKeys.length > 0) {

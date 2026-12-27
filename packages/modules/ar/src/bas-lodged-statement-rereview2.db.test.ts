@@ -18,6 +18,7 @@
  */
 import { Money } from '@ledgerforce/shared/money';
 import { Decimal } from 'decimal.js';
+import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   at,
@@ -383,6 +384,41 @@ describe('SS-PLAT-562: remedies end warnings; answers and labels survive later v
         reason: 'Day typo',
       });
       expect(corr.labels?.['1A']).toBe('924.9900');
+    },
+    T,
+  );
+});
+
+describe('SS-PLAT-561: an included correction is stored only with its statement and never changes [T-0464 re-review 2 R2]', () => {
+  it(
+    'a correction cannot be added to a stored statement, nor changed or removed, even by the table owner',
+    async () => {
+      const { x, j } = await claimedJul();
+      const a = (await lodgeAt(x, AUG, '2026-09-21', at('2026-09-21'))).lodgement.lodgementId;
+      const s = await restate(x, a, {
+        kind: 'entered',
+        claimed: [],
+        labels: { '1A': '0.00' },
+        corrections: [{ kind: 'labels', sourceLodgementId: j, amount: '-10.00' }],
+        reason: 'July over-reported 1A by $10.00',
+      });
+      expect(s.corrections).toEqual([{ kind: 'labels', sourceLodgementId: j, amount: '-10.0000' }]);
+      // As lf_app: a second correction for the stored statement is refused.
+      await expect(
+        x.f.inTenant((trx) =>
+          sql`INSERT INTO app.bas_lodgement_included_correction
+                (company_id, lodgement_id, record_id, source_lodgement_id, item_key, amount)
+              VALUES (${x.f.companyId}::uuid, ${a}::uuid, ${s.snapshotId}::uuid, ${j}::uuid,
+                      ${`decrease:single_supply_variation:${s.snapshotId}`}, 1)`.execute(trx),
+        ),
+      ).rejects.toThrow(/already stored complete/);
+      const t = 'app.bas_lodgement_included_correction';
+      await expect(
+        x.f.admin.query(`DELETE FROM ${t} WHERE tenant_id = $1`, [x.f.tenantId]),
+      ).rejects.toThrow();
+      await expect(
+        x.f.admin.query(`UPDATE ${t} SET amount = 1 WHERE tenant_id = $1`, [x.f.tenantId]),
+      ).rejects.toThrow();
     },
     T,
   );

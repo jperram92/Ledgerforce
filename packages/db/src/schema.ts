@@ -724,6 +724,8 @@ export interface BasLodgementStatementTable {
   ato_reference: string | null;
   /** Re-review 2 R4: the preparer checked this revision is the latest the ATO holds. */
   latest_confirmed: Generated<boolean>;
+  /** Re-review 2: the included corrections this statement declares. */
+  correction_count: Generated<number>;
   recorded_by: string | null;
   created_at: Timestamp;
 }

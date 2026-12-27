@@ -59,6 +59,8 @@ CREATE TABLE app.bas_lodgement_statement (
   -- holds, although an earlier recorded revision has a later revision day.
   latest_confirmed boolean    NOT NULL DEFAULT false,
   decrease_count  integer     NOT NULL DEFAULT 0 CHECK (decrease_count >= 0),
+  -- Re-review 2 R1/R2: the included corrections the statement declares (as label_count).
+  correction_count integer    NOT NULL DEFAULT 0 CHECK (correction_count >= 0),
   recorded_by     uuid,
   created_at      timestamptz NOT NULL DEFAULT clock_timestamp(),
   UNIQUE (tenant_id, id),
@@ -244,13 +246,20 @@ CREATE FUNCTION app.bas_lodgement_statement_complete() RETURNS trigger
   SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
-  labels    integer;
-  decreases integer;
+  labels      integer;
+  decreases   integer;
+  corrections integer;
 BEGIN
   SELECT count(*) INTO labels FROM app.bas_lodgement_statement_label
    WHERE tenant_id = NEW.tenant_id AND statement_id = NEW.id;
   SELECT count(*) INTO decreases FROM app.bas_lodgement_statement_decrease
    WHERE tenant_id = NEW.tenant_id AND statement_id = NEW.id;
+  SELECT count(*) INTO corrections FROM app.bas_lodgement_included_correction
+   WHERE tenant_id = NEW.tenant_id AND record_id = NEW.id;
+  IF corrections <> NEW.correction_count THEN
+    RAISE EXCEPTION 'BAS lodgement statement % declares % corrections but has %',
+      NEW.id, NEW.correction_count, corrections USING ERRCODE = 'check_violation';
+  END IF;
   IF labels <> NEW.label_count OR decreases <> NEW.decrease_count THEN
     RAISE EXCEPTION 'BAS lodgement statement % declares % labels and % decreases but has % and %',
       NEW.id, NEW.label_count, NEW.decrease_count, labels, decreases
@@ -260,7 +269,7 @@ BEGIN
 END
 $$;
 COMMENT ON FUNCTION app.bas_lodgement_statement_complete() IS
-  'Deferred: a statement commits only with exactly the label and decrease rows it declares (T-0464, migration 0121).';
+  'Deferred: a statement commits only with exactly the label, decrease and included-correction rows it declares (T-0464, migration 0121).';
 
 CREATE CONSTRAINT TRIGGER bas_lodgement_statement_complete
   AFTER INSERT ON app.bas_lodgement_statement
@@ -437,7 +446,8 @@ CREATE CONSTRAINT TRIGGER bas_lodgement_snapshot_one_claim
 --   entry:<id> / allocation:<id>        a change to the earlier lodged period (T-0465, amount
 --                                       computed from the ledger, so NULL).
 -- `amount` is the GST payable this BAS reports for it: positive = more GST (paid back), negative =
--- less. Immutable; tenant-owned (RLS); lf_app SELECT and INSERT only.
+-- less. Stored with a statement (version 1 or later), which declares how many; immutable;
+-- tenant-owned (RLS); lf_app SELECT and INSERT only.
 CREATE TABLE app.bas_lodgement_included_correction (
   tenant_id           uuid          NOT NULL DEFAULT nullif(current_setting('app.tenant_id', true), '')::uuid
                                     REFERENCES app.tenant (id),
@@ -451,6 +461,7 @@ CREATE TABLE app.bas_lodgement_included_correction (
                         OR item_key ~ '^(entry|allocation):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'),
   amount              numeric(19,4) CHECK (amount IS NULL OR amount <> 0),
   PRIMARY KEY (tenant_id, record_id, source_lodgement_id, item_key),
+  FOREIGN KEY (tenant_id, record_id) REFERENCES app.bas_lodgement_statement (tenant_id, id),
   CHECK ((item_key ~ '^(entry|allocation):') = (amount IS NULL)),
   CHECK (source_lodgement_id <> lodgement_id),
   FOREIGN KEY (tenant_id, company_id) REFERENCES app.company (tenant_id, id),
@@ -466,26 +477,30 @@ CREATE FUNCTION app.bas_lodgement_included_correction_guard() RETURNS trigger
   LANGUAGE plpgsql
   SET search_path = pg_catalog, pg_temp
 AS $$
+DECLARE
+  s      record;
+  stored integer;
 BEGIN
   IF NEW.tenant_id IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN
     RETURN NEW;
   END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM app.bas_lodgement_snapshot s
-     WHERE s.tenant_id = NEW.tenant_id AND s.id = NEW.record_id
-       AND s.lodgement_id = NEW.lodgement_id AND s.xmin = pg_current_xact_id()::xid
-    UNION ALL
-    SELECT 1 FROM app.bas_lodgement_statement t
-     WHERE t.tenant_id = NEW.tenant_id AND t.id = NEW.record_id
-       AND t.lodgement_id = NEW.lodgement_id AND t.xmin = pg_current_xact_id()::xid) THEN
-    RAISE EXCEPTION 'corrections are stored only with their record version %', NEW.record_id
-      USING ERRCODE = 'check_violation';
+  SELECT lodgement_id, correction_count INTO s FROM app.bas_lodgement_statement
+   WHERE tenant_id = NEW.tenant_id AND id = NEW.record_id;
+  IF NOT FOUND OR s.lodgement_id <> NEW.lodgement_id THEN
+    RAISE EXCEPTION 'BAS lodgement statement % of lodgement % not found', NEW.record_id, NEW.lodgement_id
+      USING ERRCODE = 'foreign_key_violation';
+  END IF;
+  SELECT count(*) INTO stored FROM app.bas_lodgement_included_correction
+   WHERE tenant_id = NEW.tenant_id AND record_id = NEW.record_id;
+  IF stored >= s.correction_count THEN
+    RAISE EXCEPTION 'BAS lodgement statement % is already stored complete with % corrections',
+      NEW.record_id, s.correction_count USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END
 $$;
 COMMENT ON FUNCTION app.bas_lodgement_included_correction_guard() IS
-  'Included corrections: only with the record version that includes them, in its transaction (T-0464 re-review 2, migration 0121).';
+  'Included corrections: only while their statement is being stored (it declares correction_count; completeness is checked at commit) (T-0464 re-review 2, migration 0121).';
 CREATE TRIGGER bas_lodgement_included_correction_guard BEFORE INSERT ON app.bas_lodgement_included_correction
   FOR EACH ROW EXECUTE FUNCTION app.bas_lodgement_included_correction_guard();
 CREATE TRIGGER bas_lodgement_included_correction_immutable BEFORE UPDATE OR DELETE ON app.bas_lodgement_included_correction
