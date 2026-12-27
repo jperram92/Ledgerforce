@@ -9407,3 +9407,13 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - Tested by following the text literally: each kind is claimed exactly once.
   - Other internal numbers in user-facing error and warning texts (about a dozen, in several modules) are listed in the T-0460 card for a card of their own.
   - Goldens: none change.
+
+### DL-1825 — ADR-0148 accepted (T-0500)
+- **Date:** 2026-12-27 · **By:** claude (lead, DL-0691) · **Task:** T-0500
+- **Decision:** ADR-0148 (a bank account's statement time zone is a setting a person confirms) is
+  Accepted. Its migration keeps number 0121; the unmerged T-0499, T-0464 and T-0465 migrations take the
+  next numbers when they merge.
+- **Why:** the independent security and bank reviews failed once and passed on re-review; their
+  remaining Low findings are fixed and were read by the lead.
+- **Limits:** see the ADR (a zone confirmation raises an ignored late match once more; a completed
+  reconciliation cannot be reopened, T-0514).

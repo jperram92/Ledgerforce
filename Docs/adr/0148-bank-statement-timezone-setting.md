@@ -1,7 +1,7 @@
 ---
 adr: 0148
 title: "A bank account's statement time zone is a setting a person confirms; a change hides nothing and is ordered by one lock"
-status: Proposed
+status: Accepted
 date: 2026-12-25
 author: claude
 category: security
@@ -14,10 +14,11 @@ superseded_by: none
 
 ## Status
 
-Proposed, 2026-12-25 (T-0500). Research: RQ-0263 addendum of 2026-12-25 (T-0500). Decisions:
+Accepted, 2026-12-27 (DL-1825; proposed 2026-12-25) (T-0500). The independent security and bank re-reviews
+passed (`.agent/evidence/T-0500/security-review-2.md`, `bank-review-2.md`); their Low findings are fixed. Research: RQ-0263 addendum of 2026-12-25 (T-0500). Decisions:
 DL-1781, DL-1782; corrected after the first bank and security reviews (evidence
 `.agent/evidence/T-0500/bank-review-1.md`, `security-review-1.md`) by DL-1803 to DL-1806, which
-changed decisions 1 to 5 below. Migration `bank_account_statement_timezone_setting` (numbered 0121 on the branch; renumbered at merge). It amends ADR-0145 on one point: lf_app may now update the zone.
+changed decisions 1 to 5 below. Migration `bank_account_statement_timezone_setting` (0121). It amends ADR-0145 on one point: lf_app may now update the zone.
 Everything else in ADR-0145 stands.
 
 ## Context and problem statement
