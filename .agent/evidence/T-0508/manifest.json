@@ -622,6 +622,141 @@
       "provider": "claude",
       "timestamp": "2026-12-28T11:42:53.854Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261228-213108-SS-PLAT-571-invoice-pdf-review-recipient-changed-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 › SS-PLAT-571: the recipient changed since the page was shown — the decision is refused, the page shows the new recipient, and the next decision carries it @ 1440 [T-0508]",
+      "commit": "f16000385b0c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:31:08.012Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261228-213110-SS-PLAT-571-invoice-pdf-review-pending-issue-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 › SS-PLAT-571: a decision whose PDF request failed names the Sync issue to retry or ignore @ 1440 [T-0508]",
+      "commit": "f16000385b0c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:31:10.470Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261228-213113-SS-PLAT-571-invoice-pdf-review-recipient-changed-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 › SS-PLAT-571: the recipient changed since the page was shown — the decision is refused, the page shows the new recipient, and the next decision carries it @ 390 [T-0508]",
+      "commit": "f16000385b0c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:31:13.082Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261228-213115-SS-PLAT-571-invoice-pdf-review-pending-issue-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 › SS-PLAT-571: a decision whose PDF request failed names the Sync issue to retry or ignore @ 390 [T-0508]",
+      "commit": "f16000385b0c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:31:15.778Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261228-213119-SS-PLAT-571-invoice-held-email-recipients-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 security review 1 › SS-PLAT-571: the held email's new recipients are shown in full to the Approver and confirmed on the invoice page; a change in between shows the newer ones @ 1440 [T-0508 security review 1 L-3]",
+      "commit": "f16000385b0c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:31:19.554Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261228-213119-SS-PLAT-571-invoice-held-email-confirmed-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 security review 1 › SS-PLAT-571: the held email's new recipients are shown in full to the Approver and confirmed on the invoice page; a change in between shows the newer ones @ 1440 [T-0508 security review 1 L-3]",
+      "commit": "f16000385b0c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:31:19.856Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261228-213122-SS-PLAT-571-invoice-held-email-recipients-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 security review 1 › SS-PLAT-571: the held email's new recipients are shown in full to the Approver and confirmed on the invoice page; a change in between shows the newer ones @ 390 [T-0508 security review 1 L-3]",
+      "commit": "f16000385b0c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:31:22.691Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261228-213123-SS-PLAT-571-invoice-held-email-confirmed-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 security review 1 › SS-PLAT-571: the held email's new recipients are shown in full to the Approver and confirmed on the invoice page; a change in between shows the newer ones @ 390 [T-0508 security review 1 L-3]",
+      "commit": "f16000385b0c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:31:23.116Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261228-213125-SS-PLAT-571-invoice-held-email-no-permission-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 security review 1 › SS-PLAT-571: without the review permission the page says who can confirm and offers nothing to press [T-0508 security review 1 L-4]",
+      "commit": "f16000385b0c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:31:25.926Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261228-213128-SS-PLAT-571-invoice-email-undelivered-send-failed-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 security re-review 3 › SS-PLAT-571: an invoice email the mail server refused, its Sync issue ignored, is shown with the reason and the retry @ 1440 [T-0508 security re-review 3 L-f]",
+      "commit": "f16000385b0c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:31:28.823Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261228-213132-SS-PLAT-571-invoice-email-undelivered-send-failed-390.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 security re-review 3 › SS-PLAT-571: an invoice email the mail server refused, its Sync issue ignored, is shown with the reason and the retry @ 390 [T-0508 security re-review 3 L-f]",
+      "commit": "f16000385b0c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:31:32.224Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261228-213135-SS-PLAT-571-invoice-email-undelivered-pdf-failed-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 security re-review 3 › SS-PLAT-571: no PDF stored yet and preparing it failed: the page still shows the undelivered email and the retry [T-0508 security re-review 3 L-f]",
+      "commit": "f16000385b0c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:31:35.094Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261228-213136-SS-PLAT-571-invoice-email-undelivered-no-contact-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 security re-review 3 › SS-PLAT-571: each reason in plain words with its one action: no contact, the new PDF not ready, still trying [T-0508 security re-review 3 L-f, M-3]",
+      "commit": "f16000385b0c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:31:36.924Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261228-213138-SS-PLAT-571-invoice-email-undelivered-new-pdf-retry-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 security re-review 3 › SS-PLAT-571: each reason in plain words with its one action: no contact, the new PDF not ready, still trying [T-0508 security re-review 3 L-f, M-3]",
+      "commit": "f16000385b0c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:31:38.373Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-571",
+      "file": ".agent/evidence/T-0508/20261228-213140-SS-PLAT-571-invoice-email-undelivered-new-pdf-waiting-1440.png",
+      "test": "web/invoice-pdf-versions.spec.ts › T-0508 security re-review 3 › SS-PLAT-571: each reason in plain words with its one action: no contact, the new PDF not ready, still trying [T-0508 security re-review 3 L-f, M-3]",
+      "commit": "f16000385b0c-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:31:40.823Z",
+      "result": "passed"
     }
   ]
 }

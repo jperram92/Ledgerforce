@@ -862,97 +862,100 @@ test.describe('T-0508 security review 1', () => {
 const undeliveredRegion = (page: Page) =>
   page.getByRole('region', { name: 'Invoice email not sent' });
 
-for (const width of [1440, 390]) {
-  test(`SS-PLAT-571: an invoice email the mail server refused, its Sync issue ignored, is shown with the reason and the retry @ ${String(width)} [T-0508 security re-review 3 L-f]`, async ({
+test.describe('T-0508 security re-review 3', () => {
+  test.use({ evidenceTaskId: 'T-0508' });
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-571: an invoice email the mail server refused, its Sync issue ignored, is shown with the reason and the retry @ ${String(width)} [T-0508 security re-review 3 L-f]`, async ({
+      page,
+      evidence,
+    }) => {
+      const fake = await fakeApi(page, 'ar_clerk');
+      fake.undelivered.set(UND, {
+        reason: 'send_failed',
+        action: 'retry_issue',
+        issue_id: UND_ISSUE,
+        issue_status: 'ignored',
+      });
+      await open(page, `/sales/invoices/${UND}`, width);
+      const region = undeliveredRegion(page);
+      await expect(region).toContainText(
+        'The invoice email could not be sent: the mail server did not accept it.',
+      );
+      await expect(region).toContainText('Its Sync issue was ignored; retrying it still sends it.');
+      const link = region.getByRole('link', { name: 'Open the Sync issue' });
+      await expect(link).toHaveAttribute('href', `/settings/sync-issues/${UND_ISSUE}`);
+      await axe(page, width);
+      await evidence('SS-PLAT-571', `invoice-email-undelivered-send-failed-${String(width)}`);
+      expect(fake.errors).toEqual([]);
+    });
+  }
+
+  test('SS-PLAT-571: no PDF stored yet and preparing it failed: the page still shows the undelivered email and the retry [T-0508 security re-review 3 L-f]', async ({
+    page,
+    evidence,
+  }) => {
+    const fake = await fakeApi(page, 'ar_clerk');
+    fake.undelivered.set(NOPDF, {
+      reason: 'pdf_failed',
+      action: 'retry_issue',
+      issue_id: UND_ISSUE,
+      issue_status: 'open',
+    });
+    await open(page, `/sales/invoices/${NOPDF}`, 1440);
+    await expect(page.getByText('No PDF of this invoice has been stored yet.')).toBeVisible();
+    const region = undeliveredRegion(page);
+    await expect(region).toContainText(
+      'The invoice email was not sent: preparing its PDF failed. Retry the Sync issue to prepare the PDF again; the email then goes out.',
+    );
+    await expect(region.getByRole('link', { name: 'Open the Sync issue' })).toBeVisible();
+    await axe(page, 1440);
+    await evidence('SS-PLAT-571', 'invoice-email-undelivered-pdf-failed-1440');
+    expect(fake.errors).toEqual([]);
+  });
+
+  test('SS-PLAT-571: each reason in plain words with its one action: no contact, the new PDF not ready, still trying [T-0508 security re-review 3 L-f, M-3]', async ({
     page,
     evidence,
   }) => {
     const fake = await fakeApi(page, 'ar_clerk');
     fake.undelivered.set(UND, {
-      reason: 'send_failed',
-      action: 'retry_issue',
+      reason: 'no_contact',
+      action: 'add_contact',
       issue_id: UND_ISSUE,
-      issue_status: 'ignored',
+      issue_status: 'open',
     });
-    await open(page, `/sales/invoices/${UND}`, width);
+    await open(page, `/sales/invoices/${UND}`, 1440);
     const region = undeliveredRegion(page);
     await expect(region).toContainText(
-      'The invoice email could not be sent: the mail server did not accept it.',
+      'The invoice email was not sent: the customer has no Billing To contact. Add one on the customer’s page, then retry the Sync issue.',
     );
-    await expect(region).toContainText('Its Sync issue was ignored; retrying it still sends it.');
-    const link = region.getByRole('link', { name: 'Open the Sync issue' });
-    await expect(link).toHaveAttribute('href', `/settings/sync-issues/${UND_ISSUE}`);
-    await axe(page, width);
-    await evidence('SS-PLAT-571', `invoice-email-undelivered-send-failed-${String(width)}`);
+    await evidence('SS-PLAT-571', 'invoice-email-undelivered-no-contact-1440');
+
+    fake.undelivered.set(UND, {
+      reason: 'new_pdf_not_ready',
+      action: 'retry_issue',
+      issue_id: UND_ISSUE,
+      issue_status: 'open',
+    });
+    await page.reload();
+    await expect(region).toContainText(
+      'The invoice email was not sent because the new PDF was not ready in time. Once the new PDF shows above, retry the Sync issue to send it.',
+    );
+    await evidence('SS-PLAT-571', 'invoice-email-undelivered-new-pdf-retry-1440');
+
+    fake.undelivered.set(UND, { reason: 'new_pdf_not_ready', action: 'none' });
+    await page.reload();
+    await expect(region).toContainText(
+      'The invoice email waits for the new PDF, which is being prepared. It is sent by itself when the PDF is ready.',
+    );
+    await expect(region.getByRole('link')).toHaveCount(0);
+    await axe(page, 1440);
+    await evidence('SS-PLAT-571', 'invoice-email-undelivered-new-pdf-waiting-1440');
+
+    // Waiting for a confirmation: the held-email panel says so; no second panel.
+    await open(page, `/sales/invoices/${HELD}`, 1440);
+    await expect(page.getByRole('region', { name: 'Held invoice email' })).toBeVisible();
+    await expect(undeliveredRegion(page)).toHaveCount(0);
     expect(fake.errors).toEqual([]);
   });
-}
-
-test('SS-PLAT-571: no PDF stored yet and preparing it failed: the page still shows the undelivered email and the retry [T-0508 security re-review 3 L-f]', async ({
-  page,
-  evidence,
-}) => {
-  const fake = await fakeApi(page, 'ar_clerk');
-  fake.undelivered.set(NOPDF, {
-    reason: 'pdf_failed',
-    action: 'retry_issue',
-    issue_id: UND_ISSUE,
-    issue_status: 'open',
-  });
-  await open(page, `/sales/invoices/${NOPDF}`, 1440);
-  await expect(page.getByText('No PDF of this invoice has been stored yet.')).toBeVisible();
-  const region = undeliveredRegion(page);
-  await expect(region).toContainText(
-    'The invoice email was not sent: preparing its PDF failed. Retry the Sync issue to prepare the PDF again; the email then goes out.',
-  );
-  await expect(region.getByRole('link', { name: 'Open the Sync issue' })).toBeVisible();
-  await axe(page, 1440);
-  await evidence('SS-PLAT-571', 'invoice-email-undelivered-pdf-failed-1440');
-  expect(fake.errors).toEqual([]);
-});
-
-test('SS-PLAT-571: each reason in plain words with its one action: no contact, the new PDF not ready, still trying [T-0508 security re-review 3 L-f, M-3]', async ({
-  page,
-  evidence,
-}) => {
-  const fake = await fakeApi(page, 'ar_clerk');
-  fake.undelivered.set(UND, {
-    reason: 'no_contact',
-    action: 'add_contact',
-    issue_id: UND_ISSUE,
-    issue_status: 'open',
-  });
-  await open(page, `/sales/invoices/${UND}`, 1440);
-  const region = undeliveredRegion(page);
-  await expect(region).toContainText(
-    'The invoice email was not sent: the customer has no Billing To contact. Add one on the customer’s page, then retry the Sync issue.',
-  );
-  await evidence('SS-PLAT-571', 'invoice-email-undelivered-no-contact-1440');
-
-  fake.undelivered.set(UND, {
-    reason: 'new_pdf_not_ready',
-    action: 'retry_issue',
-    issue_id: UND_ISSUE,
-    issue_status: 'open',
-  });
-  await page.reload();
-  await expect(region).toContainText(
-    'The invoice email was not sent because the new PDF was not ready in time. Once the new PDF shows above, retry the Sync issue to send it.',
-  );
-  await evidence('SS-PLAT-571', 'invoice-email-undelivered-new-pdf-retry-1440');
-
-  fake.undelivered.set(UND, { reason: 'new_pdf_not_ready', action: 'none' });
-  await page.reload();
-  await expect(region).toContainText(
-    'The invoice email waits for the new PDF, which is being prepared. It is sent by itself when the PDF is ready.',
-  );
-  await expect(region.getByRole('link')).toHaveCount(0);
-  await axe(page, 1440);
-  await evidence('SS-PLAT-571', 'invoice-email-undelivered-new-pdf-waiting-1440');
-
-  // Waiting for a confirmation: the held-email panel says so; no second panel.
-  await open(page, `/sales/invoices/${HELD}`, 1440);
-  await expect(page.getByRole('region', { name: 'Held invoice email' })).toBeVisible();
-  await expect(undeliveredRegion(page)).toHaveCount(0);
-  expect(fake.errors).toEqual([]);
 });
