@@ -10,6 +10,15 @@
       "provider": "claude",
       "timestamp": "2026-12-27T20:50:37.921Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-580",
+      "file": ".agent/evidence/T-0519/20261228-020744-tests-db.json",
+      "test": "10 test(s): packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts › SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time › SS-PLAT-580: a poll stops after its page cap, stays due in catch-up and continues from the watermark without re-reading the overlap | packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts › SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time › SS-PLAT-580: catch-up keeps the overlap window while a change could still commit behind the watermark | packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts › SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time › SS-PLAT-580: a bulk load sharing one SystemModstamp is read past the cap instead of stopping without progress | packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts › SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time › SS-PLAT-580: pages are applied in sub-transactions; a crash keeps what committed and the retry applies the rest once | packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts › SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time › SS-PLAT-580: chunkRows above 200 is refused | packages/connectors/salesforce/src/polling/sf-polling.bounded.db.test.ts › SS-PLAT-580: Salesforce inbound work runs in bounded steps, one company at a time › SS-PLAT-580: two transactions of one company take turns at the inbound lock; another company is not held up | packages/connectors/salesforce/src/polling/sf-resync.db.test.ts › SS-PLAT-580: the resync consumer reads again what the change stream lost › SS-PLAT-580: an overflow request reads its object again from the change time, applies the lost change behind the watermark and is resolved | packages/connectors/salesforce/src/polling/sf-resync.db.test.ts › SS-PLAT-580: the resync consumer reads again what the change stream lost › SS-PLAT-580: a rejected replay id reads every mapped object again from its since; a gap event for an object LedgerForce does not map needs no read | packages/connectors/salesforce/src/polling/sf-resync.db.test.ts › SS-PLAT-580: the resync consumer reads again what the change stream lost › SS-PLAT-580: a failed read leaves its requests open for the next run; the others are resolved | packages/connectors/salesforce/src/polling/sf-resync.db.test.ts › SS-PLAT-580: the resync consumer reads again what the change stream lost › SS-PLAT-580: requests of another company of the tenant are neither read nor resolved",
+      "commit": "e6987973a83e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T02:07:44.689Z",
+      "result": "passed"
     }
   ]
 }

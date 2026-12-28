@@ -129,6 +129,11 @@ export interface PollOptions extends PollContext {
   maxPages?: number;
   /** Rows per sub-transaction, at most 200 (default 200). */
   chunkRows?: number;
+  /**
+   * Read from this change time (less the overlap) when it lies before the ordinary start: the
+   * resync consumer's lost changes (T-0519 part 3). The watermark still never moves backward.
+   */
+  from?: Date;
 }
 
 /** Largest sub-transaction of a poll or import page (ADR-0152 decision 3). */
@@ -202,7 +207,9 @@ export async function pollObject(o: PollOptions): Promise<PollReport> {
     return getSyncObject(trx, o.companyId, o.entity);
   });
   if (!cfg) throw new Error(`sync object ${o.entity} could not be created`);
-  const since = pollSince(cfg);
+  const ordinarySince = pollSince(cfg);
+  const fromSince = o.from ? new Date(o.from.getTime() - cfg.overlapSeconds * 1000) : null;
+  const since = fromSince && fromSince < ordinarySince ? fromSince : ordinarySince;
   // A step stops at the cap only beyond this stamp, so every stop moves the watermark forward.
   const progressAfter = cfg.watermark && cfg.watermark > since ? cfg.watermark : since;
   const report: PollReport = {

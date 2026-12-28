@@ -28,3 +28,4 @@ export {
   type SyncMode,
   type SyncObject,
 } from './poller.ts';
+export { runResync, type ResyncReport } from './resync.ts';

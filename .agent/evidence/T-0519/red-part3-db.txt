@@ -1,0 +1,66 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:45683
+ ❯ |db| packages/connectors/salesforce/src/polling/sf-resync.db.test.ts (4 tests | 4 failed) 5921ms
+     × SS-PLAT-580: an overflow request reads its object again from the change time, applies the lost change behind the watermark and is resolved 1306ms
+     × SS-PLAT-580: a rejected replay id reads every mapped object again from its since; a gap event for an object LedgerForce does not map needs no read 1789ms
+     × SS-PLAT-580: a failed read leaves its requests open for the next run; the others are resolved 1327ms
+     × SS-PLAT-580: requests of another company of the tenant are neither read nor resolved 1491ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/polling/sf-resync.db.test.ts > SS-PLAT-580: the resync consumer reads again what the change stream lost > SS-PLAT-580: an overflow request reads its object again from the change time, applies the lost change behind the watermark and is resolved
+TypeError: runResync is not a function
+ ❯ packages/connectors/salesforce/src/polling/sf-resync.db.test.ts:156:21
+    154|     expect(await s.party(acc(2))).toEqual([]);
+    155|
+    156|     const r = await runResync(s.ctx(at(3 * HOUR + MIN)));
+       |                     ^
+    157|     expect(r.polled.map((p) => [p.entity, p.source, p.since])).toEqual…
+    158|       ['Account', 'resync', new Date(at(30 * MIN).getTime() - 300_000)…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/polling/sf-resync.db.test.ts > SS-PLAT-580: the resync consumer reads again what the change stream lost > SS-PLAT-580: a rejected replay id reads every mapped object again from its since; a gap event for an object LedgerForce does not map needs no read
+TypeError: runResync is not a function
+ ❯ packages/connectors/salesforce/src/polling/sf-resync.db.test.ts:192:21
+    190|       commitTimestamp: at(HOUR),
+    191|     });
+    192|     const r = await runResync(s.ctx(at(7 * HOUR)));
+       |                     ^
+    193|     expect(r.polled.map((p) => p.entity).sort()).toEqual([...MAPPED].s…
+    194|     for (const p of r.polled) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/polling/sf-resync.db.test.ts > SS-PLAT-580: the resync consumer reads again what the change stream lost > SS-PLAT-580: a failed read leaves its requests open for the next run; the others are resolved
+TypeError: runResync is not a function
+ ❯ packages/connectors/salesforce/src/polling/sf-resync.db.test.ts:209:21
+    207|     await s.request({ reason: 'overflow', entityName: 'Product2', comm…
+    208|     await s.request({ reason: 'replay_id_invalid', since: at(HOUR), er…
+    209|     const r = await runResync(s.ctx(at(2 * HOUR)));
+       |                     ^
+    210|     expect(r.failed.map((x) => x.entity)).toEqual(['Product2']);
+    211|     expect(r.failed[0]?.error).toContain('connection reset');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/polling/sf-resync.db.test.ts > SS-PLAT-580: the resync consumer reads again what the change stream lost > SS-PLAT-580: requests of another company of the tenant are neither read nor resolved
+TypeError: runResync is not a function
+ ❯ packages/connectors/salesforce/src/polling/sf-resync.db.test.ts:233:21
+    231|     });
+    232|     const before = s.fake.requests.length;
+    233|     const r = await runResync(s.ctx(at(2 * HOUR)));
+       |                     ^
+    234|     expect(r).toMatchObject({ polled: [], resolved: [], failed: [] });
+    235|     expect(s.fake.requests.length).toBe(before);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  02:04:19
+   Duration  10.43s (transform 2.37s, setup 0ms, import 3.11s, tests 5.92s, environment 0ms)
+
