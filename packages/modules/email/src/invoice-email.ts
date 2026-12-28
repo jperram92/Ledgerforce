@@ -23,7 +23,8 @@
  *   purpose (queued before T-0470) is an invoice email. The email's own request is `invoice_email`.
  *   A PDF stored before 0118 that the records cannot prove printed no account is not reissued:
  *   the email fails permanently with REISSUE_NEEDS_REVIEW for a person (T-0470 security review M-1
- *   and M-2, DL-1694, DL-1695).
+ *   and M-2, DL-1694, DL-1695). Once a person's review decided to issue it again, the email waits
+ *   for that new PDF instead: retryable `NEW_PDF_PENDING` (T-0508 security re-review 3 M-3, DL-1850).
  *   Subject, text and HTML body are built from the attached version's snapshot (migration 0118)
  *   plus the remittance block in force and the payment link, so the email never shows another
  *   seller, ABN or customer than its PDF. A served PDF without a snapshot (stored before 0118,
@@ -180,6 +181,28 @@ async function reviewedForReissue(trx: Trx, companyId: string, invoiceId: string
     .where('outcome', '=', 'reissue')
     .executeTakeFirst();
   return r !== undefined;
+}
+
+/**
+ * A person's PDF review decided to issue the invoice again, but the PDF job has not stored the new
+ * PDF yet (T-0508 security re-review 3 M-3, DL-1850): the stored PDF is still the one that needed
+ * review. Retryable, so the outbox tries again and the email goes out once the new PDF is stored,
+ * without a person; never "needs review" (a review is refused as not needed once the new PDF is
+ * there). If the attempts run out, the Sync issue's message names the retry.
+ */
+export class NewPdfPendingError extends Error {
+  readonly code = 'NEW_PDF_PENDING';
+  /** As the outbox records it (`describeFailure` reads `errorCode`). */
+  readonly errorCode = 'NEW_PDF_PENDING';
+  readonly retryable = true;
+  constructor(invoiceId: string) {
+    super(
+      `invoice ${invoiceId}: a person reviewed the PDF and decided to issue it again, and the new ` +
+        'PDF is not ready yet, so nothing was sent. LedgerForce tries again by itself; if this ' +
+        'issue stays open, retry this issue once the new PDF shows on the invoice’s PDF page.',
+    );
+    this.name = 'NewPdfPendingError';
+  }
 }
 
 /**
@@ -763,6 +786,10 @@ export function storedInvoiceEmailHandler(deps: InvoiceEmailDeps): OutboxHandler
       }
       if (check.status === 'outdated') {
         if (check.reason === 'remittance_unknown') {
+          // The review's new PDF is on its way: wait for it (M-3), never ask for a review again.
+          if (await reviewedForReissue(trx, c.companyId, c.invoiceId)) {
+            throw new NewPdfPendingError(c.invoiceId);
+          }
           throw new RenditionError(
             'REISSUE_NEEDS_REVIEW',
             `invoice ${c.invoiceId}: the stored PDF was stored before LedgerForce recorded what it ` +

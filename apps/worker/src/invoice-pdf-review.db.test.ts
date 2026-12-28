@@ -33,6 +33,7 @@ import { stripePaymentLinkPrepareHandler } from '@ledgerforce/connector-stripe';
 import {
   confirmHeldEmailRecipients,
   CUSTOMER_INVOICE,
+  undeliveredInvoiceEmail,
   formatMoney,
   heldRecipientChange,
   INVOICE_PAYMENT_LINK_REQUESTED,
@@ -865,15 +866,19 @@ describe('SS-PLAT-528 one review at a time, one email per invoice [T-0487]', () 
     const outbox = recordingOutbox();
     const v = await view(x);
     const hold = latch();
+    // The second review starts only once the first holds the lock (security re-review 3 L-e).
+    const recorded = latch();
     const first = inApp(x, async (trx) => {
       const r = await recordRenditionReview(trx, outbox, {
         companyId: x.f.companyId,
         invoiceId: x.invoiceId,
         ...reissueDecision(reviewer, v.digest),
       });
+      recorded.open();
       await hold.promise; // keep the transaction open
       return r;
     });
+    await Promise.race([recorded.promise, first]);
     const second = decide(x, outbox, reissueDecision(other, v.digest)).then(
       () => 'recorded',
       (e: unknown) => (e as { reason?: string }).reason ?? String(e),
@@ -1517,9 +1522,19 @@ const contactRoles = (x: PostedInvoiceFixture, active: boolean) =>
 const heldNow = (x: PostedInvoiceFixture) =>
   inApp(x, (trx) => invoiceEmailHeld(trx, x.f.companyId, x.invoiceId));
 
-/** A review that took no email over (its page said none waits): the PDF is issued again only. */
-async function reviewWithoutEmail(x: PostedInvoiceFixture, reviewer: string) {
+/**
+ * A review as its page offered it, sending no email (its page said none would be sent): the PDF is
+ * issued again only when no email was held (`reissue_only`); a held email without a Billing To
+ * contact is taken over with the digest of no recipients (security re-review 3, DL-1850: a failed
+ * email is held whatever the reason).
+ */
+async function reviewWithoutEmail(
+  x: PostedInvoiceFixture,
+  reviewer: string,
+  purpose: 'reissue_only' | 'invoice_email' = 'reissue_only',
+) {
   const v = await view(x);
+  expect(v.email.sends).toBe(false);
   const outbox = recordingOutbox();
   await decide(x, outbox, {
     ...reissueDecision(reviewer, v.digest),
@@ -1527,7 +1542,10 @@ async function reviewWithoutEmail(x: PostedInvoiceFixture, reviewer: string) {
     emailRecipientsDigest: v.email.recipientsDigest,
   });
   const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
-  expect(request?.payload['purpose']).toBe('reissue_only');
+  expect(request?.payload['purpose']).toBe(purpose);
+  if (purpose === 'invoice_email') {
+    expect(request?.payload['recipientsSha256']).toBe(NO_RECIPIENTS_DIGEST);
+  }
   outbox.events.length = 0;
   await run(x, invoicePdfHandler({ renderer, outbox, kms }), request?.id ?? '');
   const stored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
@@ -1554,16 +1572,18 @@ async function confirmAndSend(
 }
 
 describe('SS-PLAT-571 a review never blocks the first email: without approved recipients it waits on the PDF page [T-0508 security review 2 M-2, L-a to L-d, DL-1843]', () => {
-  it('SS-PLAT-571 (M-2, N3) the first email failed for want of a contact before a review that took no email over; the contact is added: the PDF page offers the email at once (L-c), a retry waits as not yet approved, the confirmation sends it once', async () => {
+  it('SS-PLAT-571 (M-2, N3) the first email failed for want of a contact before a review, which takes it over with no recipients (DL-1850); the contact is added: the PDF page offers the email at once (L-c), a retry waits as not yet approved, the confirmation sends it once', async () => {
     const { x, reviewer } = await legacyScenario();
     const sender = new CapturingSender();
     await contactRoles(x, false);
     const first = await event(x, INVOICE_PDF_STORED);
     const email = storedInvoiceEmailHandler({ sender, kms, outbox: recordingOutbox() });
-    const { error, issueId } = await failAsWorker(x, email, first);
-    expect(error).toMatchObject({ code: 'NO_RECIPIENT', errorCode: 'NO_RECIPIENT' });
-    const { stored } = await reviewWithoutEmail(x, reviewer);
-    await run(x, email, stored?.id ?? '');
+    const firstFailure = await failAsWorker(x, email, first);
+    expect(firstFailure.error).toMatchObject({ code: 'NO_RECIPIENT', errorCode: 'NO_RECIPIENT' });
+    const { stored } = await reviewWithoutEmail(x, reviewer, 'invoice_email');
+    // The review's email still finds no contact: a newer issue, shown on the page.
+    const { error, issueId } = await failAsWorker(x, email, stored?.id ?? '');
+    expect(error).toMatchObject({ errorCode: 'NO_RECIPIENT' });
     expect(sender.sent).toEqual([]);
     // Still no contact: the page shows the held email and says to add one; it counts as held.
     expect(await heldChange(x)).toMatchObject({ issueId, to: [], recipientsDigest: null });
@@ -1571,8 +1591,8 @@ describe('SS-PLAT-571 a review never blocks the first email: without approved re
     await contactRoles(x, true);
     // L-c: the contact added, the page asks without a retry of the issue.
     expect(await heldChange(x)).toMatchObject({ issueId, to: ['ap@acme.example'] });
-    await setIssueStatus(issueId, 'retried', reviewer);
-    const retried = await failAgainAsWorker(x, email, first, issueId);
+    await setIssueStatus(firstFailure.issueId, 'retried', reviewer);
+    const retried = await failAgainAsWorker(x, email, first, firstFailure.issueId);
     expect(retried).toMatchObject({ errorCode: 'RECIPIENT_CHANGED', retryable: false });
     expect((retried as Error).message).toMatch(/^check [0-9a-f]{16}: /);
     expect((retried as Error).message).toContain('not yet approved');
@@ -1580,8 +1600,10 @@ describe('SS-PLAT-571 a review never blocks the first email: without approved re
     expect(sender.sent).toEqual([]);
     expect(await heldNow(x)).toBe(true);
     await confirmAndSend(x, reviewer, sender, ['ap@acme.example']);
-    await setIssueStatus(issueId, 'retried', reviewer);
+    await setIssueStatus(firstFailure.issueId, 'retried', reviewer);
     await run(x, email, first);
+    await setIssueStatus(issueId, 'retried', reviewer);
+    await run(x, email, stored?.id ?? '');
     expect(sender.sent).toHaveLength(1);
   }, 60_000);
 
@@ -1736,7 +1758,7 @@ describe('SS-PLAT-571 a review never blocks the first email: without approved re
     });
     // Before any review this company's failure is a plain missing contact: nothing to confirm.
     expect(await heldChange(x)).toBeNull();
-    await reviewWithoutEmail(x, reviewer);
+    await reviewWithoutEmail(x, reviewer, 'invoice_email');
     await contactRoles(x, true);
     const shown = await heldChange(x);
     expect(shown).toMatchObject({ issueId });
@@ -1798,13 +1820,341 @@ describe('SS-PLAT-571 a review never blocks the first email: without approved re
   }, 60_000);
 });
 
+/** The invoice page's entry for an invoice email that was not delivered (security re-review 3). */
+const undelivered = (x: PostedInvoiceFixture) =>
+  inApp(x, (trx) => undeliveredInvoiceEmail(trx, x.f.companyId, x.invoiceId));
+
+/** A sender whose next `failures` sends fail as an unreachable mail server does (retryable). */
+class FlakySender extends CapturingSender {
+  failures = 0;
+  override async send(m: EmailMessage): Promise<string> {
+    if (this.failures > 0) {
+      this.failures -= 1;
+      throw new Error('mail server unreachable');
+    }
+    return super.send(m);
+  }
+}
+
+/** A renderer whose next `failures` renders fail. */
+function flakyRenderer(): PdfRenderPort & { failures: number } {
+  const r = {
+    failures: 0,
+    render: async (html: string) => {
+      if (r.failures > 0) {
+        r.failures -= 1;
+        throw new Error('renderer unavailable');
+      }
+      return renderer.render(html);
+    },
+  };
+  return r;
+}
+
 /**
- * T-0508 security review 2 (DL-1843): one invariant for any order of review, contact change, retry,
- * ignore, new PDF, payment link and confirmation. An invoice email that was never delivered is
- * queued, or shown on the invoice page with a way to send it (the review form before a review, the
- * held-email panel after it); after a review it is never sent to recipients nobody approved, and it
- * is never sent twice. The worker is played by hand: every queued event is delivered when the step
- * says so, a failure becomes a Sync issue, and a retried issue queues its event again.
+ * An invoice whose PDF is in force (no review needed): the PDF job stored version 1, printing the
+ * designated remittance account when `accounts` is set.
+ */
+async function freshScenario(opts: { accounts?: boolean } = {}) {
+  seq++;
+  const x = await createPostedInvoiceFixture(
+    `01900000-0000-7000-8000-0000005113${seq.toString(16).padStart(2, '0')}`,
+    { tdb: base.f.tdb },
+  );
+  fixtures.push(x);
+  const accounts = opts.accounts ? await addRemittanceAccounts(x, kms) : null;
+  await run(
+    x,
+    invoicePdfHandler({ renderer, outbox: recordingOutbox(), kms }),
+    await event(x, INVOICE_PDF_REQUESTED),
+  );
+  return { x, reviewer: await x.f.addUser('approver'), accounts };
+}
+
+/** R5's order up to the confirmed email: review, first email waits, a person confirms. */
+async function confirmedBeforeNewPdf() {
+  const { x, reviewer } = await legacyScenario();
+  const sender = new CapturingSender();
+  const outbox = recordingOutbox();
+  const first = await event(x, INVOICE_PDF_STORED);
+  const v = await view(x);
+  await decide(x, outbox, {
+    ...reissueDecision(reviewer, v.digest),
+    emailPromised: v.email.sends,
+    emailRecipientsDigest: v.email.recipientsDigest,
+  });
+  const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+  outbox.events.length = 0;
+  const email = storedInvoiceEmailHandler({ sender, kms, outbox });
+  await failAsWorker(x, email, first);
+  const shown = await heldChange(x);
+  expect(shown?.recipientsDigest).toBeTruthy();
+  await confirm(x, outbox, reviewer, shown?.recipientsDigest ?? '');
+  const confirmed = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+  outbox.events.length = 0;
+  return { x, reviewer, sender, outbox, email, request, confirmed, to: shown?.to ?? [] };
+}
+
+describe('SS-PLAT-571 security review 3: a confirmed email waits for the new PDF, and the invoice page always shows an undelivered invoice email [T-0508, DL-1850]', () => {
+  it('SS-PLAT-571 (M-3) confirmed before the new PDF exists: a retryable "new PDF not ready yet", never "needs review"; once the PDF is stored the outbox’s retry sends it without a person', async () => {
+    const s = await confirmedBeforeNewPdf();
+    const error = await run(s.x, s.email, s.confirmed?.id ?? '').then(
+      () => null,
+      (e: unknown) => e,
+    );
+    const failure = describeFailure(error);
+    expect(failure).toMatchObject({ errorCode: 'NEW_PDF_PENDING', retryable: true });
+    expect(failure.message).toContain('not ready yet');
+    expect(failure.message).not.toContain('by hand');
+    expect(s.sender.sent).toEqual([]);
+    // While the outbox retries (a failure recorded, no Sync issue yet) the page says so.
+    await inApp(s.x, (trx) =>
+      recordDeliveryFailure(trx, {
+        eventId: s.confirmed?.id ?? '',
+        handler: s.email.name,
+        attempt: 1,
+        failure,
+      }),
+    );
+    expect(await undelivered(s.x)).toMatchObject({ reason: 'new_pdf_not_ready', action: 'none' });
+    expect(await heldNow(s.x)).toBe(true);
+    await run(s.x, invoicePdfHandler({ renderer, outbox: s.outbox, kms }), s.request?.id ?? '');
+    expect((await current(s.x))?.version).toBe(2);
+    await run(s.x, s.email, s.confirmed?.id ?? '');
+    expect(s.sender.sent.map((m) => m.to)).toEqual([s.to]);
+    expect(await undelivered(s.x)).toBeNull();
+    expect(await heldNow(s.x)).toBe(false);
+  }, 60_000);
+
+  it('SS-PLAT-571 (M-3) the attempts ran out before the PDF was stored: the issue and the page name the retry, and the retry sends it once', async () => {
+    const s = await confirmedBeforeNewPdf();
+    const { error, issueId } = await failAsWorker(s.x, s.email, s.confirmed?.id ?? '');
+    expect(describeFailure(error).message).toMatch(/retry this issue/i);
+    expect(await undelivered(s.x)).toMatchObject({
+      reason: 'new_pdf_not_ready',
+      action: 'retry_issue',
+      issueId,
+      issueStatus: 'open',
+    });
+    await run(s.x, invoicePdfHandler({ renderer, outbox: s.outbox, kms }), s.request?.id ?? '');
+    await setIssueStatus(issueId, 'retried', s.reviewer);
+    await run(s.x, s.email, s.confirmed?.id ?? '');
+    expect(s.sender.sent.map((m) => m.to)).toEqual([s.to]);
+    expect(await undelivered(s.x)).toBeNull();
+  }, 60_000);
+
+  it('SS-PLAT-571 (M-3) the review’s new PDF failed too: the page offers the retry of the PDF first, since the email cannot go before it; then the email’s retry sends it once', async () => {
+    const s = await confirmedBeforeNewPdf();
+    const render = flakyRenderer();
+    render.failures = 1;
+    const pdfJob = invoicePdfHandler({ renderer: render, outbox: s.outbox, kms });
+    const pdf = await failAsWorker(s.x, pdfJob, s.request?.id ?? '');
+    const mail = await failAsWorker(s.x, s.email, s.confirmed?.id ?? '');
+    expect(describeFailure(mail.error).errorCode).toBe('NEW_PDF_PENDING');
+    expect(await undelivered(s.x)).toMatchObject({
+      reason: 'pdf_failed',
+      action: 'retry_issue',
+      issueId: pdf.issueId,
+    });
+    await setIssueStatus(pdf.issueId, 'retried', s.reviewer);
+    await run(s.x, pdfJob, s.request?.id ?? '');
+    expect(await undelivered(s.x)).toMatchObject({
+      reason: 'new_pdf_not_ready',
+      action: 'retry_issue',
+      issueId: mail.issueId,
+    });
+    await setIssueStatus(mail.issueId, 'retried', s.reviewer);
+    await run(s.x, s.email, s.confirmed?.id ?? '');
+    expect(s.sender.sent.map((m) => m.to)).toEqual([s.to]);
+    expect(await undelivered(s.x)).toBeNull();
+  }, 60_000);
+
+  it('SS-PLAT-571 (L-f a) a reviewed email failed at the mail server and its issue was ignored: still held, the page offers the retry, which sends it once', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const sender = new FlakySender();
+    await holdEmail(x, sender);
+    const outbox = recordingOutbox();
+    const v = await view(x);
+    await decide(x, outbox, {
+      ...reissueDecision(reviewer, v.digest),
+      emailPromised: v.email.sends,
+      emailRecipientsDigest: v.email.recipientsDigest,
+    });
+    const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    outbox.events.length = 0;
+    await run(x, invoicePdfHandler({ renderer, outbox, kms }), request?.id ?? '');
+    const stored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    outbox.events.length = 0;
+    sender.failures = 1;
+    const email = storedInvoiceEmailHandler({ sender, kms, outbox });
+    const { issueId } = await failAsWorker(x, email, stored?.id ?? '');
+    await setIssueStatus(issueId, 'ignored', reviewer);
+    expect(await heldNow(x)).toBe(true);
+    expect(await undelivered(x)).toMatchObject({
+      reason: 'send_failed',
+      action: 'retry_issue',
+      issueId,
+      issueStatus: 'ignored',
+    });
+    await setIssueStatus(issueId, 'retried', reviewer);
+    await run(x, email, stored?.id ?? '');
+    expect(sender.sent).toHaveLength(1);
+    expect(await undelivered(x)).toBeNull();
+    expect(await heldNow(x)).toBe(false);
+  }, 60_000);
+
+  it('SS-PLAT-571 (L-f b) the bank account changed, the new PDF request failed and its issue was ignored: still held, the page offers the retry of the PDF, after which the email goes out', async () => {
+    const { x, reviewer, accounts } = await freshScenario({ accounts: true });
+    const sender = new CapturingSender();
+    const outbox = recordingOutbox();
+    const render = flakyRenderer();
+    // The PDF printed the account then designated; another one designated since outdates it.
+    await designateRemittanceAccount(x, accounts?.aud2 ?? '');
+    const email = storedInvoiceEmailHandler({ sender, kms, outbox });
+    await run(x, email, await event(x, INVOICE_PDF_STORED));
+    const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    expect(request?.payload['purpose']).toBe('invoice_email');
+    outbox.events.length = 0;
+    render.failures = 1;
+    const pdfJob = invoicePdfHandler({ renderer: render, outbox, kms });
+    const { issueId } = await failAsWorker(x, pdfJob, request?.id ?? '');
+    await setIssueStatus(issueId, 'ignored', reviewer);
+    expect(await heldNow(x)).toBe(true);
+    expect(await undelivered(x)).toMatchObject({
+      reason: 'pdf_failed',
+      action: 'retry_issue',
+      issueId,
+      issueStatus: 'ignored',
+    });
+    await setIssueStatus(issueId, 'retried', reviewer);
+    await run(x, pdfJob, request?.id ?? '');
+    const stored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    await run(x, email, stored?.id ?? '');
+    expect(sender.sent).toHaveLength(1);
+    expect(await undelivered(x)).toBeNull();
+  }, 60_000);
+
+  it('SS-PLAT-571 (L-f) every reason has one action: no contact (add one), the PDF needs review (review it), recipients not approved (confirm them); a delivered or never-failed email is not listed', async () => {
+    const fresh = await freshScenario();
+    expect(await undelivered(fresh.x)).toBeNull();
+    await contactRoles(fresh.x, false);
+    const sender = new CapturingSender();
+    const email = storedInvoiceEmailHandler({ sender, kms, outbox: recordingOutbox() });
+    const first = await event(fresh.x, INVOICE_PDF_STORED);
+    const { issueId } = await failAsWorker(fresh.x, email, first);
+    expect(await undelivered(fresh.x)).toMatchObject({
+      reason: 'no_contact',
+      action: 'add_contact',
+      issueId,
+    });
+    // Held by the event's state, though no review was made (L-g's rule).
+    expect(await heldNow(fresh.x)).toBe(true);
+    await contactRoles(fresh.x, true);
+    expect(await undelivered(fresh.x)).toMatchObject({
+      reason: 'no_contact',
+      action: 'retry_issue',
+    });
+    await setIssueStatus(issueId, 'retried', fresh.reviewer);
+    await run(fresh.x, email, first);
+    expect(sender.sent).toHaveLength(1);
+    expect(await undelivered(fresh.x)).toBeNull();
+
+    const legacy = await legacyScenario();
+    const held = await holdEmail(legacy.x, new CapturingSender());
+    expect(await undelivered(legacy.x)).toMatchObject({
+      reason: 'pdf_needs_review',
+      action: 'review_pdf',
+      issueId: held.issueId,
+    });
+
+    // The first email was still queued during the review: it waits for a confirmation.
+    const other = await legacyScenario();
+    const o = recordingOutbox();
+    const queued = await event(other.x, INVOICE_PDF_STORED);
+    const ov = await view(other.x);
+    await decide(other.x, o, {
+      ...reissueDecision(other.reviewer, ov.digest),
+      emailPromised: ov.email.sends,
+      emailRecipientsDigest: ov.email.recipientsDigest,
+    });
+    await failAsWorker(other.x, storedInvoiceEmailHandler({ sender, kms, outbox: o }), queued);
+    expect(await undelivered(other.x)).toMatchObject({
+      reason: 'recipients_not_approved',
+      action: 'confirm_recipients',
+    });
+  }, 90_000);
+
+  it('SS-PLAT-571 (L-g) a failure recorded before failures carried an error code counts as held by its event’s state and is listed with its retry', async () => {
+    const { x } = await freshScenario();
+    const e = await event(x, INVOICE_PDF_STORED);
+    await inApp(x, (trx) =>
+      recordDeliveryFailure(trx, {
+        eventId: e,
+        handler: 'email.invoice_posted',
+        attempt: 1,
+        failure: {
+          errorName: 'EmailError',
+          errorKind: null,
+          errorCode: null,
+          httpStatus: null,
+          retryable: false,
+          message: `invoice ${x.invoiceId}: the customer has no Billing To contact`,
+        },
+      }),
+    );
+    const issueId = await openIssue(x, {
+      companyId: x.f.companyId,
+      eventId: e,
+      handler: 'email.invoice_posted',
+      code: null,
+      message: `invoice ${x.invoiceId}: the customer has no Billing To contact`,
+    });
+    expect(await heldNow(x)).toBe(true);
+    expect(await undelivered(x)).toMatchObject({ action: 'retry_issue', issueId });
+  }, 60_000);
+
+  it('SS-PLAT-571 (L-h) never after delivery: once the invoice email was delivered, a changed-recipient issue without a confirmation is neither shown nor confirmable', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const outbox = recordingOutbox();
+    const first = await event(x, INVOICE_PDF_STORED);
+    const v = await view(x);
+    await decide(x, outbox, {
+      ...reissueDecision(reviewer, v.digest),
+      emailPromised: v.email.sends,
+      emailRecipientsDigest: v.email.recipientsDigest,
+    });
+    await failAsWorker(
+      x,
+      storedInvoiceEmailHandler({ sender: new CapturingSender(), kms, outbox }),
+      first,
+    );
+    const shown = await heldChange(x);
+    expect(shown).not.toBeNull();
+    // Delivered by another way (no confirmation event exists to hide the failure).
+    await base.f.admin.query(
+      `INSERT INTO app.email_delivery (tenant_id, company_id, purpose, dedupe_key, to_addrs, subject)
+       VALUES ($1, $2, 'invoice', $3, ARRAY['ap@acme.example'], 'Invoice')`,
+      [x.f.tenantId, x.f.companyId, `invoice:${x.invoiceId}`],
+    );
+    expect(await heldChange(x)).toBeNull();
+    expect(await undelivered(x)).toBeNull();
+    expect(await heldNow(x)).toBe(false);
+    await expect(
+      confirm(x, recordingOutbox(), reviewer, shown?.recipientsDigest ?? ''),
+    ).rejects.toMatchObject({ reason: 'NOT_HELD' });
+  }, 60_000);
+});
+
+/**
+ * T-0508 security review 2 (DL-1843), stated over the invoice page's list in security review 3
+ * (DL-1850): one invariant for any order of review, contact change, retry, ignore, new PDF, payment
+ * link, confirmation, and mail server and renderer failures. An invoice email that was never
+ * delivered is on the invoice page (`undeliveredInvoiceEmail`) with its reason and the one action that
+ * sends it, and the invoice is held exactly then; after a review it is never sent to recipients nobody
+ * approved, and it is never sent twice. The worker is played by hand: every queued event is
+ * delivered when the step says so; a retryable failure is tried again up to three times (other
+ * events may run in between) and then becomes a Sync issue, as a permanent one does at once; a
+ * retried issue queues its event again.
  */
 describe('SS-PLAT-571 property: a held invoice email is never lost, never sent unapproved after a review, never sent twice [T-0508 security review 2, DL-1843]', () => {
   type Step =
@@ -1815,7 +2165,9 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
     | { k: 'retry'; i: number }
     | { k: 'ignore'; i: number }
     | { k: 'newPdf' }
-    | { k: 'confirm' };
+    | { k: 'confirm' }
+    | { k: 'mailFail' }
+    | { k: 'renderFail' };
   const step: fc.Arbitrary<Step> = fc.oneof(
     fc.record({ k: fc.constant('deliver' as const), i: fc.nat(5) }),
     fc.record({ k: fc.constant('deliver' as const), i: fc.nat(5) }),
@@ -1833,7 +2185,12 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
     fc.record({ k: fc.constant('ignore' as const), i: fc.nat(5) }),
     fc.constant({ k: 'newPdf' as const }),
     fc.constant({ k: 'confirm' as const }),
+    // The mail server or the renderer fails for every attempt of the next delivery that needs it.
+    fc.constant({ k: 'mailFail' as const }),
+    fc.constant({ k: 'renderFail' as const }),
   );
+  /** Attempts the harness's outbox makes for a retryable failure before it becomes a Sync issue. */
+  const ATTEMPTS = 3;
   const noLink = { lookup: async () => ({ kind: 'missing' as const }) };
 
   it('SS-PLAT-571 property over random orders of the steps (fast-check)', async () => {
@@ -1852,8 +2209,10 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
               [x.f.companyId],
             );
           }
-          const sender = new CapturingSender();
+          const sender = new FlakySender();
+          const render = flakyRenderer();
           const outbox = recordingOutbox();
+          const tries = new Map<string, number>();
           const pending: string[] = [await event(x, INVOICE_PDF_STORED)];
           const topics = new Map<string, string>([[pending[0] ?? '', INVOICE_PDF_STORED]]);
           const issues: { eventId: string; issueId: string; status: string }[] = [];
@@ -1863,7 +2222,7 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
             topic === INVOICE_PDF_STORED
               ? storedInvoiceEmailHandler({ sender, kms, outbox, paymentLinkStore: noLink })
               : topic === INVOICE_PDF_REQUESTED
-                ? invoicePdfHandler({ renderer, outbox, kms })
+                ? invoicePdfHandler({ renderer: render, outbox, kms })
                 : topic === INVOICE_PAYMENT_LINK_REQUESTED
                   ? stripePaymentLinkPrepareHandler({ client: null, outbox })
                   : null;
@@ -1889,16 +2248,21 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
               // Rolled back: what it published never existed.
               outbox.events.length = before;
               const failure = describeFailure(error);
-              const known = issues.find((i) => i.eventId === eventId && i.status !== 'resolved');
+              const attempt = (tries.get(eventId) ?? 0) + 1;
+              tries.set(eventId, attempt);
               await inApp(x, (trx) =>
                 recordDeliveryFailure(trx, {
                   eventId,
                   handler: handler.name,
-                  attempt: 1,
+                  attempt,
                   failure,
                 }),
               );
-              if (known) {
+              const known = issues.find((i) => i.eventId === eventId && i.status !== 'resolved');
+              if (failure.retryable && attempt < ATTEMPTS) {
+                // The outbox tries again later; other events may run first.
+                pending.push(eventId);
+              } else if (known) {
                 await base.f.admin.query(
                   `UPDATE app.sync_issue
                       SET status = 'open', attempts = attempts + 1,
@@ -1987,7 +2351,14 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
               if (!it) continue;
               await setIssueStatus(it.issueId, st.k === 'retry' ? 'retried' : 'ignored', reviewer);
               it.status = st.k === 'retry' ? 'retried' : 'ignored';
-              if (st.k === 'retry') pending.push(it.eventId);
+              if (st.k === 'retry') {
+                tries.delete(it.eventId);
+                pending.push(it.eventId);
+              }
+            } else if (st.k === 'mailFail') {
+              sender.failures = ATTEMPTS;
+            } else if (st.k === 'renderFail') {
+              render.failures = ATTEMPTS;
             } else if (st.k === 'newPdf') {
               // The other remittance account each time: the stored PDF becomes outdated.
               designated = designated === aud ? aud2 : aud;
@@ -2009,28 +2380,32 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
             }
           }
           // The worker drains its queue (bounded: each event is delivered at most a few times).
-          for (let n = 0; pending.length > 0 && n < 40; n += 1) {
+          for (let n = 0; pending.length > 0 && n < 80; n += 1) {
             await deliverOne(pending.shift() ?? '');
           }
           expect(pending).toEqual([]);
+          // Never lost: an invoice email that was not delivered is on the invoice page, with its
+          // reason and the one action that sends it; and only then is the invoice held.
+          const listed = await undelivered(x);
+          const why = async () =>
+            `reviewed=${String(reviewed)} listed=${JSON.stringify(listed)} issues=${JSON.stringify(
+              await Promise.all(issues.map((i) => issueOf(i.issueId))),
+            )}`;
           if (sender.sent.length === 0) {
-            // Never lost: the invoice page offers a way to send it.
-            const panel = await heldChange(x);
-            const reviewForm = await view(x).then(
-              (v) => !v.pending,
-              () => false,
-            );
-            expect(
-              panel !== null || reviewForm,
-              `held email not offered: reviewed=${String(reviewed)} issues=${JSON.stringify(
-                await Promise.all(issues.map((i) => issueOf(i.issueId))),
-              )}`,
-            ).toBe(true);
-            if (reviewed) expect(await heldNow(x)).toBe(true);
+            expect(listed, await why()).not.toBeNull();
+            expect(listed?.action, await why()).not.toBe('none');
+          } else {
+            expect(listed, await why()).toBeNull();
           }
+          expect(await heldNow(x), await why()).toBe(listed !== null);
         },
       ),
-      { numRuns: 100, endOnFailure: true },
+      {
+        numRuns: 100,
+        endOnFailure: true,
+        // A random seed each run; LF_FC_SEED replays one (for evidence and failing seeds only).
+        ...(process.env['LF_FC_SEED'] ? { seed: Number(process.env['LF_FC_SEED']) } : {}),
+      },
     );
   }, 600_000);
 });

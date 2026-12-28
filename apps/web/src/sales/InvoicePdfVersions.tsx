@@ -29,6 +29,12 @@
  * them here (L-3, L-4). A retry in the Sync issues inbox only checks again. Security review 2
  * (DL-1843): the same panel holds an email that nobody approved recipients for after the review, and
  * one that failed for want of a contact (it says to add one, then asks without a retry).
+ *
+ * T-0508 security re-review 3 (DL-1850): "Invoice email not sent" — one rule: whenever the posted
+ * invoice email was not delivered, whatever the reason (no contact, the PDF, its new PDF not ready,
+ * the mail server, an ignored Sync issue), the page says why in plain words and names the one
+ * action that sends it (usually the Sync issue to retry). It shows even when no PDF is stored. A
+ * wait for whom it goes to is the "Held invoice email" panel's, so it is not repeated.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -39,7 +45,13 @@ import { Failure, Loading, useFailureRouting } from '../admin/common.tsx';
 import { timeLabel } from '../admin/dates.ts';
 import { useServices } from '../env.tsx';
 import { isStepUp, StepUpPrompt, useMutationFailureRouting } from '../purchases/StepUpPrompt.tsx';
-import type { HeldEmailRecipients, PdfReview, PdfReviewDecision, PdfVersion } from './client.ts';
+import type {
+  HeldEmailRecipients,
+  PdfReview,
+  PdfReviewDecision,
+  PdfVersion,
+  UndeliveredEmail,
+} from './client.ts';
 
 /** Why a version exists, in plain words. */
 export function versionReasonText(v: Pick<PdfVersion, 'reason' | 'version'>): string {
@@ -215,6 +227,82 @@ function ConfirmRecipients({
 }
 
 /** The held invoice email whose recipients changed after the PDF review (L-3, L-4). */
+/** The words for each reason and action (see the file comment). */
+function undeliveredWords(u: UndeliveredEmail): string {
+  switch (u.reason) {
+    case 'no_contact':
+      return u.action === 'add_contact'
+        ? 'The invoice email was not sent: the customer has no Billing To contact. Add one on the customer’s page, then retry the Sync issue.'
+        : 'The invoice email was not sent because the customer had no Billing To contact. One has been added since: retry the Sync issue to send it.';
+    case 'pdf_needs_review':
+      return 'The invoice email was not sent: its PDF must be checked first. Compare it with today’s details below; the email goes out with the new PDF.';
+    case 'new_pdf_not_ready':
+      return u.action === 'retry_issue'
+        ? 'The invoice email was not sent because the new PDF was not ready in time. Once the new PDF shows above, retry the Sync issue to send it.'
+        : 'The invoice email waits for the new PDF, which is being prepared. It is sent by itself when the PDF is ready.';
+    case 'pdf_failed':
+      return 'The invoice email was not sent: preparing its PDF failed. Retry the Sync issue to prepare the PDF again; the email then goes out.';
+    case 'send_failed':
+      return 'The invoice email could not be sent: the mail server did not accept it. Retry the Sync issue to send it.';
+    case 'waiting_for_pdf':
+      return 'The invoice email waits for a new PDF, which is being prepared. It is sent by itself when the PDF is ready.';
+    case 'retrying':
+      return 'The invoice email has not been sent yet. LedgerForce is trying again by itself.';
+    case 'recipients_not_approved':
+      return 'The invoice email was not sent: a person must confirm whom it goes to.';
+  }
+}
+
+function UndeliveredEmailPanel({ invoiceId, companyId }: { invoiceId: string; companyId: string }) {
+  const { sales } = useServices();
+  const headingId = useId();
+  const q = useQuery({
+    queryKey: ['ar', 'invoice', invoiceId, 'email', 'undelivered', companyId],
+    queryFn: async () => {
+      try {
+        return (await sales.undeliveredEmail(companyId, invoiceId)).undelivered;
+      } catch (e) {
+        if (e instanceof AdminApiError && e.status === 404) return null;
+        throw e;
+      }
+    },
+    enabled: !!companyId,
+  });
+  const u = q.data ?? null;
+  if (q.isError) {
+    return (
+      <section className="admin-block" aria-labelledby={headingId}>
+        <h2 id={headingId}>Invoice email not sent</h2>
+        <Failure
+          heading="We could not check whether the invoice email was sent"
+          error={q.error}
+          onRetry={() => void q.refetch()}
+        />
+      </section>
+    );
+  }
+  // Waiting for whom it goes to: the "Held invoice email" panel says so.
+  if (!u || u.action === 'confirm_recipients') return null;
+  return (
+    <section className="admin-block" aria-labelledby={headingId}>
+      <h2 id={headingId}>Invoice email not sent</h2>
+      <div className="admin-state" role="status">
+        <p>{undeliveredWords(u)}</p>
+        {u.issue_status === 'ignored' ? (
+          <p>Its Sync issue was ignored; retrying it still sends it.</p>
+        ) : null}
+        {u.issue_id && (u.action === 'retry_issue' || u.action === 'add_contact') ? (
+          <p>
+            <Link to="/settings/sync-issues/$issueId" params={{ issueId: u.issue_id }}>
+              Open the Sync issue
+            </Link>
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 function HeldEmail({
   invoiceId,
   companyId,
@@ -699,6 +787,7 @@ export function InvoicePdfVersions({
           </>
         )}
       </section>
+      <UndeliveredEmailPanel invoiceId={invoiceId} companyId={companyId} />
       {versions.data?.email_recipients_changed === true ? (
         <HeldEmail invoiceId={invoiceId} companyId={companyId} canReview={canReview} />
       ) : null}

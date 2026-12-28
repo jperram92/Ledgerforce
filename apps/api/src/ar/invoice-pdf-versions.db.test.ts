@@ -775,3 +775,57 @@ describe('SS-PLAT-571 changed recipients are confirmed on the PDF page with the 
     expect(await later.json()).toMatchObject({ error: 'recipients_not_held' });
   });
 });
+
+describe('SS-PLAT-571 the invoice page learns of an undelivered invoice email, whatever the reason [T-0508 security re-review 3 L-f, DL-1850]', () => {
+  it('SS-PLAT-571 GET /ar/invoices/:id/email/undelivered (ar.read): null until the email fails, then the reason, the action and the Sync issue, never an address; another tenant learns nothing', async () => {
+    const path = `/ar/invoices/${hist.invoiceId}/email/undelivered${q(hist)}`;
+    const none = await call('GET', path, 'clerk');
+    expect(none.status).toBe(200);
+    expect(await none.json()).toEqual({ undelivered: null });
+    // The invoice email failed at the mail server and its retries ran out (a Sync issue).
+    const { rows } = await hist.f.admin.query<{ id: string }>(
+      `INSERT INTO app.outbox_event (tenant_id, company_id, topic, aggregate_type, aggregate_id, payload)
+       VALUES ($1, $2, 'documents.invoice_pdf.stored', 'sales_invoice', $3, $4::jsonb) RETURNING id`,
+      [
+        hist.f.tenantId,
+        hist.f.companyId,
+        hist.invoiceId,
+        JSON.stringify({ partyId: hist.partyId }),
+      ],
+    );
+    const eventId = rows[0]?.id ?? '';
+    await hist.f.admin.query(
+      `INSERT INTO app.outbox_delivery_failure
+         (tenant_id, event_id, handler, attempt, error_name, retryable, error_message)
+       VALUES ($1, $2, 'email.invoice_posted', 5, 'Error', true, 'mail server unreachable')`,
+      [hist.f.tenantId, eventId],
+    );
+    const issue = await hist.f.admin.query<{ id: string }>(
+      `INSERT INTO app.sync_issue
+         (tenant_id, company_id, event_id, handler, connector, status, attempts, error_name,
+          error_code, retryable, error_message, dead_letter_job_id, first_failed_at, last_failed_at)
+       VALUES ($1, $2, $3, 'email.invoice_posted', 'email', 'open', 5, 'Error', NULL, true,
+               'mail server unreachable', gen_random_uuid(), clock_timestamp(), clock_timestamp())
+       RETURNING id`,
+      [hist.f.tenantId, hist.f.companyId, eventId],
+    );
+    const r = await call('GET', path, 'clerk');
+    expect(r.status).toBe(200);
+    const body = await r.json();
+    expect(body).toEqual({
+      undelivered: {
+        reason: 'send_failed',
+        action: 'retry_issue',
+        issue_id: issue.rows[0]?.id,
+        issue_status: 'open',
+      },
+    });
+    expect(JSON.stringify(body)).not.toMatch(/@/);
+    const other = await call('GET', path, 'otherTenantApprover');
+    expect(other.status).toBe(200);
+    expect(await other.json()).toEqual({ undelivered: null });
+    expect((await call('GET', `/ar/invoices/x/email/undelivered${q(hist)}`, 'clerk')).status).toBe(
+      400,
+    );
+  });
+});

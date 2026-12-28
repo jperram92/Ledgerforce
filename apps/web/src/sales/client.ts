@@ -292,6 +292,25 @@ export interface PdfReviewRecord {
  * T-0508 security review 1 L-3 (DL-1835): the held invoice email whose recipients changed after the
  * PDF review, with whom it would go to now in full (review permission and step-up only).
  */
+/**
+ * T-0508 security re-review 3 L-f (DL-1850): an invoice email that was posted but not delivered,
+ * whatever the reason, with the one action that sends it (`GET …/email/undelivered`, ar.read).
+ */
+export interface UndeliveredEmail {
+  reason:
+    | 'recipients_not_approved'
+    | 'no_contact'
+    | 'pdf_needs_review'
+    | 'new_pdf_not_ready'
+    | 'pdf_failed'
+    | 'send_failed'
+    | 'waiting_for_pdf'
+    | 'retrying';
+  action: 'confirm_recipients' | 'add_contact' | 'review_pdf' | 'retry_issue' | 'none';
+  issue_id: string | null;
+  issue_status: 'open' | 'ignored' | null;
+}
+
 export type HeldEmailRecipients =
   | { held: false }
   | {
@@ -428,6 +447,11 @@ export interface SalesClient {
   ): Promise<{ versions: PdfVersion[]; email_recipients_changed?: boolean }>;
   /** T-0508 security review 1: the held email's new recipients (ar.invoice.pdf_review, step-up). */
   heldEmailRecipients(companyId: string, id: string): Promise<HeldEmailRecipients>;
+  /** T-0508 security re-review 3: the undelivered invoice email, or null. */
+  undeliveredEmail(
+    companyId: string,
+    id: string,
+  ): Promise<{ undelivered: UndeliveredEmail | null }>;
   /** Confirms the recipients shown and sends the held email to them (one key per view). */
   confirmHeldEmailRecipients(
     companyId: string,
@@ -527,6 +551,8 @@ export function createSalesClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Sales
       ),
     pdfVersions: (companyId, id) => get(`/ar/invoices/${seg(id)}/pdf/versions?${co(companyId)}`),
     pdfReview: (companyId, id) => get(`/ar/invoices/${seg(id)}/pdf/review?${co(companyId)}`),
+    undeliveredEmail: (companyId, id) =>
+      get(`/ar/invoices/${seg(id)}/email/undelivered?${co(companyId)}`),
     heldEmailRecipients: (companyId, id) =>
       get(`/ar/invoices/${seg(id)}/pdf/review/recipients?${co(companyId)}`),
     confirmHeldEmailRecipients: (companyId, id, digest, key) =>

@@ -80,6 +80,7 @@ import {
   recordRenditionReview,
   RenditionReviewRefused,
   requestInvoiceReissue,
+  undeliveredInvoiceEmail,
   type InvoiceReviewView,
   type RenditionReview,
 } from '@ledgerforce/documents';
@@ -522,6 +523,29 @@ export class ArInvoicesController {
         company,
         invoiceId,
       ),
+    };
+  }
+
+  /**
+   * The invoice email that was posted but not delivered, whatever the reason, with the reason and
+   * the one action that sends it (T-0508 security re-review 3 L-f, DL-1850): `{ undelivered: null }`
+   * when it was delivered or never failed. No addresses: the reason, the action and the Sync issue.
+   */
+  @Get(':id/email/undelivered')
+  @RequirePermission('ar.read')
+  async undeliveredEmail(@Param('id') id: string, @Query('company_id') companyId: unknown) {
+    const company = uuid(companyId, 'company_id');
+    const invoiceId = uuid(id, 'id');
+    const u = await undeliveredInvoiceEmail(this.tx.get(), company, invoiceId);
+    return {
+      undelivered: u
+        ? {
+            reason: u.reason,
+            action: u.action,
+            issue_id: u.issueId,
+            issue_status: u.issueStatus,
+          }
+        : null,
     };
   }
 

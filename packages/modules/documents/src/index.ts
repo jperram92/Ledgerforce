@@ -7,6 +7,7 @@ export * from './invoice-amounts.ts';
 export * from './invoice-rendition-review.ts';
 export * from './invoice-email-route.ts';
 export * from './invoice-email-recipients.ts';
+export * from './invoice-email-undelivered.ts';
 export * from './pdf.ts';
 export * from './statement-html.ts';
 export * from './adjustment-note-html.ts';

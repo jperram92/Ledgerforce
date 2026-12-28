@@ -9438,3 +9438,72 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - **Consequence:** no migration, no ledger change, goldens none. The API is unchanged; the panel
   covers more cases.
 - ADR: none · Status: accepted (independent security re-review 3 pending)
+
+### DL-1850 — An undelivered invoice email is always on the invoice page; a confirmed email waits for the review's new PDF (T-0508 security re-review 3)
+- **Date:** 2026-12-28 · **Task:** T-0508 · **By:** claude (builder) · **Category:** security
+- **Decision:**
+  - **M-3.** The stored PDF may still be the one that needs review although a person's review
+    already decided to issue the invoice again. Then the invoice email fails with a retryable
+    `NewPdfPendingError` (`NEW_PDF_PENDING`, "the new PDF is not ready yet"), never
+    `REISSUE_NEEDS_REVIEW`. The outbox tries again and the email goes out once the PDF job stores
+    the new PDF, without a person. If the attempts run out, the Sync issue's message names the
+    retry and the invoice page offers it.
+  - **One rule for held emails (L-f, L-g).** `invoicesWithHeldEmail` (AR) decides from the event's
+    state, not the error code. An invoice's email is held when:
+    - no invoice email was delivered; and
+    - an invoice email event failed and has not been handled since (no `outbox_inbox` mark), or a
+      PDF request the email waits for is unhandled.
+
+    So every reason counts: no contact, the PDF needs review, the new PDF is not ready, recipients
+    not approved, the mail server, and failures recorded before error codes existed. An ignored
+    Sync issue does not end the hold.
+  - **The page lists exactly the held emails.** `undeliveredInvoiceEmail` (documents) and
+    `GET /ar/invoices/:id/email/undelivered` (ar.read, no addresses) return the reason and the one
+    action that sends it:
+
+    | Reason | Action |
+    |---|---|
+    | recipients not approved | confirm on the PDF page |
+    | no contact | add one, then retry |
+    | PDF needs review | review it |
+    | new PDF not ready | none while retrying; retry the issue once attempts run out |
+    | PDF job failed | retry its issue |
+    | mail server or other | retry the issue |
+
+    Waiting states (still trying, waiting for the PDF) have no action. The "Invoice email not sent"
+    panel shows the words and a link to the Sync issue, also when no PDF is stored. Reminders stop
+    for exactly the invoices the page lists.
+  - **Issues carried on by a later confirmation** on the PDF page are not listed: the confirmation
+    re-publishes the email, and its own failure is a later issue.
+  - **L-h:** a direct test that a changed-recipient issue is neither shown nor confirmable once
+    the email was delivered.
+  - **L-e:** the parallel-review test starts the second review only after the first holds the
+    lock (a latch).
+  - **L-i:** the lockfile's `postcss` line for `@lwc/style-compiler` is back to 8.5.31.
+- **Property test:**
+  - The invariant is now stated over the page's list: an email that was not delivered is listed
+    with an action other than none, and the invoice is held exactly when it is listed. It is still
+    never sent unapproved after a review and never sent twice.
+  - New steps: mail server failure and renderer failure.
+  - The harness's outbox retries retryable failures up to 3 times before a Sync issue.
+  - The property is not relaxed and its seed is not pinned.
+  - The reviewer's failing seed (-1986900579, path 88) fails at 5f16b994:
+    `.agent/evidence/T-0508/red-secreview3-property-seed.txt`.
+- **Tests changed on purpose:** two tests (N3 and L-d) used a review that "took no email over"
+  after a no-contact failure. Under the one rule that email is held, so the review takes it over
+  with the digest of no recipients. The tests now follow that path and keep their intent: the page
+  offers the email once a contact exists, and one confirmation sends it once.
+- **Why:** T-0508 security re-review 3 (FAIL, M-3 and 5 Low;
+  `.agent/evidence/T-0508/security-review-3.md`). Coordinator: one rule, the page always shows an
+  undelivered invoice email with its reason and the action that sends it.
+- **Alternatives:**
+  - Keep matching error codes and add the missing ones. Rejected: every new failure kind would
+    need another clause, which is how L-f and L-g arose.
+  - Requeue the email from the PDF job when it stores the review's PDF. Rejected: the outbox's own
+    retry does it without new coupling.
+- **Consequence:**
+  - No migration, no ledger change, goldens none.
+  - One new read endpoint (ar.read).
+  - Reminders now also stop for an invoice whose email failed for another reason (for example the
+    mail server or no contact without a review) until it is delivered.
+- ADR: none · Status: accepted (independent security re-review 4 pending)
