@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { createDb, withTenant, type Database } from '@ledgerforce/db';
 import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
 import { entrySeriesFor, SOURCE_TYPES } from '@ledgerforce/ledger';
-import type { Kysely, Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createFirstCompany,
@@ -174,6 +174,21 @@ describe('SS-PLAT-574 createFirstCompany [T-0516]', () => {
     expect(await count(race, 'app.number_series')).toBe(
       Object.keys(SOURCE_TYPES).length + DOCUMENT_NUMBER_SERIES.length,
     );
+  });
+
+  it('security review L-1: outside READ COMMITTED the count could be stale, so it refuses (fail closed)', async () => {
+    const [tenant, owner] = await newTenant('Isolation Co');
+    for (const level of ['repeatable read', 'serializable'] as const)
+      await expect(
+        db
+          .transaction()
+          .setIsolationLevel(level)
+          .execute(async (trx) => {
+            await sql`SELECT set_config('app.tenant_id', ${tenant}, true)`.execute(trx);
+            return createFirstCompany(trx, answers(owner));
+          }),
+      ).rejects.toMatchObject({ code: 'COMPANY_LIMIT_ISOLATION' });
+    expect(await count(tenant, 'app.company')).toBe(0);
   });
 
   it('refuses bad answers and writes nothing', async () => {

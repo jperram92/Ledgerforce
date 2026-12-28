@@ -53,6 +53,7 @@ export type FirstCompanyErrorCode =
   | 'NOT_GST_REGISTERED'
   | 'INVALID_FIRST_BAS_PERIOD'
   | 'COMPANY_LIMIT'
+  | 'COMPANY_LIMIT_ISOLATION'
   | 'IDEMPOTENCY_KEY_REUSED';
 
 /** The first company was refused; nothing was written. */
@@ -285,6 +286,16 @@ export async function createFirstCompany(
   // The same lock the database trigger takes: two requests are ordered here, before any check.
   await sql`SELECT pg_advisory_xact_lock(app.company_limit_lock_key(
               nullif(current_setting('app.tenant_id', true), '')::uuid))`.execute(trx);
+  // The count below sees a company another request committed while this one waited only under
+  // READ COMMITTED; under REPEATABLE READ or SERIALIZABLE its snapshot predates the lock. Refuse
+  // instead of passing a second company (fail closed, security review L-1; the trigger does too).
+  const iso = await sql<{ level: string }>`
+    SELECT current_setting('transaction_isolation') AS level`.execute(trx);
+  if (iso.rows[0]?.level !== 'read committed')
+    fail(
+      'COMPANY_LIMIT_ISOLATION',
+      'a company can be created only in a READ COMMITTED transaction (check the database setting default_transaction_isolation)',
+    );
 
   const prior = await trx
     .selectFrom('app.company_creation')

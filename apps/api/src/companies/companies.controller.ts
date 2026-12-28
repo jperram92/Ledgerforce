@@ -6,6 +6,7 @@ import {
   Get,
   Headers,
   HttpCode,
+  InternalServerErrorException,
   Post,
   Query,
   Res,
@@ -143,6 +144,8 @@ function refusal(e: unknown): never {
   if (e instanceof FirstCompanyError) {
     const body = { error: e.code, message: e.message };
     if (e.code === 'COMPANY_LIMIT') throw new ConflictException(body);
+    // A server setting, not the caller's answers (security review L-1).
+    if (e.code === 'COMPANY_LIMIT_ISOLATION') throw new InternalServerErrorException(body);
     throw new UnprocessableEntityException(body);
   }
   // The database backstop (migration platform_company_limit) when a path skipped the check.

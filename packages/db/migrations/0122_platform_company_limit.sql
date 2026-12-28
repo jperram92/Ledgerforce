@@ -12,7 +12,11 @@
 --    (the same key the create route takes first), then counts the tenant's active companies with a
 --    new statement, so a concurrent insert that committed while it waited is counted. Over the
 --    limit: SQLSTATE 23514 with message COMPANY_LIMIT. The trigger runs as the invoker: under
---    lf_app, RLS shows only the tenant's own rows, which is the set it must count.
+--    lf_app, RLS shows only the tenant's own rows, which is the set it must count. A row that was
+--    already active in the same tenant returns early (it adds none). Outside READ COMMITTED it
+--    refuses with 55000 COMPANY_LIMIT_ISOLATION, because the count's snapshot would be stale
+--    (fails closed; security review L-1, I-3). Tenants already holding several active companies
+--    get a limit row with that number (backfill at the end).
 -- 3. app.company_creation: the replay record of POST /companies (Idempotency-Key, a SHA-256 of the
 --    answers, who). One row per company and per key; lf_app SELECT and INSERT only (never changed).
 -- 4. Permission mirrors (catalogue.ts): settings.company.create is known (app.permission_known) and,
@@ -52,6 +56,18 @@ BEGIN
   IF NEW.status <> 'active' THEN
     RETURN NULL;
   END IF;
+  -- A row that was already active in the same tenant adds no active company (security review
+  -- I-3: an UPDATE naming status, even unchanged, must not trip a tenant already at its number).
+  IF TG_OP = 'UPDATE' AND OLD.status = 'active' AND OLD.tenant_id = NEW.tenant_id THEN
+    RETURN NULL;
+  END IF;
+  -- The count below sees companies committed by others only under READ COMMITTED (a new snapshot
+  -- per statement). Under REPEATABLE READ or SERIALIZABLE the snapshot is older than the lock, so
+  -- the check would pass a second company: refuse instead (fail closed, security review L-1).
+  IF pg_catalog.current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'COMPANY_LIMIT_ISOLATION: a company can be added or reactivated only in a READ COMMITTED transaction'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
   PERFORM pg_catalog.pg_advisory_xact_lock(app.company_limit_lock_key(NEW.tenant_id));
   SELECT l.max_companies INTO lim FROM app.tenant_company_limit l WHERE l.tenant_id = NEW.tenant_id;
   SELECT count(*) INTO n FROM app.company c WHERE c.tenant_id = NEW.tenant_id AND c.status = 'active';
@@ -67,6 +83,27 @@ $$;
 CREATE TRIGGER company_limit
   AFTER INSERT OR UPDATE OF status, tenant_id ON app.company
   FOR EACH ROW EXECUTE FUNCTION app.company_limit_check();
+
+-- Security review I-3: a tenant that already holds several active companies keeps them; it gets a
+-- limit row with its present number so the trigger accepts what it has. The migrator sees the
+-- tenants that are active (policy daily_job_fanout, 0064) or have a slug (slug_lookup, 0014), and
+-- a tenant's companies only with that tenant set locally (FORCE RLS). A tenant visible to neither
+-- (suspended or closed and without a slug) gets no row: its unchanged active rows still pass the
+-- trigger, and a company it reactivates later is counted against one.
+DO $$
+DECLARE
+  t uuid;
+BEGIN
+  FOR t IN SELECT id FROM app.tenant ORDER BY id LOOP
+    PERFORM pg_catalog.set_config('app.tenant_id', t::text, true);
+    INSERT INTO app.tenant_company_limit (tenant_id, max_companies)
+      SELECT t, count(*)::smallint FROM app.company c
+       WHERE c.tenant_id = t AND c.status = 'active'
+      HAVING count(*) > 1;
+  END LOOP;
+  PERFORM pg_catalog.set_config('app.tenant_id', '', true);
+END
+$$;
 
 CREATE TABLE app.company_creation (
   id               uuid        PRIMARY KEY DEFAULT app.uuid_generate_v7(),

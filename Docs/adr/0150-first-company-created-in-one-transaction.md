@@ -75,8 +75,21 @@ Multi-company is Phase 2 (design §8.1), so the first release has exactly one co
    - It is not a column on `app.tenant`, because lf_app holds table-level UPDATE on `app.tenant` and
      could raise its own limit.
    - Phase 2, test fixtures and the T-0507 test raise the limit as the migrator or admin.
-6. **Audit.** The route records one `company.created` audit event with the answers. The audit event
-   and the `app.company_creation` row are written in the same transaction.
+   - The count is only correct under READ COMMITTED, where each statement takes a new snapshot
+     after the lock. Under REPEATABLE READ or SERIALIZABLE the snapshot is older than the lock, so
+     both the route and the trigger refuse instead (`COMPANY_LIMIT_ISOLATION`, SQLSTATE 55000 in
+     the trigger): the check fails closed (security review L-1).
+   - The trigger fires on `UPDATE OF status` even when the value does not change. A row that was
+     already active in the same tenant returns early, because it adds no company. A tenant that
+     already held several active companies before the migration gets a limit row with that number
+     (security review I-3).
+   - A replay is bound to the tenant, the key and the answers, not to the user: another Owner of
+     the tenant who sends the same key and answers gets the same 200. That Owner could create or
+     see the company anyway (security review I-2, accepted).
+6. **Audit.** The route writes one row in `audit.audit_log` with action `POST /companies`,
+   entity_type `company`, the company's id, and the created company's view (ids, names, ABN, fiscal
+   year, basis, frequency, first period, wizard steps) as `after`. A replay writes none. The audit
+   row and the `app.company_creation` row are written in the same transaction.
 7. **The first BAS period.**
    - The Owner chooses the first BAS period LedgerForce prepares. It must start no later than the
      period containing today and no earlier than the first period that overlaps the current fiscal

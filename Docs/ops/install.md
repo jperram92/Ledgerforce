@@ -359,6 +359,10 @@ After the Owner's first sign-in, setup refuses to reissue.
 - The worker runs as `lf_app` only; pg-boss supervision as the schema owner (ADR-0029) does not
   run in this stack yet (open question with the product owner).
 - Bank-detail routes answer 503 until a key service is configured (ADR-0030, T-0108).
+- Running setup again adds any number series a company is missing (T-0516), for the one tenant this
+  install is configured for (`LF_TENANT_SLUG`). A hosted set-up with many tenants needs an upgrade
+  step that does the same for every tenant, as `lf_app` with one tenant transaction each; none
+  exists yet (T-0516 security review I-4).
 
 ## Proving an install (CI)
 
