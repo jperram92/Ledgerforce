@@ -8,7 +8,9 @@ import {
   bankRefusal,
   companyRefusal,
   dayText,
+  earlierStartNote,
   fiscalStart,
+  startsLaterText,
   percentOf,
   REMOVE_REMITTANCE,
   remittanceChoices,
@@ -220,5 +222,34 @@ describe('SS-PLAT-563 one GST basis per company [T-0499, DL-1809]', () => {
     ])
       expect(BASIS_CHANGE_NOTE).toContain(words);
     expect(BASIS_CHANGE_NOTE).not.toMatch(/soon|coming|later release/i);
+  });
+});
+
+describe('SS-PLAT-574 tax settings that start later [T-0516 accounting re-review 2 M3]', () => {
+  it('names the row that starts later', () => {
+    expect(
+      startsLaterText({
+        effective_from: '2027-01-01',
+        gst_basis: 'accrual',
+        bas_frequency: 'quarterly',
+        credit_note_bas: 'net',
+      }),
+    ).toBe('Set from 1 Jan 2027: accrual basis, quarterly BAS. Nothing is in force today.');
+  });
+  it('warns before a save dated before the first settings date, and says the refusal the same way', () => {
+    expect(earlierStartNote('2026-10-01')).toBe(
+      'This makes LedgerForce prepare your BAS from 1 Oct 2026. Do this only if every sale and purchase from that day is entered here. It cannot be undone.',
+    );
+    expect(
+      taxRefusal(
+        new AdminApiError(422, {
+          error: 'EARLIER_START_NEEDS_CONFIRMATION',
+          message: 'This makes LedgerForce prepare your BAS from 2026-10-01. …',
+          first_from: '2027-01-01',
+        }),
+      ),
+    ).toBe(
+      'This makes LedgerForce prepare your BAS from an earlier day than 1 Jan 2027. Do this only if every sale and purchase from that day is entered here. It cannot be undone. Tick the box to confirm, then save again.',
+    );
   });
 });

@@ -236,7 +236,7 @@ export function basNotStarted(d: {
   readonly settings_first_from?: string | null;
 }): string | null {
   if (d.frequency !== null || !d.settings_first_from) return null;
-  return `LedgerForce prepares your BAS from ${dayWords(d.settings_first_from)}, the first BAS period chosen when the company was set up. Lodge any earlier BAS that is still due from your old system.`;
+  return `LedgerForce prepares your BAS from ${dayWords(d.settings_first_from)}, the first BAS period chosen when the company was set up. Lodge any earlier BAS that is still due from your old system. Include any sale or purchase dated before that day that you entered in LedgerForce.`;
 }
 
 /**

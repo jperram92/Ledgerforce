@@ -60,6 +60,7 @@ keep the row and add the date and commit to its Source column.
 | Customers, products and invoices come only from Salesforce (card [T-0522](../../.agent/backlog/T-0522.md)) | Create them in Salesforce | RQ-0270, DL-1827 |
 | A bank statement line cannot be matched to a manual journal already posted (card [T-0526](../../.agent/backlog/T-0526.md)) | Make the entry from the statement line instead | T-0516 |
 | The next invoice number cannot be chosen, only the prefix (card [T-0527](../../.agent/backlog/T-0527.md)) | Use a new prefix | T-0516 |
+| The next financial year is not made or announced before the current one ends; from its first day nothing can be posted in it, including postings made without a user (card [T-0536](../../.agent/backlog/T-0536.md)) | Add the next financial year in Company settings before the current one ends | T-0516 accounting re-review 2 n3, DL-1849 |
 
 ## Queries to run at release
 

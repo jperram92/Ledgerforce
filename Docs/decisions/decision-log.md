@@ -9474,7 +9474,8 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - billing settings;
   - a manual journal posted and approved through the API;
   - a statement line matched to it;
-  - a nil BAS prepared and recorded;
+  - a BAS prepared and recorded (nil at first; since accounting review 1 m7 with figures, see the
+    second amendment);
   - a check that the trial balance is zero.
 
   The only stand-in is the signed-in session, as in every api-db test. T-0518 to T-0520 extend it
@@ -9493,6 +9494,11 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
     line into a matched transaction and asserts that the deposit of the posted journal stays
     unmatched. Reported to the coordinator as a gap needing its own card.
   - "Trial balance zero" is checked as debits equal credits (net balances, 1,000.00 each side).
+- **Amendment 2 (T-0516 accounting review 1 m7, re-review 2, 2026-12-28, DL-1844, DL-1849):** the
+  BAS is no longer nil. The test posts GST journals with the code id from `GET /setup/tax` and checks
+  G1 1,100, 1A 100, G11 220 and 1B 20, the same labels in the recorded snapshot, and the reviewer's
+  account balances. Last month is added as the first period through `PUT /setup/tax`, which now needs
+  `confirm_earlier_start: true` (refused 422 first, as asserted).
 
 ### DL-1827 — Plan for T-0516 accepted; connecting and running Salesforce inbound are release conditions
 - **Date:** 2026-12-27 · **By:** claude (lead, DL-0691) · **Task:** T-0516, T-0518 to T-0522 · **Research:** RQ-0270
@@ -9657,6 +9663,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
      - a period prepared by hand before the first row gets the screen's NO_TAX_SETTINGS text, which now names both causes;
      - documents dated before it post as before (the reviewer's check 4).
      - T-0503's link is not on this branch and could not be checked here; T-0528 covers the BAS warning.
+     - the Tax settings page was missed here; re-review 2 M3 fixed it (DL-1849).
   3. M2. `fiscalYearsToCreate` creates every financial year from the one holding the day before the first BAS period (the opening balance date) to the later of the one holding today and the one holding the period's last day. Property test: 500 runs over start month, frequency, creation day (2020-2035) and both choices; each day in that span lies in exactly one created year.
   4. m1: the basis glosses cover purchases and "or first paid" (ATO, Identify your accounting basis; the reviewer's search extract, page not opened). m2: true now that T-0499 is merged in (single basis; changes after a BAS refused).
   5. m4: NO_PERIOD (engine and database trigger) and the opening-balance refusal say "no financial year of this company covers <day>. Add the financial year in Company settings.", without the company's internal id. Creating the next year automatically, and a warning before the year runs out, are not done (reported).
@@ -9679,3 +9686,16 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - Migration renumbered 0123 (T-0499 took 0122), as the coordinator instructed.
 - Why: the review's findings.
 - ADR: ADR-0150 (Proposed; items 5 and 6 reworded) · Status: accepted (gate 1 security, delegated, DL-0691)
+
+### DL-1849 — T-0516 accounting re-review 2: Tax settings shows a row that starts later and confirms an earlier start; T-0528's rule; next-year card
+- Date: 2026-12-28 · By: claude · Task: T-0516, T-0528, T-0536 · Category: accounting
+- Decision (coordinator's ruling on `.agent/evidence/T-0516/accounting-review-2.md`, FAIL with M3, n1 to n3):
+  1. M3. `GET /setup/tax` also returns `starts_later` (the first row that starts after today, when none is in force) and `first_from` (the first settings date). The Tax settings page says "Set from 1 Jan 2027: accrual basis, quarterly BAS. Nothing is in force today." and fills its form from that row, never "Not set yet." while a row exists.
+  2. M3. A save dated before the first settings date first shows "This makes LedgerForce prepare your BAS from <day>. Do this only if every sale and purchase from that day is entered here. It cannot be undone." and a check box; without it the page refuses to send. `PUT /setup/tax` refuses the same save without `confirm_earlier_start: true` (422 `EARLIER_START_NEEDS_CONFIRMATION`, the message and `first_from`), so no other caller slips past. Chosen over a module-level rule: the module's own callers (set-up, tests, T-0499's corrections) already decide the date themselves; the risk is a person choosing a month in a form or an API client.
+  3. Sweep of every reader of tax settings that asks for the row in force today: RQ-0270 Finding 4, correction 2. Only `GET /setup/tax` gave a wrong answer.
+  4. n1. The BAS screen's "not started" text and the set-up note add that a sale or purchase dated before the first period but entered in LedgerForce belongs in the BAS lodged from the old system.
+  5. n2. T-0528's rule is the reviewer's: warn for every BAS period that starts on or before the opening balance date; without an opening balance, for every period that starts before the first posted entry, in words that allow for a business with no sales yet. Card AC-1, AC-2, AC-4 and SS-PLAT-584 corrected.
+  6. n3. New card T-0536 (the next financial year is made or announced before the year ends) and a known-limits row in `Docs/process/release-conditions.md`. Not a release condition (the reviewer: nothing wrong is posted and the refusal says what to do).
+  7. DL-1822 no longer says "nil BAS" (second amendment).
+- Why: a company whose first period is the next one saw an empty Tax settings page and could move the start of its BAS earlier by accident, which understates that BAS without warning (M1 again).
+- ADR: ADR-0150 item 7 amended · Status: accepted (gate 1 accounting, delegated, DL-0263); accounting re-review 3 pending

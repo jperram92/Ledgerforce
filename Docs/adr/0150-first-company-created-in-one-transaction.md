@@ -100,8 +100,15 @@ Multi-company is Phase 2 (design §8.1), so the first release has exactly one co
      periods lodged elsewhere.
    - A row that starts later than today works until then:
      - wizard step 3 is complete;
-     - the BAS screen says when preparing starts;
+     - the BAS screen says when preparing starts, and that sales and purchases dated before that
+       day which were entered in LedgerForce go into the BAS lodged from the old system;
+     - the Tax settings page shows the row ("Set from <day>: …") and fills its form from it
+       (re-review 2 M3, DL-1849);
      - documents dated before it post as before.
+   - A save in Tax settings dated before the first settings date moves the start of LedgerForce's
+     BAS earlier and cannot be undone. The page says so and asks for a confirmation, and `PUT
+     /setup/tax` refuses it without `confirm_earlier_start: true` (`EARLIER_START_NEEDS_CONFIRMATION`,
+     422), so no caller slips past (DL-1849).
    - Every financial year the period touches is created, from the day before it starts (the opening
      balance date).
    - The BAS warning for a period that is not complete in LedgerForce is T-0528.

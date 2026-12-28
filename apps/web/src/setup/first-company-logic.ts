@@ -85,7 +85,7 @@ const UNIT: Record<BasFrequency, string> = {
 /** What to do otherwise (M1), and that earlier periods are lodged outside LedgerForce (m3). */
 export function firstPeriodNote(frequency: BasFrequency): string {
   const u = UNIT[frequency];
-  return `If sales or purchases of this ${u} are only in your old system, choose the next ${u} and lodge this one from the old system. LedgerForce does not prepare or list earlier periods: lodge any that are still due outside LedgerForce.`;
+  return `If sales or purchases of this ${u} are only in your old system, choose the next ${u} and lodge this one from the old system. LedgerForce does not prepare or list earlier periods: lodge any that are still due outside LedgerForce. When you lodge those from the old system, include any sale or purchase dated before the first period that you entered in LedgerForce.`;
 }
 
 const MONTHS = [

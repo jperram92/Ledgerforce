@@ -298,6 +298,186 @@
       "provider": "unknown",
       "timestamp": "2026-12-28T02:18:15.626Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-105503-SS-PLAT-574-bas-first-period-not-started-1440.png",
+      "test": "web/bas-default-period.spec.ts › T-0516 the first BAS period has not started › SS-PLAT-574 the BAS screen says when LedgerForce starts preparing and prepares nothing @ 1440 [T-0516 accounting review 1 M1]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:03.814Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-105506-SS-PLAT-574-bas-first-period-not-started-390.png",
+      "test": "web/bas-default-period.spec.ts › T-0516 the first BAS period has not started › SS-PLAT-574 the BAS screen says when LedgerForce starts preparing and prepares nothing @ 390 [T-0516 accounting review 1 M1]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:06.713Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-105520-SS-PLAT-574-tax-starts-later-1440.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 1440 [T-0516 accounting re-review 2 M3]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:20.787Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-105521-SS-PLAT-574-tax-earlier-start-asks-1440.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 1440 [T-0516 accounting re-review 2 M3]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:21.899Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-105524-SS-PLAT-574-tax-starts-later-390.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 390 [T-0516 accounting re-review 2 M3]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:24.829Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-105525-SS-PLAT-574-tax-earlier-start-asks-390.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 390 [T-0516 accounting re-review 2 M3]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:25.788Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-105542-SS-PLAT-576-first-company-missing-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:42.865Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-105543-SS-PLAT-576-first-company-form-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:43.701Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-105544-SS-PLAT-576-first-company-created-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:44.402Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-105545-SS-PLAT-576-first-company-missing-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:45.197Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-105545-SS-PLAT-576-first-company-form-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:45.948Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-105546-SS-PLAT-576-first-company-created-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:46.657Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-105547-SS-PLAT-576-first-company-not-owner-1440.png",
+      "test": "SS-PLAT-576 real API: an accountant sees that the owner has not set up the company yet [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:47.808Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-110243-SS-PLAT-576-first-company-missing-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:02:43.388Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-110244-SS-PLAT-576-first-company-form-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:02:44.710Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-110246-SS-PLAT-576-first-company-created-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:02:46.094Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-110248-SS-PLAT-576-first-company-missing-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:02:48.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-110249-SS-PLAT-576-first-company-form-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:02:49.466Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-110250-SS-PLAT-576-first-company-created-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:02:50.777Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-110253-SS-PLAT-576-first-company-not-owner-1440.png",
+      "test": "SS-PLAT-576 real API: an accountant sees that the owner has not set up the company yet [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:02:53.318Z",
+      "result": "passed"
     }
   ]
 }
