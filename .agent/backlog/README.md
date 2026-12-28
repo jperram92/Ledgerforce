@@ -472,3 +472,4 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0525](T-0525.md) | Salesforce write-back: no open database transaction during the call to Salesforce | MVP | todo | T-0518 | UC-01, UC-12 | 0 |
 | [T-0521](T-0521.md) | Businesses not registered for GST | MVP | todo | — | UC-11 | 0 |
 | [T-0522](T-0522.md) | Customers, products and invoices entered by hand | MVP | todo | — | UC-01 | 0 |
+| [T-0523](T-0523.md) | verify.sh finishes well inside the 45-minute CI limit without running fewer checks | MVP | todo | — | — | 0 |
