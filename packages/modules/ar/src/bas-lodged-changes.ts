@@ -54,11 +54,10 @@ export type LodgedChangeErrorCode =
   | 'INVALID_ANSWER';
 
 export class LodgedChangeError extends Error {
-  constructor(
-    readonly code: LodgedChangeErrorCode,
-    message: string,
-  ) {
+  readonly code: LodgedChangeErrorCode;
+  constructor(code: LodgedChangeErrorCode, message: string) {
     super(message);
+    this.code = code;
     this.name = 'LodgedChangeError';
   }
 }
@@ -162,6 +161,12 @@ async function basisOf(trx: Trx, companyId: string, l: LodgementRow): Promise<Gs
       SELECT basis FROM app.bas_lodgement_input_set WHERE lodgement_id = ${l.id}::uuid`.execute(trx)
   ).rows[0];
   if (stored) return stored.basis;
+  // T-0499: one basis per company; the recording trigger stores it on the lodgement.
+  const recorded = (
+    await sql<{ basis: GstBasis | null }>`
+      SELECT gst_basis AS basis FROM app.bas_lodgement WHERE id = ${l.id}::uuid`.execute(trx)
+  ).rows[0];
+  if (recorded?.basis) return recorded.basis;
   try {
     return (await basisForPeriod(trx, { companyId, from: l.from, to: l.to })).basis;
   } catch (e) {
@@ -263,9 +268,12 @@ export async function includedItemsOf(
         UNION ALL
         SELECT n.lodgement_id, n.source_lodgement_id, n.kind || ':' || n.input_id::text
           FROM app.bas_lodgement_input n
-          JOIN app.bas_lodgement_record_effective e
-            ON e.tenant_id = n.tenant_id AND e.lodgement_id = n.lodgement_id AND e.version = 0
-         WHERE n.company_id = ${companyId}::uuid AND n.source_lodgement_id IS NOT NULL) x
+         WHERE n.company_id = ${companyId}::uuid AND n.source_lodgement_id IS NOT NULL
+           -- The record made at lodgement is the effective one (or not stored yet, while the
+           -- lodgement is being recorded): no statement has replaced it.
+           AND NOT EXISTS (SELECT 1 FROM app.bas_lodgement_record_effective e
+                            WHERE e.tenant_id = n.tenant_id AND e.lodgement_id = n.lodgement_id
+                              AND e.version > 0)) x
         JOIN app.bas_lodgement_effective o ON o.id = x.lodgement_id
        WHERE TRUE
              ${q.sourceLodgementId ? sql`AND x.source_lodgement_id = ${q.sourceLodgementId.toLowerCase()}::uuid` : sql``}

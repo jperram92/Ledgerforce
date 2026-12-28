@@ -39,6 +39,7 @@ import {
 } from '@ledgerforce/ledger/golden';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { basLabels, setTaxSettings, taxCodeIdOn, type GstBasis } from '@ledgerforce/tax';
+import { Money } from '@ledgerforce/shared/money';
 import { Decimal } from 'decimal.js';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -575,7 +576,13 @@ describe('SS-PLAT-569: each change is answered once: included in a later BAS, or
           kind: 'revision',
           claimed: [],
           checked: [],
-          labels: { ...today },
+          // As entered on the form: dollars and cents.
+          labels: Object.fromEntries(
+            Object.entries(today).map(([l, v]) => [
+              l,
+              Money.of(v, 'AUD').toNumericString().slice(0, -2),
+            ]),
+          ),
           revisedOn: '2026-12-01',
           lodgedWithAto: true,
           reason: 'Revised with the ATO for the August decrease',

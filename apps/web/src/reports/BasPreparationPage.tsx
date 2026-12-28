@@ -344,6 +344,8 @@ const LODGED_TITLES: Record<LodgedBasWarning['code'], string> = {
   DECREASE_CLAIM_COUNT: 'Not claimed exactly once: check the claim count',
   LABEL_CORRECTION_UNCHECKED: 'A label correction LedgerForce cannot check',
   STATEMENT_LABELS_INCOMPLETE: 'Enter 1A and 1B as lodged',
+  // T-0465 (ADR-0140 A12, DL-1798).
+  LODGED_PERIOD_CHANGED: 'A lodged BAS period changed after it was recorded',
 };
 
 function ConfirmForm({

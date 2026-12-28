@@ -26,6 +26,7 @@ import {
 } from '@ledgerforce/tax';
 import { closeBasRecordingFence } from '@ledgerforce/ledger';
 import { sql, type Transaction } from 'kysely';
+import { pendingIncludedInputs } from './bas-lodged-changes.ts';
 import { insertLodgementStatement } from './bas-lodged-statement.ts';
 import { lodgedBasSnapshot, type LodgedBasSnapshot } from './bas-snapshot-read.ts';
 import {
@@ -156,7 +157,12 @@ async function insertSnapshot(
  */
 export async function recordLodgedBas(trx: Trx, c: RecordBasLodgement): Promise<LodgedBas> {
   const companyId = c.companyId.toLowerCase();
-  const lodgement = await recordBasLodgement(trx, c);
+  // T-0465 (ADR-0140 A12, condition c): the changes of earlier lodged periods answered as
+  // included in this BAS are stored once with its inputs, under the recording fence.
+  const lodgement = await recordBasLodgement(trx, {
+    ...c,
+    includedInputs: (t) => pendingIncludedInputs(t, { companyId, from: c.from, to: c.to }),
+  });
   const q = { companyId, from: lodgement.from, to: lodgement.to };
   if (lodgement.replayed) {
     const again = await prepareSingleSupplyBas(trx, q);

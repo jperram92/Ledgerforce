@@ -48,6 +48,7 @@ import {
   type IncludedCorrection,
   type LodgedBasSnapshot,
 } from './bas-snapshot-read.ts';
+import { includedItemsOf, lodgedPeriodChanges } from './bas-lodged-changes.ts';
 import { ADJUSTMENT_NOTE_REQUIRED_OVER, claimCountsOf, notesHeldOn } from './single-supply-bas.ts';
 
 type Trx = Transaction<Database>;
@@ -85,6 +86,13 @@ export interface RecordLodgedBasStatement {
   readonly corrections?: readonly CorrectionInput[];
   /** Re-review 2 R4, revision only: checked as the latest revision the ATO holds. */
   readonly latestConfirmed?: boolean;
+  /**
+   * T-0465 (ADR-0140 A12, T-0464 re-review 3 condition b): the changes of earlier lodged periods
+   * this BAS as lodged included (`entry:<id>` / `allocation:<id>`, a change listed on that
+   * period). Left out: the ones the current record includes are kept, whatever the kind, so a
+   * statement never drops them by not sending them. An empty list: it included none.
+   */
+  readonly includedChanges?: readonly { sourceLodgementId: string; key: string }[];
   readonly recordedBy?: string;
 }
 
@@ -323,6 +331,16 @@ export async function lodgedBasCorrectionSources(
 export async function recordLodgedBasStatement(
   trx: Trx,
   c: RecordLodgedBasStatement,
+): Promise<
+  LodgedBasSnapshot & { readonly replayed: boolean; readonly statementId: string | null }
+> {
+  const done = await recordStatement(trx, c);
+  return { ...done, statementId: done.version > 0 ? done.snapshotId : null };
+}
+
+async function recordStatement(
+  trx: Trx,
+  c: RecordLodgedBasStatement,
 ): Promise<LodgedBasSnapshot & { readonly replayed: boolean }> {
   const companyId = c.companyId.toLowerCase();
   if (!KINDS.includes(c.kind))
@@ -465,7 +483,12 @@ export async function recordLodgedBasStatement(
     ];
   });
 
-  const corrections = await correctionsOf(trx, companyId, l, c, previous);
+  const corrections = [
+    ...(await correctionsOf(trx, companyId, l, c, previous)).filter(
+      (x) => x.kind === 'labels' || x.kind === 'double_claim',
+    ),
+    ...(await includedChangesOf(trx, companyId, l, c)),
+  ];
   const correctionsKey = (cs: readonly (IncludedCorrection | CorrectionInput)[]) =>
     cs
       .map((x) => `${x.sourceLodgementId}:${correctionKey(x)}:${'amount' in x ? x.amount : ''}`)
@@ -611,6 +634,69 @@ export async function insertLodgementStatement(
               ${'amount' in x ? x.amount : null}::numeric)`.execute(trx);
   }
   return id;
+}
+
+/**
+ * T-0465 (ADR-0140 A12): the changes of earlier lodged periods a statement includes, checked: each
+ * names an earlier lodged BAS and a change listed on its period (`lodgedPeriodChanges`) that no
+ * other BAS's record includes. Not given: those the current record includes (condition b).
+ */
+async function includedChangesOf(
+  trx: Trx,
+  companyId: string,
+  l: { id: string; period_from: string },
+  c: RecordLodgedBasStatement,
+): Promise<IncludedCorrection[]> {
+  if (c.includedChanges === undefined) {
+    return (await includedItemsOf(trx, companyId, { lodgementId: l.id })).map((i) => {
+      const [kind, id = ''] = i.key.split(':') as ['entry' | 'allocation', string];
+      return { kind, sourceLodgementId: i.sourceLodgementId, sourceId: id };
+    });
+  }
+  if (!Array.isArray(c.includedChanges) || c.includedChanges.length > 200) {
+    return fail('INVALID_STATEMENT', 'included changes must be a list of at most 200');
+  }
+  const out: IncludedCorrection[] = [];
+  const seen = new Set<string>();
+  for (const x of c.includedChanges) {
+    const sourceLodgementId =
+      typeof x.sourceLodgementId === 'string' ? x.sourceLodgementId.toLowerCase() : '';
+    const key = typeof x.key === 'string' ? x.key.toLowerCase() : '';
+    const m = /^(entry|allocation):([0-9a-f-]{36})$/.exec(key);
+    const source = /^[0-9a-f-]{36}$/.test(sourceLodgementId)
+      ? (
+          await sql<{ id: string; period_to: string }>`
+            SELECT id::text, to_char(period_to, 'YYYY-MM-DD') AS period_to
+              FROM app.bas_lodgement_effective
+             WHERE company_id = ${companyId}::uuid AND id = ${sourceLodgementId}::uuid`.execute(trx)
+        ).rows[0]
+      : undefined;
+    if (!m || !source || source.id === l.id || source.period_to >= l.period_from) {
+      return fail(
+        'INVALID_STATEMENT',
+        'an included change names an earlier lodged BAS and one of its changes (entry:<id> or allocation:<id>)',
+      );
+    }
+    const view = await lodgedPeriodChanges(trx, { companyId, lodgementId: source.id });
+    const change = view?.changes.find((ch) => ch.key === key);
+    if (!change) {
+      return fail('NOT_A_CANDIDATE', `${key} is not a change of the earlier BAS's period`);
+    }
+    if (change.includedIn.some((id) => id !== l.id)) {
+      return fail(
+        'INVALID_STATEMENT',
+        `${key} is included in another lodged BAS's record: a change is included once`,
+      );
+    }
+    if (seen.has(`${source.id}|${key}`)) fail('INVALID_STATEMENT', 'name each change once');
+    seen.add(`${source.id}|${key}`);
+    out.push({
+      kind: m[1] as 'entry' | 'allocation',
+      sourceLodgementId: source.id,
+      sourceId: m[2] ?? '',
+    });
+  }
+  return out;
 }
 
 /**

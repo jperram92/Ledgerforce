@@ -91,6 +91,15 @@ import {
   uncoveredRanges,
   type BasFrequencySetting,
 } from './bas-coverage.ts';
+import {
+  includedLabelMoves,
+  lodgedPeriodChanges,
+  pendingIncludedChanges,
+  recordedIncludedChanges,
+  type IncludedChange,
+  type LodgedPeriodChange,
+  type LodgedPeriodChanges,
+} from './bas-lodged-changes.ts';
 import { lodgedBasSnapshot, type LodgedBasSnapshot } from './bas-snapshot-read.ts';
 import { singleSupplyContract } from './single-supply.ts';
 import { finalInvoiceOf } from './single-supply-final.ts';
@@ -296,6 +305,17 @@ export interface GstReconciliation {
    * They are in the control movement but not in 1A. Zero on the cash basis (accruals-only lines).
    */
   readonly adjustment1B: string;
+  /**
+   * T-0465 (ADR-0140 A12): GST payable (Δ1A − Δ1B) of the changes of earlier lodged periods this
+   * BAS includes. Their 1A moves are in `reported1A`, their GST-ADJ debits in `adjustment1B`, and
+   * both are added to `controlAfterMoves`, as for a carried-in decrease.
+   */
+  readonly includedChangesTax: string;
+  /**
+   * T-0465: on a lodged BAS, the GST payable of every change to its period since its record
+   * (today's figures less what was lodged, by change); nought otherwise.
+   */
+  readonly changesSinceLodgement: string;
   /** reported1A − adjustment1B − controlAfterMoves: differences R6 does not explain. */
   readonly unexplained: string;
   readonly moved: readonly MovedDecrease[];
@@ -383,6 +403,8 @@ export const LODGED_BAS_WARNING_CODES = [
   // T-0464 re-review 3 (ADR-0140 A13, DL-1836).
   'DECREASE_CLAIM_COUNT',
   'LABEL_CORRECTION_UNCHECKED',
+  // T-0465 (ADR-0140 A12, DL-1798).
+  'LODGED_PERIOD_CHANGED',
   'STATEMENT_LABELS_INCOMPLETE',
 ] as const;
 export type LodgedBasWarningCode = (typeof LODGED_BAS_WARNING_CODES)[number];
@@ -464,6 +486,33 @@ export interface SingleSupplyBasPreparation extends PreparedBas {
   readonly waitingForNotesTotal: MissingAdjustmentNotesTotal;
   /** `WAITING_NOTICE_CASH` on the cash basis when the list is not empty; else null. */
   readonly waitingNotice: string | null;
+  /**
+   * T-0465 (ADR-0140 A12): for a lodged BAS, what its effective record holds and the changes to
+   * its period since; null when the period is not lodged.
+   */
+  readonly lodgedPeriod: LodgedPeriod | null;
+  /**
+   * T-0465: changes of earlier lodged periods this BAS includes (answered `included_later` naming
+   * it, or stored in its record once lodged); their labels are in `reportedRaw`.
+   */
+  readonly includedChanges: readonly IncludedChange[];
+}
+
+/** T-0465 (ADR-0140 A12): a lodged period, what was lodged and what changed since. */
+export interface LodgedPeriod {
+  readonly lodgementId: string;
+  /** `snapshot`: the record made at lodgement; `statement`: a statement; `none`: no labels kept. */
+  readonly labelsFrom: 'snapshot' | 'statement' | 'none';
+  readonly labelForm: 'raw' | 'presented' | null;
+  /** What was lodged (the effective record's labels), never today's preparation. */
+  readonly labels: Readonly<Record<string, string>> | null;
+  /** `inputs`: by what the record included; `time`: an older record, may list too much. */
+  readonly identifiedBy: 'inputs' | 'time';
+  readonly changes: readonly LodgedPeriodChange[];
+  /** GST payable of all the changes (Δ1A − Δ1B). */
+  readonly gstChange: string;
+  /** The effective record is a revision whose labels equal today's: offered, never applied. */
+  readonly revisedMatchesToday: { readonly statementId: string } | null;
 }
 
 const AS_AT_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -1745,10 +1794,27 @@ export async function prepareSingleSupplyBas(
     byPeriod.set(k, g);
   }
   const carriedInLabels = await entryLabels(trx, companyId, bas.basis, [...byPeriod.values()]);
+  // T-0465 (ADR-0140 A12, plan 4a): changes of earlier lodged periods answered as included in
+  // this BAS (or stored in its record) are added here, once, by `includedLabelMoves`.
+  const includedChanges = lodgement
+    ? await recordedIncludedChanges(trx, { companyId, lodgementId: lodgement.lodgementId })
+    : await pendingIncludedChanges(trx, { companyId, from, to });
+  const includedLabels = Object.fromEntries(
+    BAS_LABELS.map((l) => [
+      l,
+      includedChanges.reduce((t, c) => t.plus(c.labels[l]), new Decimal(0)),
+    ]),
+  ) as Record<BasLabel, Decimal>;
   const reportedRaw = Object.fromEntries(
     BAS_LABELS.map((l) => [
       l,
-      numeric(new Decimal(bas.raw[l]).minus(excludedLabels[l]).plus(carriedInLabels[l]).toString()),
+      numeric(
+        new Decimal(bas.raw[l])
+          .minus(excludedLabels[l])
+          .plus(carriedInLabels[l])
+          .plus(includedLabels[l])
+          .toString(),
+      ),
     ]),
   ) as Record<BasLabel, string>;
   const { labels, moves } = presentBas(reportedRaw);
@@ -1854,9 +1920,23 @@ export async function prepareSingleSupplyBas(
       )
     ).rows[0]?.movement ?? '0',
   );
+  // T-0465: the included changes' GST-ADJ debits (1B, accruals) by their own periods.
+  const includedByPeriod = new Map<string, { from: string; to: string; entryIds: string[] }>();
+  for (const c of includedChanges) {
+    if (!c.key.startsWith('entry:')) continue;
+    const k = `${c.sourceFrom}..${c.sourceTo}`;
+    const g = includedByPeriod.get(k) ?? { from: c.sourceFrom, to: c.sourceTo, entryIds: [] };
+    g.entryIds.push(c.key.slice('entry:'.length));
+    includedByPeriod.set(k, g);
+  }
+  const includedAdjustment1B = await gstAdjustment1B(trx, companyId, bas.basis, [
+    ...includedByPeriod.values(),
+  ]);
   const controlAfterMoves = gstControl
     .plus(excludedTotal.decreaseTax)
-    .minus(carriedInTotal.decreaseTax);
+    .minus(carriedInTotal.decreaseTax)
+    .plus(includedLabels['1A'])
+    .minus(includedAdjustment1B);
   // T-0456 (DL-1750): GST-ADJ decreases of GST collected are at 1B, not in 1A, but in the control.
   const adjustment1B = (
     await gstAdjustment1B(trx, companyId, bas.basis, [{ from, to, entryIds: null }])
@@ -1866,7 +1946,19 @@ export async function prepareSingleSupplyBas(
         { from, to, entryIds: excluded.map((m) => m.entryId) },
       ]),
     )
-    .plus(await gstAdjustment1B(trx, companyId, bas.basis, [...byPeriod.values()]));
+    .plus(await gstAdjustment1B(trx, companyId, bas.basis, [...byPeriod.values()]))
+    .plus(includedAdjustment1B);
+  // T-0465 (ADR-0140 A12): the lodged period's own changes, and those of earlier lodged periods.
+  const own = lodgement
+    ? await lodgedPeriodChanges(trx, { companyId, lodgementId: lodgement.lodgementId })
+    : null;
+  const gstChange = (own?.changes ?? []).reduce((t, c) => t.plus(c.gst), new Decimal(0));
+  const lodgedPeriod =
+    lodgement && own
+      ? lodgedPeriodOf(lodgement.lodgementId, snapshot, own, labels, gstChange)
+      : null;
+  for (const w of await lodgedPeriodWarnings(trx, { companyId, from, own }))
+    lodgedBasWarnings.push(w);
   const gstReconciliation: GstReconciliation = {
     gstControl: numeric(gstControl.toString()),
     excludedTax: excludedTotal.decreaseTax,
@@ -1874,6 +1966,10 @@ export async function prepareSingleSupplyBas(
     controlAfterMoves: numeric(controlAfterMoves.toString()),
     reported1A: reportedRaw['1A'],
     adjustment1B: numeric(adjustment1B.toString()),
+    includedChangesTax: numeric(
+      includedChanges.reduce((t, c) => t.plus(c.gst), new Decimal(0)).toString(),
+    ),
+    changesSinceLodgement: numeric(gstChange.toString()),
     unexplained: numeric(
       new Decimal(reportedRaw['1A']).minus(adjustment1B).minus(controlAfterMoves).toString(),
     ),
@@ -1957,7 +2053,129 @@ export async function prepareSingleSupplyBas(
     waitingForNotes,
     waitingForNotesTotal: totalsOf(waitingForNotes),
     waitingNotice: bas.basis === 'cash' && waitingForNotes.length > 0 ? WAITING_NOTICE_CASH : null,
+    lodgedPeriod,
+    includedChanges,
   };
+}
+
+/** T-0465 (ADR-0140 A12): what the lodged period's record holds, and its changes. */
+function lodgedPeriodOf(
+  lodgementId: string,
+  snapshot: LodgedBasSnapshot | null,
+  own: LodgedPeriodChanges,
+  today: Readonly<Record<string, string>>,
+  gstChange: Decimal,
+): LodgedPeriod {
+  const statement = snapshot !== null && snapshot.version > 0;
+  const kept = snapshot?.labels ?? null;
+  // Point 4: a revision equal to today's figures is offered for answering, never applied.
+  const matches =
+    snapshot?.origin === 'revision' &&
+    snapshot.labelForm === 'presented' &&
+    kept !== null &&
+    Object.keys(kept).length > 0 &&
+    Object.entries(kept).every(([l, v]) => new Decimal(v).equals(today[l] ?? '0'));
+  return {
+    lodgementId,
+    labelsFrom: kept === null ? 'none' : statement ? 'statement' : 'snapshot',
+    labelForm: snapshot?.labelForm ?? null,
+    labels: kept,
+    identifiedBy: own.identifiedBy,
+    changes: own.changes,
+    gstChange: numeric(gstChange.toString()),
+    revisedMatchesToday: matches && snapshot ? { statementId: snapshot.snapshotId } : null,
+  };
+}
+
+/**
+ * T-0465 (ADR-0140 A12, RQ-0268, DL-1798): LODGED_PERIOD_CHANGED. On a lodged BAS whose period
+ * changed since its record, and on each BAS not yet lodged after it, once per lodged period, while
+ * a change is not dealt with exactly once (the count rule of DL-1836: included by one lodged
+ * record, or answered). It states the facts (the changes, GST over- or under-paid, as visibly in
+ * either direction; a BAS that left an included change out; a change included more than once)
+ * and the next step. Whether a later BAS can carry it is the ATO's rule (RQ-0257): ask the agent.
+ */
+async function lodgedPeriodWarnings(
+  trx: Trx,
+  q: { companyId: string; from: string; own: LodgedPeriodChanges | null },
+): Promise<LodgedBasWarning[]> {
+  const periods: LodgedPeriodChanges[] = [];
+  if (q.own) periods.push(q.own);
+  else {
+    const earlier = (
+      await sql<{ id: string }>`
+        SELECT id::text FROM app.bas_lodgement_effective
+         WHERE company_id = ${q.companyId}::uuid AND period_to < ${q.from}::date
+         ORDER BY period_from`.execute(trx)
+    ).rows;
+    for (const e of earlier) {
+      const v = await lodgedPeriodChanges(trx, { companyId: q.companyId, lodgementId: e.id });
+      if (v) periods.push(v);
+    }
+  }
+  const out: LodgedBasWarning[] = [];
+  for (const v of periods) {
+    const open = v.changes.filter((c) => c.needsAnswer);
+    if (open.length === 0) continue;
+    const mine = q.own !== null;
+    const that = mine ? 'this BAS' : `the BAS for ${span(v.from, v.to)}`;
+    const gst = open.reduce((t, c) => t.plus(c.gst), new Decimal(0));
+    const n = open.length;
+    const named = open
+      .slice(0, LISTED_MAX)
+      .map(
+        (c) =>
+          `${c.entryNo ?? (c.kind === 'allocation' ? 'an allocation' : 'an entry')} dated ${day(c.date)} ` +
+          `(GST ${c.gst.startsWith('-') ? '-' : ''}${dollars(new Decimal(c.gst).abs())})`,
+      )
+      .join(', ');
+    const direction = gst.isZero()
+      ? 'The GST payable is unchanged in all.'
+      : gst.isNegative()
+        ? `GST is over-paid by ${dollars(gst.negated())} on ${that} as lodged (a credit error).`
+        : `GST is under-paid by ${dollars(gst)} on ${that} as lodged (a debit error).`;
+    const leftOut = open
+      .filter((c) => c.answer?.leftOut === true && c.answer.laterFrom && c.answer.laterTo)
+      .map(
+        (c) =>
+          ` The BAS for ${span(c.answer?.laterFrom ?? '', c.answer?.laterTo ?? '')} was recorded as ` +
+          'lodged and left it out, although it was answered as included there.',
+      );
+    const twice = open
+      .filter((c) => c.count >= 2)
+      .map(
+        (c) =>
+          ` ${c.entryNo ?? c.key} is dealt with ${c.count === 2 ? 'twice' : `${String(c.count)} times`} ` +
+          '(included by more than one lodged record, or included and revised): it is corrected once only; ' +
+          "take it out of the other records (correct those BASs' records) or revise the BAS that included it twice.",
+      );
+    const time =
+      v.identifiedBy === 'time'
+        ? ' That lodgement was recorded before LedgerForce stored what it included, so the changes ' +
+          'are found by the time they were recorded: the list may list too much (never too little); ' +
+          'check each against the BAS as lodged.'
+        : '';
+    out.push({
+      code: 'LODGED_PERIOD_CHANGED',
+      message:
+        `${n === 1 ? '1 change' : `${String(n)} changes`} to the period of ${that} since it was ` +
+        `recorded as lodged ${n === 1 ? 'is' : 'are'} not dealt with: ${named}` +
+        (n > LISTED_MAX ? ` and ${String(n - LISTED_MAX)} more` : '') +
+        `. ${direction}${leftOut.join('')}${twice.join('')}${time} Next step: ask your registered ` +
+        (mine
+          ? 'tax or BAS agent whether a later BAS can carry it or this one must be revised, then ' +
+            'answer each change on this page: included in a named later BAS not yet lodged, or ' +
+            'this BAS revised (record the revision first).'
+          : 'tax or BAS agent whether this BAS can carry it or the earlier one must be revised, ' +
+            `then answer each change on the page of ${that}.`),
+      from: mine ? null : v.from,
+      to: mine ? null : v.to,
+      decreases: [],
+      periods: [],
+      ...totalsOf([]),
+    });
+  }
+  return out;
 }
 
 /** Re-review 2 R1, m3, R4: the GST difference of the labels entered as lodged, and both remedies. */

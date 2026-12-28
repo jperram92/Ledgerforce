@@ -385,7 +385,9 @@ export interface LodgedBasWarning extends DecreaseTotals {
     // T-0464 re-review 3 (ADR-0140 A13), headings re-review 4 u2.
     | 'DECREASE_CLAIM_COUNT'
     | 'LABEL_CORRECTION_UNCHECKED'
-    | 'STATEMENT_LABELS_INCOMPLETE';
+    | 'STATEMENT_LABELS_INCOMPLETE'
+    // T-0465 (ADR-0140 A12, DL-1798).
+    | 'LODGED_PERIOD_CHANGED';
   message: string;
   from: string | null;
   to: string | null;
