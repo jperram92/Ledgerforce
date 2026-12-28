@@ -188,6 +188,10 @@ function SalesforceSteps({ id }: { id: string }) {
       <p className="admin-note" id={id}>
         In Salesforce Setup
       </p>
+      <p className="admin-note">
+        The names below are those of Salesforce’s documentation; names can differ slightly between
+        orgs and Salesforce releases.
+      </p>
       <ol aria-labelledby={id}>
         <li>
           In Setup, type <strong>External Client App Manager</strong> in Quick Find and open it.

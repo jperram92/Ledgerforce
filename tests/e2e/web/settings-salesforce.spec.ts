@@ -27,6 +27,7 @@ const USER = 'integration@harbour.example';
 // Key-shaped test values are built at run time.
 const CONSUMER_KEY = ['3MVG9', 'x'.repeat(8), 'K7Q2'].join('');
 const FINGERPRINT = 'ab'.repeat(32);
+const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date());
 const PEM = [
   '-----BEGIN CERTIFICATE-----',
   'TUlJQ2VydGlmaWNhdGU=',
@@ -253,13 +254,16 @@ async function fakeApi(page: Page, who: Who): Promise<Fake> {
               "invoice_from may not be before 2026-07-01, the start of the company's tax settings.",
           });
         // Security review 1 L3 (DL-1855): an earlier day than the one in force is confirmed by name.
-        const inForce = f.billing.invoice_from ?? (f.connection ? '2026-12-28' : null);
-        if (inForce !== null && from < inForce && body['confirm_invoice_from'] !== from)
+        // Never connected and nothing saved: today (coordinator review of 9c3d27c6).
+        const inForce = f.billing.invoice_from ?? (f.connection ? '2026-12-28' : TODAY);
+        if (from < inForce && body['confirm_invoice_from'] !== from)
           return send(route, 409, {
             error: 'INVOICE_FROM_EARLIER',
             day: from,
             in_force: inForce,
-            message: `Deals won from 1 July 2026 on will be drafted as invoices, including deals won before 28 Dec 2026, the day in force now. Confirm 1 July 2026 to go ahead.`,
+            message: f.connection
+              ? 'Deals won from 1 July 2026 on will be drafted as invoices, including deals won before 28 Dec 2026, the day in force now. Confirm 1 July 2026 to go ahead.'
+              : 'Deals won from 1 July 2026 on will be drafted as invoices once Salesforce is connected, including deals won before today. Confirm 1 July 2026 to go ahead.',
           });
         f.billing = {
           invoice_trigger: String(body['invoice_trigger']),
@@ -487,6 +491,36 @@ test('SS-PLAT-579: an expiring certificate is warned about; another org is refus
   await expect(region(page, 'Connection')).toContainText('Salesforce is not connected');
   await assertPage(page, 1440);
   await evidence('SS-PLAT-579', 'salesforce-disconnected-1440');
+  expect(f.errors).toEqual([]);
+});
+
+test('SS-PLAT-579: before the first connection, a day before today is asked after a fresh sign-in and confirmed by name @ 1440 [T-0518]', async ({
+  page,
+  evidence,
+}) => {
+  const f = await fakeApi(page, 'fa');
+  await open(page, 1440);
+  await expect(region(page, 'Connect')).toContainText('names can differ slightly between orgs');
+  const billing = region(page, 'What starts an invoice');
+  await expect(billing.getByLabel('Invoice deals won from')).toHaveValue('');
+  await billing.getByLabel('Invoice deals won from').fill('2026-07-01');
+  f.stepUp.push('billing');
+  await billing.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Confirm it’s you' })).toBeFocused();
+  await page.getByRole('button', { name: 'Not now' }).click();
+  const again = region(page, 'What starts an invoice');
+  await again.getByLabel('Invoice deals won from').fill('2026-07-01');
+  await again.getByRole('button', { name: 'Save' }).click();
+  const confirm = again.getByRole('alertdialog', { name: 'Invoice from 1 July 2026?' });
+  await expect(confirm).toContainText('once Salesforce is connected');
+  expect(f.billing.invoice_from).toBeNull();
+  await assertPage(page, 1440);
+  await evidence('SS-PLAT-579', 'salesforce-invoice-from-before-first-connection-1440');
+  await confirm.getByRole('button', { name: 'Invoice from 1 July 2026' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toContainText(
+    'Deals won from 1 July 2026 are invoiced.',
+  );
+  expect(f.billing.invoice_from).toBe('2026-07-01');
   expect(f.errors).toEqual([]);
 });
 

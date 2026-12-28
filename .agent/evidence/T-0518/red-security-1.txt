@@ -46,3 +46,12 @@ AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]
 ## Playwright settings-salesforce (screen points 1-4, L3 confirm), before the screen change
 3 failed, 1 passed: step-2 list missing (line 343, both widths); replace button missing (line 421 timeout)
 Mutation: without the settings-choices/check classes, 'Production (login.salesforce.com): one line' fails (45.5 px, not under 40).
+
+## api-db: invoice_from before the first connection (coordinator review of 9c3d27c6), before the fix
+     × never connected, nothing saved: a day before today needs a fresh step-up 106ms
+     × never connected, nothing saved: a day before today needs the day confirmed by name 38ms
+     × never connected, nothing saved: an API token cannot choose a day before today 50ms
+AssertionError: expected 200 to be 401 // Object.is equality
+AssertionError: expected 200 to be 409 // Object.is equality
+AssertionError: expected 200 to be 403 // Object.is equality
+      Tests  3 failed | 1 passed | 13 skipped (17)

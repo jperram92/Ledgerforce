@@ -556,3 +556,82 @@ describe('security review 1 (T-0518): replay, earlier invoice_from, tokens, no p
     }
   });
 });
+
+describe('coordinator review of 9c3d27c6: an earlier invoice_from before the first connection is held to today [T-0518, DL-1855]', () => {
+  const PUT = '/setup/salesforce/billing';
+  let fresh = '';
+  /** Today in the company's report time zone (no sod_settings row: Australia/Sydney). */
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(
+    new Date(),
+  );
+  const body = (day: string, confirm?: string) => ({
+    company_id: fresh,
+    invoice_trigger: 'opportunity',
+    won_stages: ['Closed Won'],
+    invoice_from: day,
+    ...(confirm === undefined ? {} : { confirm_invoice_from: confirm }),
+  });
+
+  beforeAll(async () => {
+    fresh = await f.addCompany('Never Connected Pty Ltd');
+    await f.admin.query(
+      `INSERT INTO app.tax_settings (tenant_id, company_id, effective_from, gst_basis, bas_frequency)
+       VALUES ($1, $2, '2026-07-01', 'accrual', 'quarterly')`,
+      [f.tenantId, fresh],
+    );
+  });
+
+  it('never connected, nothing saved: a day before today needs a fresh step-up', async () => {
+    const res = await call(api, 'PUT', PUT, 'fa2', body('2026-07-01', '2026-07-01'));
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: 'step_up_required', max_age: 300 });
+  });
+
+  it('never connected, nothing saved: a day before today needs the day confirmed by name', async () => {
+    await stepUp('fa');
+    const res = await call(api, 'PUT', PUT, 'fa', body('2026-07-01'));
+    expect(res.status).toBe(409);
+    const words = (await res.json()) as { error: string; day: string; message: string };
+    expect(words).toMatchObject({ error: 'INVOICE_FROM_EARLIER', day: '2026-07-01' });
+    expect(words.message).toContain('1 July 2026');
+    expect(words.message).toContain('drafted');
+    expect(words.message).toContain('today');
+  });
+
+  it('never connected, nothing saved: an API token cannot choose a day before today', async () => {
+    await stepUp('fa');
+    const issued = await fetch(`${api.url}/api-tokens`, {
+      method: 'POST',
+      headers: {
+        cookie: `lf_session=${cookies.get('fa') ?? ''}`,
+        'sec-fetch-site': 'same-origin',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ name: 'setup2', scopes: ['settings.read', 'settings.setup.manage'] }),
+    });
+    expect(issued.status).toBe(201);
+    const token = ((await issued.json()) as { token: string }).token;
+    const res = await fetch(`${api.url}${PUT}`, {
+      method: 'PUT',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        'idempotency-key': randomUUID(),
+      },
+      body: JSON.stringify(body('2026-07-01', '2026-07-01')),
+    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: 'token_not_allowed' });
+    const saved = await f.admin.query(
+      'SELECT invoice_from FROM app.salesforce_billing_settings WHERE company_id = $1',
+      [fresh],
+    );
+    expect(saved.rows).toEqual([]);
+  });
+
+  it('the first set-up may choose today freely, without step-up or confirmation', async () => {
+    const res = await call(api, 'PUT', PUT, 'fa2', body(today));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ invoice_from: today });
+  });
+});

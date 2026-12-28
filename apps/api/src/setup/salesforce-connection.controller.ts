@@ -24,7 +24,7 @@
  * connection or lock is held while Salesforce is asked (at most 15 s). The access checks are
  * repeated in each transaction, and the audit row is written in the transaction that makes the
  * change. Test connection refuses API tokens (L3). Moving invoice_from earlier than the day in
- * force needs a 300 s step-up and `confirm_invoice_from` naming the day, and is refused to API
+ * force (saved, else the first connection's day, else today in the report time zone) needs a 300 s step-up and `confirm_invoice_from` naming the day, and is refused to API
  * tokens (L3). Without a key service the routes that seal or open a key answer 503
  * `kms_not_configured`; without the outbox, connect and disconnect answer 503
  * `outbox_unavailable`.
@@ -69,7 +69,7 @@ import {
 import type { Database } from '@ledgerforce/db';
 import type { Kms } from '@ledgerforce/shared/crypto';
 import type { Request, Response } from 'express';
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
 import type { Clock } from '../auth/session.service.ts';
 import { RequirePermission, RequireStepUp } from '../authz/permission.decorator.ts';
@@ -96,15 +96,25 @@ const DAY = new Intl.DateTimeFormat('en-AU', {
 const dayWords = (iso: string) => DAY.format(new Date(`${iso}T00:00:00Z`));
 
 /**
- * The day deals are invoiced from now: the saved invoice_from, else the default (the day of the
- * first connection), else null (never connected, nothing saved).
+ * The day an earlier invoice_from is measured against: the saved invoice_from, else the default
+ * (the day of the first connection), else today in the company's report time zone (never connected
+ * and nothing saved: a past day would draft invoices for deals already won at the first
+ * connection; coordinator review of 9c3d27c6). `today` says which.
  */
 async function invoiceFromInForce(
   trx: Transaction<Database>,
   companyId: string,
-): Promise<string | null> {
+): Promise<{ day: string; today: boolean }> {
   const s = await getBillingSetup(trx, companyId);
-  return s.invoiceFrom ?? s.invoiceFromDefault;
+  const saved = s.invoiceFrom ?? s.invoiceFromDefault;
+  if (saved !== null) return { day: saved, today: false };
+  const { rows } = await sql<{ today: string }>`
+    SELECT (now() AT TIME ZONE coalesce(
+              (SELECT report_timezone FROM app.sod_settings LIMIT 1), 'Australia/Sydney'))::date::text
+           AS today`.execute(trx);
+  const today = rows[0]?.today;
+  if (!today) throw new Error('no current date from the database');
+  return { day: today, today: true };
 }
 
 /**
@@ -119,8 +129,7 @@ async function invoiceFromEarlier(req: Request, trx: Transaction<Database>): Pro
   const day = b['invoice_from'];
   if (typeof companyId !== 'string' || typeof day !== 'string') return false;
   if (!/^[0-9a-f-]{36}$/i.test(companyId)) return false;
-  const inForce = await invoiceFromInForce(trx, companyId);
-  return inForce !== null && day < inForce;
+  return day < (await invoiceFromInForce(trx, companyId)).day;
 }
 
 const noKms = () => new ServiceUnavailableException({ error: 'kms_not_configured' });
@@ -518,7 +527,7 @@ export class SalesforceConnectionController {
     const trx = this.tx.get();
     await companyOf(trx, companyId);
     const inForce = await invoiceFromInForce(trx, companyId);
-    if (inForce !== null && typeof invoiceFrom === 'string' && invoiceFrom < inForce) {
+    if (typeof invoiceFrom === 'string' && invoiceFrom < inForce.day) {
       // Security review 1 L3: an earlier day drafts invoices for deals already won. A person
       // decides it, freshly stepped up, confirming the day by name.
       if (tokenPrincipalOf(req)) throw tokenRefused('Invoicing deals from an earlier day');
@@ -530,11 +539,14 @@ export class SalesforceConnectionController {
           {
             error: 'INVOICE_FROM_EARLIER',
             day: invoiceFrom,
-            in_force: inForce,
-            message:
-              `Deals won from ${dayWords(invoiceFrom)} on will be drafted as invoices, including ` +
-              `deals won before ${dayWords(inForce)}, the day in force now. Confirm ` +
-              `${dayWords(invoiceFrom)} to go ahead.`,
+            in_force: inForce.day,
+            message: inForce.today
+              ? `Deals won from ${dayWords(invoiceFrom)} on will be drafted as invoices once ` +
+                `Salesforce is connected, including deals won before today ` +
+                `(${dayWords(inForce.day)}). Confirm ${dayWords(invoiceFrom)} to go ahead.`
+              : `Deals won from ${dayWords(invoiceFrom)} on will be drafted as invoices, including ` +
+                `deals won before ${dayWords(inForce.day)}, the day in force now. Confirm ` +
+                `${dayWords(invoiceFrom)} to go ahead.`,
           },
           HttpStatus.CONFLICT,
         );
