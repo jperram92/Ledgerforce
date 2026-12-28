@@ -5,21 +5,20 @@
 >
 > **State**
 > - `main` = adbb10db (PR #22: T-0501, T-0460, T-0500, DL-1815). Every GitHub check passed on fffc55f1.
-> - On top for the next PR: nginx from ghcr.io (DL-1838), T-0523 (the full check runs the unit and db tests once: 26 instead of 44 minutes, DL-1841, DL-1842). Read GitHub's run, open the PR, wait for its own run too, then merge. A push cancels a running check.
+> - On top for the next PR: nginx from ghcr.io (DL-1838), T-0499 (one GST basis per company, migration 0122, both reviews PASS), T-0523 (the full check runs the unit and db tests once: 26 instead of 44 minutes, DL-1841, DL-1842). Read GitHub's run, open the PR, wait for its own run too, then merge. A push cancels a running check.
 > - Every card stays `verifying`: gate 8 (Codex cross-review) is open for all.
 >
 > **In progress, each on its own branch**
-> - T-0499 one GST basis per company, `feat/T-0499-basis-change-refusal`: last fixes, migration 0122, merges first.
 > - T-0464 entered BAS figures, `feat/T-0464-entered-bas`: accounting re-review 4 FAIL (T1, T2: the advice gives one step at a time, DL-1840), then re-review 5. Then T-0465, T-0503 (accounting PASS) and T-0475.
 > - T-0516 first company, `feat/T-0516-first-company`: security PASS; accounting review 1 FAIL (M1 the first BAS period, M2 the financial year), fixes under way; T-0528 follows.
 > - T-0508 PDF review leftovers, `fix/T-0508-pdf-review-leftovers`: security re-review FAIL (M-2, a first email blocked for good), DL-1843.
 > - T-0518 connect Salesforce, T-0519 the worker's inbound path: plans accepted, being built. T-0520 the whole journey after them.
 > - Not started: T-0529 (undo a posted mistake; nothing in the app can), T-0530 (finished functions the app never uses).
-> - Free ids: DL-1846, T-0531, RQ-0273, SS-PLAT-585, ADR-0153. Migrations: 0121 is the last merged; an unmerged branch is renumbered at merge.
+> - Free ids: DL-1846, T-0531, RQ-0273, SS-PLAT-585, ADR-0153. Migrations: 0122 is the last merged, T-0464 takes 0123; an unmerged branch is renumbered at merge.
 >
 > **Next actions**
 > 1. The next PR as above.
-> 2. Review and merge the branches above, T-0499 first.
+> 2. Review and merge the branches above.
 > 3. Owner: `legislation.gov.au` on the network allowlist or a registered agent's answer (T-0428, RQ-0257, 0264, 0266, 0267, 0269); a Stripe test account (T-0501); a Salesforce org (T-0520, T-0110, T-0111); the OK for a workflow change (T-0393).
 
 ## Open questions for human
