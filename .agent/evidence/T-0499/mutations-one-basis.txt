@@ -1,0 +1,6 @@
+# Mutations (T-0499 one basis, DL-1809): each must make a test fail
+M1 module: no two-bases refusal ->       Tests  1 failed | 12 passed (13)
+M2 trigger: no two-bases refusal ->       Tests  1 failed | 12 passed (13)
+M3 preparation after a change allowed ->       Tests  1 failed | 12 passed (13)
+M4 module: contract on the replaced basis ignored ->       Tests  1 failed | 4 passed (5)
+M5 module: no history check (correction/undo) ->       Tests  4 failed | 9 passed (13)

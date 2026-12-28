@@ -1,0 +1,25 @@
+# RED (T-0499 re-review 2): one GST basis per company, before the change (base bc1d717e)
+ × |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] > B1: a second basis is refused in a new company with no documents, later or earlier than the first row, with the plain reason; nothing written 80ms
+   → expected undefined to be 'BASIS_CHANGE_REFUSED' // Object.is equality
+ ✓ |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] > frequency and credit-note rows on the same basis are allowed, with documents 97ms
+ ✓ |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] > B2: the reviewer’s case — accruals from July, the August BAS recorded: cash from August, September or October is refused, and August still prepares on accruals 97ms
+ × |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] > B2 in the database: a row added, edited or re-dated so that two bases would exist is refused at commit; re-dating on one basis is allowed 54ms
+   → expected 'resolved' to match /db: .*one GST basis/
+ ✓ |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 the set-up correction: every row together [T-0499] > allowed with documents while no BAS is recorded, no contract exists and no line is coded GST-ADJ 75ms
+ × |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 the set-up correction: every row together [T-0499] > M2, m1: refused once a BAS is recorded or a line is coded GST-ADJ, naming all three reasons and what the company can do 46ms
+   → expected 'The GST basis cannot be changed: this…' to contain 'single-supply contract'
+ ✓ |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 a GST-ADJ posting racing the set-up correction [T-0499] > through the module: a posting in flight makes the correction wait, then be refused 349ms
+ ✓ |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 a GST-ADJ posting racing the set-up correction [T-0499] > through the module: a posting started after the check waits until the correction commits 480ms
+ ✓ |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 a GST-ADJ posting racing the set-up correction [T-0499] > through a direct write: a GST-ADJ line that commits before the write’s commit makes the commit fail 78ms
+ × |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-564 settings that already hold two bases (older data) [T-0499] > a BAS for a period that ends on or after the first change can be neither prepared nor recorded, with the reason; earlier periods work as before 101ms
+   → 2026-10-01: expected undefined to be 'BASIS_CHANGED' // Object.is equality
+ × |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-564 settings that already hold two bases (older data) [T-0499] > M1: undoing the change is allowed when every recorded BAS was made on the remaining basis; the periods from the change on then prepare and record on it, with the documents posted after the change date right 61ms
+   → tax_settings: the GST basis cannot be corrected once a BAS is recorded, a contract exists or a line is coded GST-ADJ (T-0499)
+ × |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-564 settings that already hold two bases (older data) [T-0499] > M1: undoing towards the other basis is refused in plain words when a recorded BAS or a GST-ADJ line was made on the basis being replaced, never by the database alone 83ms
+   → expected 'db: tax_settings: the GST basis canno…' to be 'BASIS_CHANGE_REFUSED' // Object.is equality
+ × |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 property: random saves in any order never leave a company with two bases [T-0499] > for random saves (date, basis, frequency, correction or not), the rows always hold one basis 1090ms
+   → Property failed after 2 tests
+Counterexample: [[{"from":"2026-04-01","basis":"accrual","freq":"monthly"},{"from":"2026-10-01","basis":"cash","freq":"monthly"}],false]
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+Counterexample: [[{"from":"2026-04-01","basis":"accrual","freq":"monthly"},{"from":"2026-10-01","basis":"cash","freq":"monthly"}],false]
+      Tests  7 failed | 6 passed (13)

@@ -33,7 +33,12 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Database } from '@ledgerforce/db';
-import { post, type PostingLineInput, type PostOptions } from '@ledgerforce/ledger';
+import {
+  holdBasRecordingFence,
+  post,
+  type PostingLineInput,
+  type PostOptions,
+} from '@ledgerforce/ledger';
 import { DomainError } from '@ledgerforce/shared';
 import { Money } from '@ledgerforce/shared/money';
 import { adjustmentCoding, computeTax, taxSettingsOf } from '@ledgerforce/tax';
@@ -298,6 +303,9 @@ export async function createSingleSupplyContract(
       `tax code ${c.taxCode ?? 'GST'} is not a taxable code in force; a GST-free supply uses a gst_free prepayment`,
     );
   }
+  // T-0499 review 3 R3 (DL-1823): the contract stores the basis it reads, so it holds the BAS
+  // recording fence first; a basis change (EXCLUSIVE) and a contract cannot cross.
+  await holdBasRecordingFence(trx, companyId);
   const settings = await taxSettingsOf(trx, companyId, c.contractDate);
   if (!settings) fail('INVALID_SINGLE_SUPPLY', `no GST basis is in force on ${c.contractDate}`);
   await trx

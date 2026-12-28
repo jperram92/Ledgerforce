@@ -308,7 +308,7 @@ for (const width of [1440, 390]) {
     await open(page, '/reports/bas', width);
     await expect(
       page.getByText(
-        'The oldest days not recorded as lodged in LedgerForce are 1 Feb 2026 to 31 Mar 2026, in the BAS period 1 Jan 2026 to 31 Mar 2026: 1 Jan 2026 to 31 Jan 2026 of it is already recorded. Check which dates the BAS you lodged covered: if it covered the whole period, the recorded dates may be the mistake.',
+        'The oldest days not recorded as lodged in LedgerForce are 1 Feb 2026 to 31 Mar 2026, in the BAS period 1 Jan 2026 to 31 Mar 2026: 1 Jan 2026 to 31 Jan 2026 of it is already recorded. Check which dates the BAS you lodged covered. If it covered the whole period, LedgerForce cannot change the recorded dates yet; do not record a BAS you did not lodge.',
         { exact: false },
       ),
     ).toBeVisible();

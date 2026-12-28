@@ -201,8 +201,10 @@ const REFUSALS: Readonly<Record<string, string>> = {
   INVALID_FILTER: 'Check the account and other filters: choose them from the lists.',
   NO_TAX_SETTINGS:
     'There are no GST settings for the start of this period. Set the GST basis and BAS frequency in Settings first.',
+  // T-0499 (DL-1809, DL-1837): no save makes two bases (only a direct write can); LedgerForce
+  // prepares no BAS from the change on; the part before it can still be prepared.
   BASIS_CHANGED_IN_PERIOD:
-    'The GST basis changes inside these dates. Prepare each part of the period on its own basis.',
+    'The GST basis changes inside these dates. Prepare the part before the change on its own; from the change on, prepare the BAS with a registered tax or BAS agent.',
   INVALID_PERIOD: 'Check the dates: they must be real days, with From on or before To.',
   INVALID_LODGEMENT:
     'Check the lodgement day: it must be after the end of the period and not later than today.',
@@ -211,10 +213,20 @@ const REFUSALS: Readonly<Record<string, string>> = {
   invalid_report_query: 'Check the dates: they must be real days, with From on or before To.',
 };
 
+/** T-0464: statement refusals whose server message names the field to fix. */
+// T-0464 review 1 M4: ALREADY_CLAIMED (a preparer confirmation) says why and what to do.
+const SAY_WHY = new Set(['INVALID_STATEMENT', 'NOT_A_CANDIDATE', 'ALREADY_CLAIMED']);
+
 export function reportMessage(error: unknown): string {
   if (error instanceof AdminApiError) {
+    // T-0499 (DL-1809): the API names the day the basis changed; its text is the explanation.
+    if (error.code === 'BASIS_CHANGED' && typeof error.body['message'] === 'string')
+      return error.body['message'];
     const known = REFUSALS[error.code];
     if (known) return known;
+    const why = error.body['message'];
+    if (SAY_WHY.has(error.code) && typeof why === 'string' && why.trim() !== '')
+      return `LedgerForce did not record this: ${why}. Fix it and try again.`;
   }
   return messageFor(error);
 }
@@ -291,9 +303,12 @@ export interface OldestUnrecordedDays {
  * says "not recorded as lodged in LedgerForce", never "not lodged": a BAS lodged with the ATO but
  * not recorded here is not known to LedgerForce.
  * - A partly recorded period (M1) names the uncovered days, the part already recorded, and asks the
- *   preparer to check the dates the lodged BAS covered: the recorded dates may be the mistake.
- * - A period cut at settings (m1) gets the default period's note (DL-1759).
- * - With nothing recorded before (m3), it says what to do with a BAS lodged before LedgerForce.
+ *   preparer to check the dates the lodged BAS covered. LedgerForce cannot change those dates yet,
+ *   so it says not to record a BAS that was not lodged (accounting review 2 n3).
+ * - A period cut at settings (m1) gets the default period's note (DL-1759), starting "This BAS
+ *   period" so it is clear after a sentence about days (n4).
+ * - With nothing recorded before and no part of the period recorded (m3, n1), it says what to do
+ *   with a BAS lodged before LedgerForce, naming T-0464's "Record what was lodged" form (n2).
  * Nothing when there is none, before the API answers, or when it is the period already shown.
  */
 export function basOldestUnrecorded(
@@ -312,17 +327,17 @@ export function basOldestUnrecorded(
         ]
       : [
           `The oldest days not recorded as lodged in LedgerForce are ${dates}, in the BAS period ${dayWords(p.bas_period.from)} to ${dayWords(p.bas_period.to)}: ${rangesWords(recorded)} of it ${recorded.length === 1 ? 'is' : 'are'} already recorded.`,
-          'Check which dates the BAS you lodged covered: if it covered the whole period, the recorded dates may be the mistake.',
+          'Check which dates the BAS you lodged covered. If it covered the whole period, LedgerForce cannot change the recorded dates yet; do not record a BAS you did not lodge.',
           'These days may have been lodged with the ATO without being recorded here.',
         ];
   if (p.part_of_period)
     parts.push(
-      `It is part of a ${BAS_PERIOD_WORDS[p.frequency]}, because ${cutWhy({ ...p.bas_period, settings_change_on: p.settings_change_on, settings_start_on: p.settings_start_on })}.`,
+      `This BAS period is part of a ${BAS_PERIOD_WORDS[p.frequency]}, because ${cutWhy({ ...p.bas_period, settings_change_on: p.settings_change_on, settings_start_on: p.settings_start_on })}.`,
       CHECK_ATO_DATES,
     );
-  if (!p.recorded_before)
+  if (!p.recorded_before && recorded.length === 0)
     parts.push(
-      'If you lodged it before you started using LedgerForce, open it and record that lodgement here, so this link moves on to the next days not recorded.',
+      'If you lodged it before you started using LedgerForce, open it, record that lodgement here and then use “Record what was lodged” to enter the BAS as you lodged it, so this link moves on to the next days not recorded.',
     );
   return { text: parts.join(' '), link: `Open ${dates}`, search: { from: p.from, to: p.to } };
 }

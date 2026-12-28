@@ -1,0 +1,15 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36333
+ ❯ |db| packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts (8 tests | 4 failed) 49517ms
+     × property: accrual, note never held 2408ms
+     × property: cash, note never held 2350ms
+     × the four named paths each end right: claim on a later BAS, lodge the carrying BAS, pay back, get the note 1227ms
+     × re-review 5: the note that never comes ends at count nought with the true total (claimed twice, three times, once) 1884ms
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 4 passed (8)
+   Start at  10:54:21
+   Duration  51.27s (transform 640ms, setup 0ms, import 908ms, tests 49.52s, environment 0ms)
+

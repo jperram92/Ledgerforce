@@ -280,6 +280,10 @@ async function fakeApi(page: Page, answer: Record<string, unknown>): Promise<{ e
       if (path === '/companies')
         return send(200, [{ id: CO, name: 'Harbour & Co Pty Ltd', base_currency: 'AUD' }]);
       if (path === '/tax/bas/single-supply') return send(200, answer);
+      // T-0503 (merged with T-0460 at a3516f20): the BAS screen also asks for the oldest unrecorded
+      // period, a link only. This page's periods are opened by their dates, so there is none.
+      if (path === '/tax/bas/oldest-unrecorded-period')
+        return send(200, { period: null, today: '2026-12-15', time_zone: 'Australia/Sydney' });
       return send(404, { error: 'not_found' });
     },
   );

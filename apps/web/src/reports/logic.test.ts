@@ -234,7 +234,7 @@ describe('SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForc
   const oldest = { period: whole, today: '2026-11-15', time_zone: 'Australia/Sydney' };
   const shownQ3 = { from: '2026-07-01', to: '2026-09-30' };
   const LODGED_ELSEWHERE =
-    'If you lodged it before you started using LedgerForce, open it and record that lodgement here, so this link moves on to the next days not recorded.';
+    'If you lodged it before you started using LedgerForce, open it, record that lodgement here and then use “Record what was lodged” to enter the BAS as you lodged it, so this link moves on to the next days not recorded.';
 
   it('SS-PLAT-551 names the period, says "not recorded as lodged in LedgerForce" and does not claim it is unlodged', () => {
     expect(basOldestUnrecorded(oldest, shownQ3)).toEqual({
@@ -251,7 +251,7 @@ describe('SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForc
       recorded_in_period: [{ from: '2025-10-01', to: '2025-11-30' }],
     };
     expect(basOldestUnrecorded({ ...oldest, period: part }, shownQ3)).toEqual({
-      text: 'The oldest days not recorded as lodged in LedgerForce are 1 Dec 2025 to 31 Dec 2025, in the BAS period 1 Oct 2025 to 31 Dec 2025: 1 Oct 2025 to 30 Nov 2025 of it is already recorded. Check which dates the BAS you lodged covered: if it covered the whole period, the recorded dates may be the mistake. These days may have been lodged with the ATO without being recorded here.',
+      text: 'The oldest days not recorded as lodged in LedgerForce are 1 Dec 2025 to 31 Dec 2025, in the BAS period 1 Oct 2025 to 31 Dec 2025: 1 Oct 2025 to 30 Nov 2025 of it is already recorded. Check which dates the BAS you lodged covered. If it covered the whole period, LedgerForce cannot change the recorded dates yet; do not record a BAS you did not lodge. These days may have been lodged with the ATO without being recorded here.',
       link: 'Open 1 Dec 2025 to 31 Dec 2025',
       search: { from: '2025-12-01', to: '2025-12-31' },
     });
@@ -279,7 +279,7 @@ describe('SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForc
       settings_change_on: '2025-11-01',
     };
     expect(basOldestUnrecorded({ ...oldest, period: cut }, shownQ3)?.text).toBe(
-      'The oldest BAS period not recorded as lodged in LedgerForce is 1 Oct 2025 to 31 Oct 2025. It may have been lodged with the ATO without being recorded here. It is part of a quarter, because the BAS settings change on 1 Nov 2025. Check that the ATO gave you a BAS for these dates.',
+      'The oldest BAS period not recorded as lodged in LedgerForce is 1 Oct 2025 to 31 Oct 2025. It may have been lodged with the ATO without being recorded here. This BAS period is part of a quarter, because the BAS settings change on 1 Nov 2025. Check that the ATO gave you a BAS for these dates.',
     );
     const start = {
       ...whole,
@@ -290,7 +290,7 @@ describe('SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForc
       settings_start_on: '2025-08-01',
     };
     expect(basOldestUnrecorded({ ...oldest, period: start }, shownQ3)?.text).toContain(
-      'It is part of a quarter, because the BAS settings start on 1 Aug 2025. Check that the ATO gave you a BAS for these dates.',
+      'This BAS period is part of a quarter, because the BAS settings start on 1 Aug 2025. Check that the ATO gave you a BAS for these dates.',
     );
   });
 
@@ -304,11 +304,56 @@ describe('SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForc
     expect(basOldestUnrecorded(oldest, shownQ3)?.text).not.toContain('before you started');
   });
 
+  it('SS-PLAT-551 accounting review 2 n1: with part of the period recorded, the text never offers to record a BAS lodged before LedgerForce for the uncovered days', () => {
+    const middle = {
+      ...whole,
+      from: '2025-10-01',
+      to: '2025-10-31',
+      recorded_in_period: [{ from: '2025-11-01', to: '2025-11-30' }],
+      recorded_before: false,
+    };
+    const text = basOldestUnrecorded({ ...oldest, period: middle }, shownQ3)?.text ?? '';
+    expect(text).toContain('1 Nov 2025 to 30 Nov 2025 of it is already recorded.');
+    expect(text).not.toContain('before you started');
+    expect(text).not.toContain('Record what was lodged');
+  });
+
+  it('SS-PLAT-551 accounting review 2 n4: a part recorded and a settings cut together say which BAS period is part of a quarter', () => {
+    const both = {
+      ...whole,
+      from: '2025-10-01',
+      to: '2025-10-15',
+      bas_period: { from: '2025-10-01', to: '2025-10-31' },
+      recorded_in_period: [{ from: '2025-10-16', to: '2025-10-31' }],
+      part_of_period: true,
+      settings_change_on: '2025-11-01',
+    };
+    const text = basOldestUnrecorded({ ...oldest, period: both }, shownQ3)?.text ?? '';
+    expect(text).toContain(
+      'These days may have been lodged with the ATO without being recorded here. This BAS period is part of a quarter, because the BAS settings change on 1 Nov 2025.',
+    );
+    expect(text).not.toContain(' It is part of');
+  });
+
   it('SS-PLAT-551 nothing when every ended period is recorded, when it is the period shown, or before the answer', () => {
     expect(
       basOldestUnrecorded({ ...oldest, period: null }, { from: '2026-07-01', to: '2026-09-30' }),
     ).toBeNull();
     expect(basOldestUnrecorded(oldest, { from: '2025-10-01', to: '2025-12-31' })).toBeNull();
     expect(basOldestUnrecorded(undefined, { from: '2026-07-01', to: '2026-09-30' })).toBeNull();
+  });
+});
+
+describe('SS-PLAT-564 a BAS after a change of GST basis [T-0499]', () => {
+  it('says why the BAS cannot be recorded, with the day of the change from the API', () => {
+    const text = reportMessage(
+      new AdminApiError(409, {
+        error: 'BASIS_CHANGED',
+        message:
+          "This BAS cannot be recorded: the company's GST basis changed on 1 Oct 2026. LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS that crosses a change of basis could be wrong. Ask a registered tax or BAS agent how to make the change.",
+      }),
+    );
+    expect(text).toContain('1 Oct 2026');
+    expect(text).toContain('registered tax or BAS agent');
   });
 });

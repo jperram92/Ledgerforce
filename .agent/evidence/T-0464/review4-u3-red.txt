@@ -1,0 +1,36 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:46543
+ ❯ |db| packages/modules/ar/src/bas-claim-count-advice.db.test.ts (6 tests | 1 failed | 5 skipped) 1928ms
+     × u3: the statement form is offered the payback the record holds, even when it is no longer an open double claim 1884ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-claim-count-advice.db.test.ts > SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] > u3: the statement form is offered the payback the record holds, even when it is no longer an open double claim
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "596ab759-eab6-439a-9428-3758e181fff9",
+- ]
++ []
+
+ ❯ packages/modules/ar/src/bas-claim-count-advice.db.test.ts:275:90
+    273|         lodgedBasCorrectionSources(trx, { companyId: x.f.companyId, lo…
+    274|       );
+    275|       expect(sources.find((s) => s.lodgementId === feb)?.claimed.map((…
+       |                                                                                          ^
+    276|         d,
+    277|       ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 skipped (6)
+   Start at  20:54:58
+   Duration  5.39s (transform 1.50s, setup 0ms, import 1.96s, tests 1.93s, environment 0ms)
+

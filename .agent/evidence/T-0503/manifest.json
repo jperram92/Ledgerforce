@@ -280,6 +280,114 @@
       "provider": "claude",
       "timestamp": "2026-12-27T12:06:40.683Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213849-SS-PLAT-551-bas-oldest-unrecorded-link-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 390 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:49.069Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213850-SS-PLAT-551-bas-oldest-unrecorded-opened-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 390 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:50.572Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213848-SS-PLAT-551-bas-oldest-unrecorded-link-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 1440 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:48.785Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213850-SS-PLAT-551-bas-oldest-unrecorded-opened-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 1440 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:50.667Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213854-SS-PLAT-551-bas-oldest-unrecorded-none-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 no link when every ended period is recorded @ 390 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:54.164Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213854-SS-PLAT-551-bas-oldest-unrecorded-none-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 no link when every ended period is recorded @ 1440 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:54.866Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213857-SS-PLAT-551-bas-oldest-unrecorded-part-recorded-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 390 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:57.536Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213859-SS-PLAT-551-bas-oldest-unrecorded-part-recorded-done-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 390 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:59.291Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213858-SS-PLAT-551-bas-oldest-unrecorded-part-recorded-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 1440 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:58.918Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213900-SS-PLAT-551-bas-oldest-unrecorded-part-recorded-done-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 1440 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:39:00.896Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213902-SS-PLAT-551-bas-oldest-unrecorded-refused-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 390 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:39:02.569Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213903-SS-PLAT-551-bas-oldest-unrecorded-refused-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 1440 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:39:03.818Z",
+      "result": "passed"
     }
   ]
 }

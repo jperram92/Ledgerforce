@@ -1,0 +1,45 @@
+
+Running 1 test using 1 worker
+
+  ✘  1 [chromium] › tests/e2e/web/bas-claim-count-real-api.spec.ts:144:1 › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3] (6.9s)
+
+
+  1) [chromium] › tests/e2e/web/bas-claim-count-real-api.spec.ts:144:1 › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('form', { name: 'Record what was lodged' }).getByRole('group', { name: 'Corrections of earlier BASs this BAS reported' }).getByRole('group', { name: 'Correction 1' }).getByLabel('Decrease paid back (its GST)').locator('option:checked')
+    Expected substring: "BAS-7"
+    Received string:    "A decrease paid back in this record, GST of $100.00"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('form', { name: 'Record what was lodged' }).getByRole('group', { name: 'Corrections of earlier BASs this BAS reported' }).getByRole('group', { name: 'Correction 1' }).getByLabel('Decrease paid back (its GST)').locator('option:checked') with timeout 5000ms
+      - waiting for getByRole('form', { name: 'Record what was lodged' }).getByRole('group', { name: 'Corrections of earlier BASs this BAS reported' }).getByRole('group', { name: 'Correction 1' }).getByLabel('Decrease paid back (its GST)').locator('option:checked')
+        14 × locator resolved to <option value="single_supply_variation:1876ecee-db35-4de4-8dbb-72eddab0eb8d">A decrease paid back in this record, GST of $100.…</option>
+           - unexpected value "A decrease paid back in this record, GST of $100.00"
+
+
+      189 |     const paid = row.getByLabel('Decrease paid back (its GST)');
+      190 |     await expect(paid).toHaveValue(`single_supply_variation:${real.variation}`);
+    > 191 |     await expect(paid.locator('option:checked')).toContainText('BAS-7');
+          |                                                  ^
+      192 |     await accessible(page, width);
+      193 |     await evidence('SS-PLAT-561', `bas-claim-count-heading-payback-${String(width)}`);
+      194 |   }
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-claim-count-real-api.spec.ts:191:50
+
+    Error Context: test-results/web-bas-claim-count-real-a-fc6aa-0-T-0464-re-review-4-u2-u3--chromium/error-context.md
+
+    Error Context: test-results/web-bas-claim-count-real-a-fc6aa-0-T-0464-re-review-4-u2-u3--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-claim-count-real-a-fc6aa-0-T-0464-re-review-4-u2-u3--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-claim-count-real-a-fc6aa-0-T-0464-re-review-4-u2-u3--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › tests/e2e/web/bas-claim-count-real-api.spec.ts:144:1 › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3] 

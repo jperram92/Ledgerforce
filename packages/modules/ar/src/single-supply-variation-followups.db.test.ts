@@ -10,12 +10,13 @@
  * Months: 2026-07/08 accepted orders, 2026-09 refused orders, 2026-10 locked period, 2026-11/12
  * GP-060, 2027-01 ±0.04, 2027-02 final-invoice change, 2027-03 cash basis.
  */
+import { seedOlderTaxSettings } from '@ledgerforce/db/testing';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { findPeriod, ledgerDetail, setPeriodStatus } from '@ledgerforce/ledger';
 import { approvedTables, parsePostings, type GoldenJournal } from '@ledgerforce/ledger/golden';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
-import { basLabels, BAS_LABELS, setTaxSettings } from '@ledgerforce/tax';
+import { basLabels, BAS_LABELS } from '@ledgerforce/tax';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DocumentOutbox } from './invoices.ts';
@@ -255,18 +256,11 @@ beforeAll(async () => {
   admin = await f.addUser('finance_admin');
   bank = f.acct['1010'] ?? '';
   await f.inTenant(async (trx) => {
-    await setTaxSettings(trx, {
-      companyId: f.companyId,
-      effectiveFrom: '2026-07-01',
-      gstBasis: 'accrual',
-      basFrequency: 'monthly',
-    });
-    await setTaxSettings(trx, {
-      companyId: f.companyId,
-      effectiveFrom: '2027-03-01',
-      gstBasis: 'cash',
-      basFrequency: 'monthly',
-    });
+    // Both bases in one company: older data since T-0499 (DL-1809), seeded past the guard.
+    await seedOlderTaxSettings(f.admin, f.companyId, [
+      ['2026-07-01', 'accrual', 'monthly'],
+      ['2027-03-01', 'cash', 'monthly'],
+    ]);
     const roles = await sql<{ role: string; code: string }>`
       SELECT b.role, a.code FROM app.account_role_binding b JOIN app.account a ON a.id = b.account_id
        WHERE b.company_id = ${f.companyId}::uuid`.execute(trx);

@@ -7,6 +7,7 @@
  * change only), cash monthly from 2027-03-01. Ledger: GP-001 invoice on 2026-12-05 and the GP-029
  * credit note (= GP-005 journal) on 2027-01-20, alone in January.
  */
+import { seedOlderTaxSettings } from '@ledgerforce/db/testing';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -98,11 +99,12 @@ beforeAll(async () => {
     for (const [effectiveFrom, gstBasis, basFrequency] of [
       ['2026-07-01', 'accrual', 'monthly'],
       ['2027-02-01', 'accrual', 'quarterly'],
-      ['2027-03-01', 'cash', 'monthly'],
     ] as const) {
       await setTaxSettings(trx, { companyId: f.companyId, effectiveFrom, gstBasis, basFrequency });
     }
   });
+  // Both bases in one company: older data since T-0499 (DL-1809), seeded past the guard.
+  await seedOlderTaxSettings(f.admin, f.companyId, [['2027-03-01', 'cash', 'monthly']]);
   await other.inTenant((trx) =>
     setTaxSettings(trx, {
       companyId: other.companyId,
@@ -161,10 +163,29 @@ describe('SS-PLAT-231: BAS preparation uses the basis in force and never present
     expect((await refusal(prepare('2027-1-1', '2027-01-31'))).code).toBe('INVALID_PERIOD');
   });
 
-  it('SS-PLAT-231 the cash basis in force from 2027-03-01 is used for a March period [T-0218]', async () => {
-    const p = await prepare('2027-03-01', '2027-03-31');
-    expect(p.basis).toBe('cash');
-    expect(p.labels).toEqual(full(PRESENTED_BAS_LABELS, {}));
+  // Superseded by T-0499 (DL-1809): the cash row from 2027-03-01 is older data (a change of basis);
+  // a BAS for a period that ends on or after the change is refused with the reason, not prepared on
+  // the cash basis. A company on the cash basis throughout prepares on it (checked below).
+  it('SS-PLAT-231 the older settings change to the cash basis on 2027-03-01: a March period is refused BASIS_CHANGED with the reason [T-0218, T-0499]', async () => {
+    const p = await refusal(prepare('2027-03-01', '2027-03-31'));
+    expect(p.code).toBe('BASIS_CHANGED');
+    expect(p.message).toContain('1 Mar 2027');
+    expect(p.message).toContain('registered tax or BAS agent');
+    // The assertion this test made, on a company on the cash basis throughout.
+    const cashCo = await f.addCompany('Cash Throughout Pty Ltd');
+    await f.inTenant((trx) =>
+      setTaxSettings(trx, {
+        companyId: cashCo,
+        effectiveFrom: '2026-07-01',
+        gstBasis: 'cash',
+        basFrequency: 'monthly',
+      }),
+    );
+    const cash = await f.inTenant((trx) =>
+      prepareBas(trx, { companyId: cashCo, from: '2027-03-01', to: '2027-03-31' }),
+    );
+    expect(cash.basis).toBe('cash');
+    expect(cash.labels).toEqual(full(PRESENTED_BAS_LABELS, {}));
   });
 
   it('SS-PLAT-231 cross-tenant: another tenant naming this company sees no settings (NO_TAX_SETTINGS) and its own company prepares nothing of ours [T-0218]', async () => {
