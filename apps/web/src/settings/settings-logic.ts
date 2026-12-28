@@ -82,9 +82,34 @@ const lastDayIn = (message: string) => {
   return last ? dayText(last) : '';
 };
 
+/** Why a company has one GST basis (T-0499, DL-1809); the API says the same. */
+const BASIS_CHANGE_WHY =
+  'LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS after a change of basis would be wrong.';
+
+/**
+ * What a company on the wrong basis can do (T-0499 M2, review 3 m5, m6; DL-1809, DL-1823); each step
+ * is possible today. The two cases differ: wrong from the start, and a change of method from a date.
+ */
+const WRONG_BASIS_ADVICE =
+  'If the basis was wrong from the start, do not record further BASs in LedgerForce: prepare them with a registered tax or BAS agent, and ask the agent whether BASs already lodged must be corrected with the ATO. ' +
+  'If the company must change method from a date (for example because its turnover has grown), its BASs for periods before that date stay right in LedgerForce; prepare those from the change with the agent.';
+
+/** Said on the settings page before the form (T-0499, DL-1809). No promise of when that changes. */
+export const BASIS_CHANGE_NOTE =
+  `A company has one GST basis in LedgerForce. Choose it with care: ${BASIS_CHANGE_WHY} ` +
+  'The basis is changed only by saving it from the first month, which applies it to every settings row; that is allowed until the company has a recorded BAS, a single-supply contract or a line coded GST-ADJ (a bad-debt write-off or an ATO adjustment of a credit note) made on the other basis. ' +
+  'A change to cash sets the credit-note choice to net on every row; after a change back to accruals it stays net until ATO adjustment is chosen again. ' +
+  WRONG_BASIS_ADVICE;
+
 /** A tax-settings refusal in plain words; null for anything else. */
 export function taxRefusal(error: unknown): string | null {
   if (!(error instanceof AdminApiError)) return null;
+  // T-0499 (DL-1809): the API's text names which rule refused the save.
+  if (error.code === 'BASIS_CHANGE_REFUSED') {
+    const own = error.body['message'];
+    if (typeof own === 'string' && own.trim() !== '') return own;
+    return `A company has one GST basis in LedgerForce, and this save was refused. ${BASIS_CHANGE_WHY} ${WRONG_BASIS_ADVICE}`;
+  }
   if (error.code === 'CREDIT_NOTE_BAS_NEEDS_ACCRUALS')
     return 'The ATO adjustment for credit notes applies only on the accruals basis. Choose “Net against sales” for the cash basis.';
   if (error.code === 'CREDIT_NOTE_BAS_NOT_PERIOD_START') {

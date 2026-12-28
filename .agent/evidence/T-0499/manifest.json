@@ -1,0 +1,321 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0499",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261225-063601-tests-db.json",
+      "test": "12 test(s): packages/modules/ar/src/basis-change-contract.db.test.ts › SS-PLAT-563 a contract makes a change of GST basis refused [T-0499] › a contract and nothing posted: a later change and the set-up correction are both refused | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › a document with GST dated before the change: refused with the plain reason, nothing written | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › a document with GST dated after the change date only: refused too | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › a customer deposit with no tax code (an unallocated receipt): refused; the history types are the cash types of the BAS query | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › a recorded BAS and no document: refused | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › frequency changes and a later row with the same basis are allowed; no history allows any change | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › set-up exception: saved from the first settings date, the basis is corrected for the whole history while no BAS is recorded | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › set-up exception refused once a BAS is recorded or a line is coded GST-ADJ | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › the database refuses a direct write as lf_app: a new row with another basis, or the only row edited over a recorded BAS | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a change of GST basis is refused once it could make a BAS wrong [T-0499] › a parallel posting cannot get round it: the change waits for the posting, then is refused | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a posting between the check and the commit of a change of basis [T-0499] › through the module: a posting started after the check waits until the change commits, so none lands in between | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a posting between the check and the commit of a change of basis [T-0499] › through a direct write: a posting that commits after the write but before its commit makes the commit fail",
+      "commit": "20ced503d1e7",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:36:01.895Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-564",
+      "file": ".agent/evidence/T-0499/20261225-063601-tests-db.json",
+      "test": "1 test(s): packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-564 a company whose settings already contain a change cannot record a BAS from the change on [T-0499] › periods before the change record; from the change on, refused with the plain reason, in the domain and the database",
+      "commit": "20ced503d1e7",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:36:01.895Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261225-063606-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 PUT /setup/tax refuses a change of GST basis [T-0499] › 422 BASIS_CHANGE_REFUSED with the plain reason, nothing written or audited; a frequency change is saved",
+      "commit": "20ced503d1e7",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:36:06.498Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-564",
+      "file": ".agent/evidence/T-0499/20261225-063606-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 POST /tax/bas/lodgements refuses a period after a change of basis [T-0499] › September records (201); October answers 409 BASIS_CHANGED naming the day",
+      "commit": "20ced503d1e7",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:36:06.498Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261225-063616-SS-PLAT-563-tax-basis-note.png",
+      "test": "web/settings-company-tax.spec.ts › T-0499 a change of GST basis is refused once it could make a BAS wrong › SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]",
+      "commit": "20ced503d1e7",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:36:16.208Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261225-063616-SS-PLAT-563-tax-basis-refused.png",
+      "test": "web/settings-company-tax.spec.ts › T-0499 a change of GST basis is refused once it could make a BAS wrong › SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]",
+      "commit": "20ced503d1e7",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:36:16.526Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261227-051157-SS-PLAT-563-tax-basis-note.png",
+      "test": "web/settings-company-tax.spec.ts › T-0499 a company has one GST basis › SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]",
+      "commit": "3a308205001f-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:11:57.008Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261227-051157-SS-PLAT-563-tax-basis-refused.png",
+      "test": "web/settings-company-tax.spec.ts › T-0499 a company has one GST basis › SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]",
+      "commit": "3a308205001f-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:11:57.268Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261227-051226-tests-db.json",
+      "test": "11 test(s): packages/modules/ar/src/basis-change-contract.db.test.ts › SS-PLAT-563 a contract makes a change of GST basis refused [T-0499] › a contract and nothing posted: a later change and the set-up correction are both refused | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › B1: a second basis is refused in a new company with no documents, later or earlier than the first row, with the plain reason; nothing written | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › frequency and credit-note rows on the same basis are allowed, with documents | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › B2: the reviewer’s case — accruals from July, the August BAS recorded: cash from August, September or October is refused, and August still prepares on accruals | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › B2 in the database: a row added, edited or re-dated so that two bases would exist is refused at commit; re-dating on one basis is allowed | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the set-up correction: every row together [T-0499] › allowed with documents while no BAS is recorded, no contract exists and no line is coded GST-ADJ | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the set-up correction: every row together [T-0499] › M2, m1: refused once a BAS is recorded or a line is coded GST-ADJ, naming all three reasons and what the company can do | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a GST-ADJ posting racing the set-up correction [T-0499] › through the module: a posting in flight makes the correction wait, then be refused | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a GST-ADJ posting racing the set-up correction [T-0499] › through the module: a posting started after the check waits until the correction commits | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a GST-ADJ posting racing the set-up correction [T-0499] › through a direct write: a GST-ADJ line that commits before the write’s commit makes the commit fail | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 property: random saves in any order never leave a company with two bases [T-0499] › for random saves (date, basis, frequency, correction or not), the rows always hold one basis",
+      "commit": "9b6fc61b558a",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:12:26.633Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-232",
+      "file": ".agent/evidence/T-0499/20261227-051226-tests-db.json",
+      "test": "7 test(s): packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-7 GP-044a alone in December: raw G1 −11,000.00 / 1A −1,000.00, presented as a decreasing adjustment G18 11,000.00 / 1B 1,000.00, never a negative label [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 November lists every contributing prepayment with its supply pattern (GP-020 progressive and security deposit, three single-supply receipts, the later-reversed one marked) [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 aged unbilled report: in January only C2 (700.00 unbilled since 2026-10-15, 108 days); C3 is 72 days old, C1 and C4 are cleared [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-9 January presents C4's reversal as an error correction of November's BAS and its GP-040a mirror at G18/1B [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 basis flag: in Apr–Jun 2027, after the older settings change basis, preparation is refused BASIS_CHANGED (T-0499); before the change nothing is flagged [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 the basis guard applies: a period across the cash change is refused BASIS_CHANGED_IN_PERIOD [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 cross-tenant safe: each tenant sees only its own contracts and prepayments; naming the other tenant's company is refused NO_TAX_SETTINGS [T-0218]",
+      "commit": "9b6fc61b558a",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:12:26.633Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-231",
+      "file": ".agent/evidence/T-0499/20261227-051226-tests-db.json",
+      "test": "6 test(s): packages/modules/tax/src/bas-preparation.db.test.ts › SS-PLAT-231: BAS preparation uses the basis in force and never presents a negative label › SS-PLAT-231 GP-029 credit note alone in January (default net): raw G1 −220.00 / 1A −20.00 presented as G18 220.00 / 1B 20.00, basis and frequency from the settings in force [T-0218] | packages/modules/tax/src/bas-preparation.db.test.ts › SS-PLAT-231: BAS preparation uses the basis in force and never presents a negative label › SS-PLAT-231 a period holding the invoice and the credit note nets as before (G1 1,155.00, 1A 105.00), nothing moved; the caller may name the basis in force [T-0218] | packages/modules/tax/src/bas-preparation.db.test.ts › SS-PLAT-231: BAS preparation uses the basis in force and never presents a negative label › SS-PLAT-231 a settings change inside the period that keeps the basis is accepted (frequency only) [T-0218] | packages/modules/tax/src/bas-preparation.db.test.ts › SS-PLAT-231: BAS preparation uses the basis in force and never presents a negative label › SS-PLAT-231 refusals: BASIS_MISMATCH for the other basis, BASIS_CHANGED_IN_PERIOD across the cash change, NO_TAX_SETTINGS before any setting, INVALID_PERIOD [T-0218] | packages/modules/tax/src/bas-preparation.db.test.ts › SS-PLAT-231: BAS preparation uses the basis in force and never presents a negative label › SS-PLAT-231 the older settings change to the cash basis on 2027-03-01: a March period is refused BASIS_CHANGED with the reason [T-0218, T-0499] | packages/modules/tax/src/bas-preparation.db.test.ts › SS-PLAT-231: BAS preparation uses the basis in force and never presents a negative label › SS-PLAT-231 cross-tenant: another tenant naming this company sees no settings (NO_TAX_SETTINGS) and its own company prepares nothing of ours [T-0218]",
+      "commit": "9b6fc61b558a",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:12:26.633Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-564",
+      "file": ".agent/evidence/T-0499/20261227-051226-tests-db.json",
+      "test": "3 test(s): packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) [T-0499] › a BAS for a period that ends on or after the first change can be neither prepared nor recorded, with the reason; earlier periods work as before | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) [T-0499] › M1: undoing the change is allowed when every recorded BAS was made on the remaining basis; the periods from the change on then prepare and record on it, with the documents posted after the change date right | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) [T-0499] › M1: undoing towards the other basis is refused in plain words when a recorded BAS or a GST-ADJ line was made on the basis being replaced, never by the database alone",
+      "commit": "9b6fc61b558a",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:12:26.633Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261227-051232-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 PUT /setup/tax keeps one GST basis per company [T-0499] › B1: a new company with nothing in it cannot save a second basis (422, plain reason, nothing written or audited) | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 PUT /setup/tax keeps one GST basis per company [T-0499] › B2: the reviewer’s case — the September BAS recorded on accruals, cash from 1 September is refused (422), not saved",
+      "commit": "9b6fc61b558a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:12:32.829Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-564",
+      "file": ".agent/evidence/T-0499/20261227-051232-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) over the API [T-0499] › September records (201); October answers 409 and its preparation 422 BASIS_CHANGED naming the day; any save keeping two bases is refused | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) over the API [T-0499] › M1: undoing over a contract or a recorded BAS made on the replaced basis answers 422 in plain words, never 500; nothing written | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) over the API [T-0499] › M1: an allowed undo answers 200, and October then records",
+      "commit": "9b6fc61b558a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:12:32.829Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261227-121417-SS-PLAT-563-tax-basis-note.png",
+      "test": "web/settings-company-tax.spec.ts › T-0499 a company has one GST basis › SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]",
+      "commit": "158068f7e709-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:14:17.972Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261227-121418-SS-PLAT-563-tax-basis-refused.png",
+      "test": "web/settings-company-tax.spec.ts › T-0499 a company has one GST basis › SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]",
+      "commit": "158068f7e709-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:14:18.910Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-232",
+      "file": ".agent/evidence/T-0499/20261227-121658-tests-db.json",
+      "test": "9 test(s): packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-7 GP-044a alone in December: raw G1 −11,000.00 / 1A −1,000.00, presented as a decreasing adjustment G18 11,000.00 / 1B 1,000.00, never a negative label [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 November lists every contributing prepayment with its supply pattern (GP-020 progressive and security deposit, three single-supply receipts, the later-reversed one marked) [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 aged unbilled report: in January only C2 (700.00 unbilled since 2026-10-15, 108 days); C3 is 72 days old, C1 and C4 are cleared [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-9 January presents C4's reversal as an error correction of November's BAS and its GP-040a mirror at G18/1B [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 basis flag: in Apr–Jun 2027, after the older settings change basis, preparation is refused BASIS_CHANGED (T-0499); before the change nothing is flagged [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 the basis guard applies: a period across the cash change is refused BASIS_CHANGED_IN_PERIOD [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 cross-tenant safe: each tenant sees only its own contracts and prepayments; naming the other tenant's company is refused NO_TAX_SETTINGS [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232 a contract on another basis than the company’s (T-0499 review 3 R3) › SS-PLAT-232 AC-4 basis flag, on older data: a company on the cash basis throughout whose August contract was made on accruals is flagged in August, not refused [T-0218, T-0499] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232 a contract on another basis than the company’s (T-0499 review 3 R3) › contract creation holds the BAS recording fence before it reads the basis, so it waits for a basis correction in flight [T-0499 R3]",
+      "commit": "80d48f634e98",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:16:58.819Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261227-121658-tests-db.json",
+      "test": "15 test(s): packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › B1: a second basis is refused in a new company with no documents, later or earlier than the first row, with the plain reason; nothing written | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › frequency and credit-note rows on the same basis are allowed, with documents | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › B2: the reviewer’s case — accruals from July, the August BAS recorded: cash from August, September or October is refused, and August still prepares on accruals | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › B2 in the database: a row added, edited or re-dated so that two bases would exist is refused at commit; re-dating on one basis is allowed | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the set-up correction: every row together [T-0499] › allowed with documents while no BAS is recorded, no contract exists and no line is coded GST-ADJ | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the set-up correction: every row together [T-0499] › M2, m1: refused once a BAS is recorded or a line is coded GST-ADJ, naming all three reasons and what the company can do | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a GST-ADJ posting racing the set-up correction [T-0499] › through the module: a posting in flight makes the correction wait, then be refused | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a GST-ADJ posting racing the set-up correction [T-0499] › through the module: a posting started after the check waits until the correction commits | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a GST-ADJ posting racing the set-up correction [T-0499] › through a direct write: a GST-ADJ line that commits before the write’s commit makes the commit fail | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 property: random saves in any order never leave a company with two bases [T-0499] › for random saves (date, basis, frequency, correction or not), the rows always hold one basis | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] › R2: older data with three rows (accruals July, cash October, cash quarterly January), August recorded on accruals: accruals from 1 July applies to every row, frequencies kept | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] › R2: the other direction (cash July, accruals October and January), August recorded on cash: cash from 1 July applies to every row | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] › R2: no other save changes a basis; each refusal names exactly the one save that does (the basis and the first settings date) | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] › m2: another basis saved before the first row is refused naming the first existing row, not the refused date | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] › m3: the first-date save to cash sets a later ato_adjustment row to net (ato_adjustment needs accruals); a frequency save then works",
+      "commit": "80d48f634e98",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:16:58.819Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-564",
+      "file": ".agent/evidence/T-0499/20261227-121658-tests-db.json",
+      "test": "3 test(s): packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) [T-0499] › a BAS for a period that ends on or after the first change can be neither prepared nor recorded, with the reason; earlier periods work as before | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) [T-0499] › M1 (review 3 R2): the first-date save to the basis every recorded BAS was made on is allowed and applies to every row; a save of one row is refused; the periods from the change on then prepare and record on it, with the documents posted after the change date right | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) [T-0499] › M1: undoing towards the other basis is refused in plain words when a recorded BAS or a GST-ADJ line was made on the basis being replaced, never by the database alone",
+      "commit": "80d48f634e98",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:16:58.819Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261227-121708-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 PUT /setup/tax keeps one GST basis per company [T-0499] › B1: a new company with nothing in it cannot save a second basis (422, plain reason, nothing written or audited) | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 PUT /setup/tax keeps one GST basis per company [T-0499] › B2: the reviewer’s case — the September BAS recorded on accruals, cash from 1 September is refused (422), not saved | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 a contract on another basis than the company’s one basis (older data) [T-0499 review 3 R3, m4] › R3: a cash company with an accruals contract saves a new frequency (200, never 500); then the first-date save to accruals, the contract’s basis, is allowed and applies to every row | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 a contract on another basis than the company’s one basis (older data) [T-0499 review 3 R3, m4] › m4: the first-date save that changes every row is audited with every row it changed",
+      "commit": "80d48f634e98-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:17:08.644Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-564",
+      "file": ".agent/evidence/T-0499/20261227-121708-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) over the API [T-0499] › September records (201); October answers 409 and its preparation 422 BASIS_CHANGED naming the day; any save keeping two bases is refused | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) over the API [T-0499] › M1 (review 3 R2): the first-date save over a contract or a recorded BAS made on the replaced basis answers 422 in plain words, never 500; nothing written | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) over the API [T-0499] › M1 (review 3 R2): an allowed first-date save answers 200, and October then records | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 a recorded BAS always opens, whatever the settings are (older data) [T-0499 review 3 R1] › September recorded with its snapshot and October recorded without one, then older settings change the basis on 1 September: both open with their record and a warning, the replay answers 200, October can be confirmed; November stays refused",
+      "commit": "80d48f634e98-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:17:08.644Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-564",
+      "file": ".agent/evidence/T-0499/20261227-201711-tests-db.json",
+      "test": "5 test(s): packages/db/src/tax-basis-census-upgrade.db.test.ts › SS-PLAT-564 the one-basis migration checks every company first [T-0499 review 4, DL-1837] › refuses while a company of any tenant holds two bases, naming how many and their ids (no names) and what to do; the database is unchanged | packages/db/src/tax-basis-census-upgrade.db.test.ts › SS-PLAT-564 the one-basis migration checks every company first [T-0499 review 4, DL-1837] › applies once every company has one basis | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) [T-0499] › a BAS for a period that ends on or after the first change can be neither prepared nor recorded, with the reason; earlier periods work as before | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) [T-0499] › M1 (review 3 R2): the first-date save to the basis every recorded BAS was made on is allowed and applies to every row; a save of one row is refused; the periods from the change on then prepare and record on it, with the documents posted after the change date right | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) [T-0499] › M1: undoing towards the other basis is refused in plain words when a recorded BAS or a GST-ADJ line was made on the basis being replaced, never by the database alone",
+      "commit": "fea0253af94d",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:17:11.633Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-232",
+      "file": ".agent/evidence/T-0499/20261227-201711-tests-db.json",
+      "test": "9 test(s): packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-7 GP-044a alone in December: raw G1 −11,000.00 / 1A −1,000.00, presented as a decreasing adjustment G18 11,000.00 / 1B 1,000.00, never a negative label [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 November lists every contributing prepayment with its supply pattern (GP-020 progressive and security deposit, three single-supply receipts, the later-reversed one marked) [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 aged unbilled report: in January only C2 (700.00 unbilled since 2026-10-15, 108 days); C3 is 72 days old, C1 and C4 are cleared [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-9 January presents C4's reversal as an error correction of November's BAS and its GP-040a mirror at G18/1B [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 basis flag: in Apr–Jun 2027, after the older settings change basis, preparation is refused BASIS_CHANGED (T-0499); before the change nothing is flagged [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 the basis guard applies: a period across the cash change is refused BASIS_CHANGED_IN_PERIOD [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 cross-tenant safe: each tenant sees only its own contracts and prepayments; naming the other tenant's company is refused NO_TAX_SETTINGS [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232 a contract on another basis than the company’s (T-0499 review 3 R3) › SS-PLAT-232 AC-4 basis flag, on older data: a company on the cash basis throughout whose August contract was made on accruals is flagged in August, not refused [T-0218, T-0499] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232 a contract on another basis than the company’s (T-0499 review 3 R3) › contract creation holds the BAS recording fence before it reads the basis, so it waits for a basis correction in flight [T-0499 R3]",
+      "commit": "fea0253af94d",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:17:11.633Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261227-201711-tests-db.json",
+      "test": "19 test(s): packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › B1: a second basis is refused in a new company with no documents, later or earlier than the first row, with the plain reason; nothing written | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › frequency and credit-note rows on the same basis are allowed, with documents | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › B2: the reviewer’s case — accruals from July, the August BAS recorded: cash from August, September or October is refused, and August still prepares on accruals | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › B2 in the database: a row added, edited or re-dated so that two bases would exist is refused at commit; re-dating on one basis is allowed | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the set-up correction: every row together [T-0499] › allowed with documents while no BAS is recorded, no contract exists and no line is coded GST-ADJ | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the set-up correction: every row together [T-0499] › M2, m1: refused once a BAS is recorded or a line is coded GST-ADJ, naming all three reasons and what the company can do | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a GST-ADJ posting racing the set-up correction [T-0499] › through the module: a posting in flight makes the correction wait, then be refused | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a GST-ADJ posting racing the set-up correction [T-0499] › through the module: a posting started after the check waits until the correction commits | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a GST-ADJ posting racing the set-up correction [T-0499] › through a direct write: a GST-ADJ line that commits before the write’s commit makes the commit fail | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 property: random saves in any order never leave a company with two bases [T-0499] › for random saves (date, basis, frequency, correction or not), the rows always hold one basis | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] › R2: older data with three rows (accruals July, cash October, cash quarterly January), August recorded on accruals: accruals from 1 July applies to every row, frequencies kept | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] › R2: the other direction (cash July, accruals October and January), August recorded on cash: cash from 1 July applies to every row | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] › R2: no other save changes a basis; each refusal names exactly the one save that does (the basis and the first settings date) | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] › m2: another basis saved before the first row is refused naming the first existing row, not the refused date | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] › m3: the first-date save to cash sets a later ato_adjustment row to net (ato_adjustment needs accruals); a frequency save then works | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the lock reads the basis a BAS was recorded on, and names what it found [T-0499 review 4 S2, m4; DL-1837] › S2: a recorded BAS stores the basis it was made on | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the lock reads the basis a BAS was recorded on, and names what it found [T-0499 review 4 S2, m4; DL-1837] › S2: the first-date save to the basis a BAS stored is allowed even when today’s rows say otherwise; the other basis is refused, in the module and in the database | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the lock reads the basis a BAS was recorded on, and names what it found [T-0499 review 4 S2, m4; DL-1837] › S1, S3 (DL-1837): two bases written directly after a BAS was recorded: that BAS is refused like any other period from the change, with the reason and \"contact support\"; nothing is shown as recorded | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the lock reads the basis a BAS was recorded on, and names what it found [T-0499 review 4 S2, m4; DL-1837] › m4: the refusal names the recorded BAS period or the GST-ADJ line it found",
+      "commit": "fea0253af94d",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:17:11.633Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261227-201722-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 PUT /setup/tax keeps one GST basis per company [T-0499] › B1: a new company with nothing in it cannot save a second basis (422, plain reason, nothing written or audited) | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 PUT /setup/tax keeps one GST basis per company [T-0499] › B2: the reviewer’s case — the September BAS recorded on accruals, cash from 1 September is refused (422), not saved | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 a contract on another basis than the company’s one basis (older data) [T-0499 review 3 R3, m4] › R3: a cash company with an accruals contract saves a new frequency (200, never 500); then the first-date save to accruals, the contract’s basis, is allowed and applies to every row | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 a contract on another basis than the company’s one basis (older data) [T-0499 review 3 R3, m4] › m4: the first-date save that changes every row is audited with every row it changed",
+      "commit": "fea0253af94d-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:17:22.149Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-564",
+      "file": ".agent/evidence/T-0499/20261227-201722-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) over the API [T-0499] › September records (201); October answers 409 and its preparation 422 BASIS_CHANGED naming the day; any save keeping two bases is refused | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) over the API [T-0499] › M1 (review 3 R2): the first-date save over a contract or a recorded BAS made on the replaced basis answers 422 in plain words, never 500; nothing written | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) over the API [T-0499] › M1 (review 3 R2): an allowed first-date save answers 200, and October then records | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 two bases written directly after a BAS was recorded are refused, the recorded BAS included [T-0499 review 4, DL-1837 superseding review 3 R1] › September recorded, then a direct write changes the basis on 1 September: September and November answer 422 BASIS_CHANGED with \"contact support\"; nothing is shown as recorded; recording November answers 409",
+      "commit": "fea0253af94d-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:17:22.149Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261227-202102-SS-PLAT-563-tax-basis-note.png",
+      "test": "web/settings-company-tax.spec.ts › T-0499 a company has one GST basis › SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:21:02.814Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261227-202103-SS-PLAT-563-tax-basis-refused.png",
+      "test": "web/settings-company-tax.spec.ts › T-0499 a company has one GST basis › SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:21:03.751Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-564",
+      "file": ".agent/evidence/T-0499/20261228-012638-tests-db.json",
+      "test": "8 test(s): packages/db/src/tax-basis-census-upgrade.db.test.ts › SS-PLAT-564 the one-basis migration checks every company first [T-0499 review 4, 5, security review 1; DL-1837, DL-1839] › refuses companies with two bases or a contract on another basis, in any tenant: the count, 20 ids then \"and N more\", no names, what to do; no data changed | packages/db/src/tax-basis-census-upgrade.db.test.ts › SS-PLAT-564 the one-basis migration checks every company first [T-0499 review 4, 5, security review 1; DL-1837, DL-1839] › n2: one basis everywhere, but a contract stored on another basis than its settings: still refused, naming that company | packages/db/src/tax-basis-census-upgrade.db.test.ts › SS-PLAT-564 the one-basis migration checks every company first [T-0499 review 4, 5, security review 1; DL-1837, DL-1839] › L2: a change of tax settings in flight makes the upgrade wait, then stop in plain words; nothing applied | packages/db/src/tax-basis-census-upgrade.db.test.ts › SS-PLAT-564 the one-basis migration checks every company first [T-0499 review 4, 5, security review 1; DL-1837, DL-1839] › applies once the data is supported; afterwards the census policy shows lf_migrator no tenant (L1), the helper is not executable by PUBLIC (I2) | packages/db/src/tax-basis-census-upgrade.db.test.ts › SS-PLAT-564 the one-basis migration checks every company first [T-0499 review 4, 5, security review 1; DL-1837, DL-1839] › L3: a settings write whose transaction switches app.tenant_id before commit is refused at commit | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) [T-0499] › a BAS for a period that ends on or after the first change can be neither prepared nor recorded, with the reason; earlier periods work as before | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) [T-0499] › M1 (review 3 R2): the first-date save to the basis every recorded BAS was made on is allowed and applies to every row; a save of one row is refused; the periods from the change on then prepare and record on it, with the documents posted after the change date right | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) [T-0499] › M1: undoing towards the other basis is refused in plain words when a recorded BAS or a GST-ADJ line was made on the basis being replaced, never by the database alone",
+      "commit": "ba13633701e7",
+      "provider": "claude",
+      "timestamp": "2026-12-28T01:26:38.044Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-232",
+      "file": ".agent/evidence/T-0499/20261228-012638-tests-db.json",
+      "test": "9 test(s): packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-7 GP-044a alone in December: raw G1 −11,000.00 / 1A −1,000.00, presented as a decreasing adjustment G18 11,000.00 / 1B 1,000.00, never a negative label [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 November lists every contributing prepayment with its supply pattern (GP-020 progressive and security deposit, three single-supply receipts, the later-reversed one marked) [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 aged unbilled report: in January only C2 (700.00 unbilled since 2026-10-15, 108 days); C3 is 72 days old, C1 and C4 are cleared [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-9 January presents C4's reversal as an error correction of November's BAS and its GP-040a mirror at G18/1B [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 basis flag: in Apr–Jun 2027, after the older settings change basis, preparation is refused BASIS_CHANGED (T-0499); before the change nothing is flagged [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 the basis guard applies: a period across the cash change is refused BASIS_CHANGED_IN_PERIOD [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232: single-supply BAS preparation › SS-PLAT-232 AC-4 cross-tenant safe: each tenant sees only its own contracts and prepayments; naming the other tenant's company is refused NO_TAX_SETTINGS [T-0218] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232 a contract on another basis than the company’s (T-0499 review 3 R3) › SS-PLAT-232 AC-4 basis flag, on older data: a company on the cash basis throughout whose August contract was made on accruals is flagged in August, not refused [T-0218, T-0499] | packages/modules/ar/src/single-supply-bas.db.test.ts › SS-PLAT-232 a contract on another basis than the company’s (T-0499 review 3 R3) › contract creation holds the BAS recording fence before it reads the basis, so it waits for a basis correction in flight [T-0499 R3]",
+      "commit": "ba13633701e7",
+      "provider": "claude",
+      "timestamp": "2026-12-28T01:26:38.044Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261228-012638-tests-db.json",
+      "test": "20 test(s): packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › B1: a second basis is refused in a new company with no documents, later or earlier than the first row, with the plain reason; nothing written | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › frequency and credit-note rows on the same basis are allowed, with documents | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › B2: the reviewer’s case — accruals from July, the August BAS recorded: cash from August, September or October is refused, and August still prepares on accruals | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a company has one GST basis over its whole settings history [T-0499 B1, B2] › B2 in the database: a row added, edited or re-dated so that two bases would exist is refused at commit; re-dating on one basis is allowed | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the set-up correction: every row together [T-0499] › allowed with documents while no BAS is recorded, no contract exists and no line is coded GST-ADJ | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the set-up correction: every row together [T-0499] › M2, m1: refused once a BAS is recorded or a line is coded GST-ADJ, naming all three reasons and what the company can do | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a GST-ADJ posting racing the set-up correction [T-0499] › through the module: a posting in flight makes the correction wait, then be refused | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a GST-ADJ posting racing the set-up correction [T-0499] › through the module: a posting started after the check waits until the correction commits | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 a GST-ADJ posting racing the set-up correction [T-0499] › through a direct write: a GST-ADJ line that commits before the write’s commit makes the commit fail | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 property: random saves in any order never leave a company with two bases [T-0499] › for random saves (date, basis, frequency, correction or not), the rows always hold one basis | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] › R2: older data with three rows (accruals July, cash October, cash quarterly January), August recorded on accruals: accruals from 1 July applies to every row, frequencies kept | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] › R2: the other direction (cash July, accruals October and January), August recorded on cash: cash from 1 July applies to every row | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] › R2: no other save changes a basis; each refusal names exactly the one save that does (the basis and the first settings date) | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] › m2: another basis saved before the first row is refused naming the first existing row, not the refused date | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] › m3: the first-date save to cash sets a later ato_adjustment row to net (ato_adjustment needs accruals); a frequency save then works | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the lock reads the basis a BAS was recorded on, and names what it found [T-0499 review 4 S2, m4; DL-1837] › S2: a recorded BAS stores the basis it was made on | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the lock reads the basis a BAS was recorded on, and names what it found [T-0499 review 4 S2, m4; DL-1837] › S2: the first-date save to the basis a BAS stored is allowed even when today’s rows say otherwise; the other basis is refused, in the module and in the database | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the lock reads the basis a BAS was recorded on, and names what it found [T-0499 review 4 S2, m4; DL-1837] › S1, S3 (DL-1837): two bases written directly after a BAS was recorded: that BAS is refused like any other period from the change, with the reason and \"contact support\"; nothing is shown as recorded | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the lock reads the basis a BAS was recorded on, and names what it found [T-0499 review 4 S2, m4; DL-1837] › m4: the refusal names the recorded BAS period or the GST-ADJ line it found | packages/modules/tax/src/tax-settings-basis-change.db.test.ts › SS-PLAT-563 the GST-ADJ coding waits for a basis change in flight [T-0499 review 5 n1, DL-1839] › n1: adjustmentCoding (credit notes, contracts) holds the BAS recording fence before it reads the settings: during a first-date save to cash it waits, then codes nothing",
+      "commit": "ba13633701e7",
+      "provider": "claude",
+      "timestamp": "2026-12-28T01:26:38.044Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261228-012655-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 PUT /setup/tax keeps one GST basis per company [T-0499] › B1: a new company with nothing in it cannot save a second basis (422, plain reason, nothing written or audited) | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 PUT /setup/tax keeps one GST basis per company [T-0499] › B2: the reviewer’s case — the September BAS recorded on accruals, cash from 1 September is refused (422), not saved | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 a contract on another basis than the company’s one basis (older data) [T-0499 review 3 R3, m4] › R3: a cash company with an accruals contract saves a new frequency (200, never 500); then the first-date save to accruals, the contract’s basis, is allowed and applies to every row | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-563 a contract on another basis than the company’s one basis (older data) [T-0499 review 3 R3, m4] › m4: the first-date save that changes every row is audited with every row it changed",
+      "commit": "ba13633701e7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T01:26:55.183Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-564",
+      "file": ".agent/evidence/T-0499/20261228-012655-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) over the API [T-0499] › September records (201); October answers 409 and its preparation 422 BASIS_CHANGED naming the day; any save keeping two bases is refused | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) over the API [T-0499] › M1 (review 3 R2): the first-date save over a contract or a recorded BAS made on the replaced basis answers 422 in plain words, never 500; nothing written | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 settings that already hold two bases (older data) over the API [T-0499] › M1 (review 3 R2): an allowed first-date save answers 200, and October then records | apps/api/src/settings/tax-basis-change.db.test.ts › SS-PLAT-564 two bases written directly after a BAS was recorded are refused, the recorded BAS included [T-0499 review 4, DL-1837 superseding review 3 R1] › September recorded, then a direct write changes the basis on 1 September: September and November answer 422 BASIS_CHANGED with \"contact support\"; nothing is shown as recorded; recording November answers 409",
+      "commit": "ba13633701e7-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T01:26:55.183Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261228-012832-SS-PLAT-563-tax-basis-note.png",
+      "test": "web/settings-company-tax.spec.ts › T-0499 a company has one GST basis › SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]",
+      "commit": "ba13633701e7-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T01:28:32.113Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-563",
+      "file": ".agent/evidence/T-0499/20261228-012832-SS-PLAT-563-tax-basis-refused.png",
+      "test": "web/settings-company-tax.spec.ts › T-0499 a company has one GST basis › SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]",
+      "commit": "ba13633701e7-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T01:28:32.686Z",
+      "result": "passed"
+    }
+  ]
+}

@@ -9472,3 +9472,139 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - The disconnect no longer relies on the row lock alone. The token helper claims the refresh (30 s limit), exchanges with no transaction open, and stores only while the row is active and holds the claim, so a disconnect wins (ADR-0151 decision 8).
   - `invoice_from` is stored on salesforce_billing_settings (decision 8a).
   - Migration 0123 (0122 until T-0499 took it) does not add the planned "never active again" trigger rule: it would mask the 0017 unique-index check that connection-store.db.test.ts proves, and nothing needs it.
+### DL-1838 — The web image's nginx base comes from ghcr.io, same digest
+- **Date:** 2026-12-27 · **By:** claude (lead) · **Task:** — · **ADR:** ADR-0043
+- **Decision:** `infra/docker/Dockerfile` takes nginx-unprivileged 1.30.7-alpine from
+  `ghcr.io/nginx/nginx-unprivileged` instead of `public.ecr.aws/nginx/nginx-unprivileged`, pinned to the
+  same digest (sha256:0c53a1f2...). Replaces the registry named in DL-1240.
+- **Why:** public ECR answered 429 (too many requests) to GitHub's runners on 2026-12-25 and three times
+  on 2026-12-27, failing the image, DAST and install jobs for no reason in the code.
+- **Checked:** the manifest from ghcr.io hashes to that digest, and its tag 1.30.7-alpine points to it. A
+  pinned digest cannot give another image. The build itself runs on GitHub (no Docker here).
+- **Alternatives:** retry in the jobs (a workflow change, owner's); Docker Hub (pull limits).
+
+### DL-1841 — The full check runs the unit and db tests once, not twice (T-0523)
+- Date: 2026-12-28 · By: claude · Task: T-0523 · Category: process
+- Decision: a full `verify.sh` runs the `unit` and `db` projects once, together, with coverage. A failed `*.db.test.*` file fails gate 2b, any other failed file gate 2a, a failure outside a test file both. The other projects of `pnpm test` and `pnpm test:db` run as before in their own gate. `--quick`, or a tree without the scripts or the coverage tooling, keeps the separate runs. No workflow changes.
+- Why: gate 2c repeated both projects on one worker. The job took 31 to 44 of its 45 minutes and was cut off once. Measured on GitHub on the same product code: 43 min 39 s before (run 52165849286, fffc55f1), 25 min 42 s after (b1f9d5c1).
+- Alternatives: only more workers for the second run (saves less, still repeats every test); shards in a CI matrix, or skipping what other CI jobs already ran (both change the workflow, which is the owner's; not needed now).
+- ADR: none (process, ADR-0047) · Status: accepted
+
+### DL-1842 — Coverage is measured on four workers and keeps its measure name (T-0523)
+- Date: 2026-12-28 · By: claude · Task: T-0523 · Category: process
+- Decision: supersedes the one-worker part of DL-0410. The measure stays `unit+db` and main's baseline (93.65 %) stays valid. The worker count is pinned to 4 in `verify.sh`, whatever the caller exports.
+- Why: DL-0410 pinned one worker so that the number repeats, not because more would be wrong. On GitHub the same product code gave 94.93 % on one worker and 94.90 % on four. That 0.03 point comes from lines that depend on timing, and the margin over the baseline is 1.25 points. One pair of runs, so the size of the jitter is an estimate: if the gate ever fails by less than 0.1 point, run it again before looking for lost tests.
+- Alternatives: a new measure name with a re-recorded baseline (the gate would be PENDING until then, for a difference of 0.03).
+- ADR: none · Status: accepted
+
+### DL-1786 — T-0499: refuse a change of GST basis once it could make a BAS wrong; the transition becomes T-0509
+- Date: 2026-12-25 · By: claude · Task: T-0499 · Category: accounting
+- Decision:
+  - A change of GST basis is refused once the company has a posted coded line, a posted payment or refund (a deposit counts without a tax code), a single-supply contract or a recorded BAS, whatever their dates. Enforced in `setTaxSettings` under the BAS recording fence (EXCLUSIVE) and in the database (migration `tax_basis_change_guard`, deferred trigger).
+  - Exception: a basis chosen wrongly at set-up is corrected for the whole history, from the first settings date, while no BAS is recorded, no contract exists and no line is coded GST-ADJ.
+  - A company whose settings already contain a change cannot record a BAS for a period ending on or after it.
+  - Messages in plain words, no promise of a date; release notes text in RQ-0264 Finding 7.
+  - The B1 safeguard is kept, not merged, on `feat/T-0509-basis-change-transition` as the start of T-0509, with the four blocker cases and M1 to M7 as its acceptance criteria. T-0509 is not a release condition; the refusal is.
+  - Supersedes DL-1762 and DL-1763 (the B1 list-and-acknowledge decisions; recorded on the B1 branch, not merged here).
+- Why: the B1 accounting review (FAIL: BASs wrong while the list is empty, wrong instructions in four cases). Comparable systems (RQ-0264 S10, S11, S13, search extracts) leave the transition to the user or an explicit return adjustment; none converts automatically. A refusal never gives a silently wrong BAS.
+- Alternatives: fix the B1 list (rejected for this release: every case needs the transition rule, which is not sourced); warn only (rejected: the review showed warnings missing).
+- ADR: none (ADR-0146 stays to be written for T-0509) · Status: accepted (coordinator instruction; accounting review pending)
+
+### DL-1787 — T-0499 implementation choices
+- Date: 2026-12-25 · By: claude · Task: T-0499 · Category: technical
+- Decision:
+  - The database trigger cannot take the BAS recording fence: its key is built only in `packages/db/src/bas-recording-fence.ts` and a test forbids it elsewhere (DL-1769). The module takes the fence; the trigger is deferred, so a direct write is judged at commit against what is committed then (a posting that commits first makes it fail). A direct write committing before a posting in flight commits is not caught; no product path writes `tax_settings` except `setTaxSettings`.
+  - History includes posted entries of the cash types of the BAS query (`CASH_SETTLEMENT_SOURCE_TYPES`), copied into the SQL function; a test compares the lists.
+  - The set-up correction is detected in the module (different basis saved on the first row's date) and updates every row in the same transaction; the deferred trigger judges the result.
+  - New refusal codes on existing endpoints: `PUT /setup/tax` 422 `BASIS_CHANGE_REFUSED`; `POST /tax/bas/lodgements` 409 `BASIS_CHANGED`. Additive; no new endpoint or field.
+  - Migration committed as 0121 (next free number on the working branch 020e08db); referred to by name in prose so a renumber at merge changes nothing else.
+- Why: coordinator instructions (lock only through `closeBasRecordingFence`; refer to the migration by name), DL-1769.
+- ADR: none · Status: accepted
+
+### DL-1809 — T-0499: one GST basis per company over its whole settings history (supersedes DL-1786)
+- Date: 2026-12-27 · By: claude · Task: T-0499 · Category: accounting
+- Decision (coordinator decision after T-0499 accounting review 2, FAIL: B1, B2, M1, M2, m1, m2):
+  - In the first release a company has ONE GST basis over its whole settings history. This replaces DL-1786's "refuse a change once there is history". "A change" means any difference in the basis in force on any day.
+  - B1: any save that would leave two different bases among the company's rows is refused (`BASIS_CHANGE_REFUSED`, API 422), with or without documents, in `setTaxSettings` and in the database at commit (deferred trigger). Frequency and credit-note rows on the same basis stay allowed.
+  - B2 follows: adding, editing or re-dating rows cannot create two bases; moving a row on one basis changes no basis and is allowed.
+  - Set-up correction (another basis saved from the first settings date changes every row): allowed while there is no recorded BAS, no single-supply contract and no line coded GST-ADJ (lines dated before the first row count).
+  - Older data (settings that already hold two bases, written before this rule): preparing (`BASIS_CHANGED`, new preparation code, API 422) and recording (409, as before) a BAS for a period that ends on or after the first change is refused, with the reason; earlier periods work as before. Any save that keeps two bases is refused, a frequency change included.
+  - M1: undoing is allowed when the result is one basis and every recorded BAS, contract and GST-ADJ line on the days that change was made on that basis (a recorded BAS overlapping them, a GST-ADJ line dated in them, or a contract whose stored basis differs, refuses it); otherwise 422 in plain words, never a 500. Periods from the old change on then prepare and record on the remaining basis (tested: the October document after the undo is in October's accruals BAS).
+  - M2: the messages, the settings note and RQ-0264 Finding 8 say what a company on the wrong basis can do, each step possible today: do not record further BASs in LedgerForce; prepare them with a registered tax or BAS agent, who can work from the documents and the general ledger detail report (`GET /reports/gl/detail`). "Set the company up again" is not offered: LedgerForce has no way yet to create a company (no product path inserts `app.company`; checked 2026-12-27), so the text does not promise it.
+  - m1: every refusal names the three locks, including a line coded GST-ADJ (a bad-debt write-off or an ATO adjustment of a credit note).
+  - m2: migration number 0121 is shared with T-0464; the coordinator renumbers at merge; prose refers to it by name only.
+  - The T-0475 note is corrected: the basis-change notice is needed only for older data.
+- Why: accounting review 2 showed that counting changes let a change be scheduled before the first document and moved over a recorded BAS (GST over-reported by 100.00 in the reviewer's case), and that undoing a change failed with a 500. One basis removes both and is simple to state.
+- Alternatives: refuse only changes over history (DL-1786; the review's B1 and B2); a blocking notice on preparation only (rejected: the save itself must not create the state).
+- ADR: none (DL-1787 covers the codes) · Status: accepted (coordinator decision; delegated accounting gate, DL-0263; accounting re-review pending)
+
+### DL-1810 — T-0499: how existing tests that set two GST bases were changed
+- Date: 2026-12-27 · By: claude · Task: T-0499 · Category: technical
+- Decision: a test-only helper `seedOlderTaxSettings` (`packages/db/src/testing/older-tax-settings.ts`) writes settings with two bases as superuser with `session_replication_role = replica` (as the cross-tenant harness seeds companion rows, DL-0189), keeping an omitted credit-note setting as `setTaxSettings` does. Each existing test that set two bases, and what it now uses:
+  - Older-data helper, assertions unchanged: `packages/modules/ar/src/credit-note-bas.db.test.ts`, `single-supply-cancel.db.test.ts`, `single-supply-final.db.test.ts`, `single-supply-reversal.db.test.ts`, `single-supply-variation-followups.db.test.ts`, `single-supply-variation.db.test.ts`, `single-supply.db.test.ts` (the cash row from 2027-03-01; contracts dated after it keep the cash basis); `packages/modules/tax/src/credit-note-bas.db.test.ts` (the cash row of 2028-07-01; the accruals rows still go through `setTaxSettings`); `packages/modules/tax/src/bas-default-period.db.test.ts` (SS-PLAT-535 P2, the basis change that cuts a period).
+  - Older-data helper, assertion changed to the new rule: `packages/modules/tax/src/bas-preparation.db.test.ts` SS-PLAT-231 March 2027 now expects BASIS_CHANGED with the reason; its former assertion (a cash period prepares on the cash basis with nil labels) is kept on a company on the cash basis throughout. `packages/modules/ar/src/single-supply-bas.db.test.ts` SS-PLAT-232 AC-4 Apr–Jun 2027 now expects BASIS_CHANGED; its aged-unbilled assertion is kept on February 2027 (C2 136 days, C3 100 days, 700.00 each). Its basis-flag assertion (a contract on the cash basis in an accruals period) is no longer reachable: that state exists only after a change, where preparation is refused. The flag code stays; nothing asserts it in a prepared BAS.
+  - One basis: `packages/modules/setup/src/wizard-settings.db.test.ts` SS-PLAT-121 AC-1 (the row from 2026-12-01 is cash, not accruals; the test checks which row is in force on a date, which the basis does not affect). `packages/modules/tax/src/credit-note-bas.db.test.ts` SS-PLAT-251 inserts its default-`net` row in the other tenant's company (one basis), because this company holds two bases.
+  - T-0499's own tests were rewritten for DL-1809: the deposit test and the "no history allows any change" case are replaced (the history function they checked is gone; a second basis is refused whatever the history).
+  - No assertion was removed without its check kept elsewhere, except the unreachable basis flag above.
+- Why: coordinator instruction to state, per test, older-data helper or one basis, and to keep every assertion.
+- ADR: none · Status: accepted
+
+### DL-1823 — T-0499 accounting review 3: one save changes a basis; a recorded BAS always opens; contracts hold the fence (amends DL-1809)
+- Date: 2026-12-27 · By: claude · Task: T-0499 · Category: accounting
+- Decision (coordinator's rulings on review 3, `.agent/evidence/T-0499/accounting-review-3.md`):
+  - R1: the BASIS_CHANGED refusal applies only to preparing a period that has no recorded BAS and to recording a new BAS. A BAS already recorded for exactly that period always opens (`basisForPeriod` skips the refusal when `app.bas_lodgement` holds the period), replays (`recordBasLodgement` answers the replay before its basis check, unchanged), shows its stored snapshot and GST reconciliation, and can be confirmed (`confirmLodgedBasDecreases`), whatever the settings are. Its page carries a lodged-BAS warning `BASIS_CHANGED` (`recordedAfterChangeMessage`: what it stored is shown as recorded; figures prepared now may differ; have an agent check them). The recording trigger `bas_lodgement_basis_guard` is unchanged (it guards new rows only).
+  - R2: replaces the undo and the set-up correction by one rule. The save from the first settings date applies its basis to every row, however many there are. It is allowed when every recorded BAS, contract and GST-ADJ line was made on that basis (none at all counts as yes): the history check `lockedByHistory` over every row on the other basis, under the BAS recording fence (EXCLUSIVE). No other save may change a basis: a save that would leave two bases, or would change one row's basis, is refused (`oneBasisMessage`, `oneRowMessage`), and every refusal names exactly that save with the first existing settings date (m2), so nobody goes in a circle; the preparation and recording refusals name it too (`basisChangedMessage(what, changedOn, firstFrom)`). `PUT /setup/tax` answers "unchanged" only while every row is on the requested basis, so the first-date save of the first row's basis reaches the module.
+  - R3: `createSingleSupplyContract` holds the BAS recording fence (SHARE) before reading the basis it stores, so a basis change and a contract cannot cross. The trigger judges contracts only when a row's basis changes, so a save that changes no basis (a frequency save) is allowed even where an older contract is on another basis, never a 500. Such a contract is flagged in the preparation (`basisFlags`), asserted again (DL-1824).
+  - m1, accepted: two direct writes committing at the same moment (no product path writes so) each see only their own row and can leave two bases; preparation then refuses (BASIS_CHANGED), so no wrong BAS results. Stated in migration `tax_basis_change_guard`. DL-1809's claim that the database prevents it is corrected by this entry.
+  - m3: the first-date save to cash sets `ato_adjustment` rows to `net` (accruals only); m4: its audit entry lists every other row it changed, before and after (`other_rows`); m5, m6: the advice separates a basis wrong from the start (no further BASs; ask the agent whether BASs already lodged must be corrected with the ATO) from a change of method from a date (BASs before it stay right); m7: RQ-0264 Finding 8 names `GET /gl/detail` and keeps "documents and".
+  - T-0464: once it merges, a BAS an agent lodged for a period after the change may be entered with its form, as a statement of what was lodged (noted on both cards).
+- Why: review 3 found recorded BASs closed after a change (R1), an undo that could not be done with more than one later row (R2) and a contract race plus a 500 (R3). The coordinator asked to keep the solution small: there is no released version, so no customer has two bases.
+- ADR: none (amends DL-1809) · Status: accepted
+
+### DL-1824 — T-0499: DL-1810 corrected — the basis flag is reachable; tests changed for review 3
+- Date: 2026-12-27 · By: claude · Task: T-0499 · Category: technical
+- Decision: DL-1810's statement that the basis flag is "no longer reachable" is wrong (review 3 R3): a company on one basis with an older contract on the other basis prepares and is flagged. The SS-PLAT-232 flag assertion is back in `packages/modules/ar/src/single-supply-bas.db.test.ts` on older data (accruals contract, settings rewritten to cash by `seedOlderTaxSettings`, August flagged). DL-1810 is otherwise unchanged. Tests changed for review 3, none weakened:
+  - The M1 undo tests now use the first-date save, the only save that changes a basis: `packages/modules/tax/src/tax-settings-basis-change.db.test.ts` (allowed case from 1 July, plus the October-only save refused naming the first date; the GST-ADJ refusal from 1 July, message names the GST-ADJ line, the direct-write trigger check kept), `apps/api/src/settings/tax-basis-change.db.test.ts` (contract refusal from 1 July plus the October-only refusal; the allowed case from 1 July).
+  - New: R2 three rows both directions and the refusals naming the first date (tax), m2, m3 (tax), R1 recorded BAS opens, replays and confirms; R3 frequency save with an older contract; m4 audit (api-db); R3 flag and contract-creation fence (ar).
+- Why: coordinator instruction on review 3 ("correct DL-1810 by a new entry").
+- ADR: none · Status: accepted
+
+### DL-1837 — T-0499 accounting review 4: settings with two GST bases are not supported; the upgrade refuses them (replaces the older-data parts of DL-1809 and DL-1823)
+- Date: 2026-12-27 · By: claude · Task: T-0499 · Category: accounting
+- Decision (coordinator's ruling on review 4, `.agent/evidence/T-0499/accounting-review-4.md`: there is no released version, so data with two bases is not supported at all):
+  1. Migration `tax_basis_change_guard` first checks every company of every tenant. When one holds two bases it stops, changing nothing, with a plain message: how many companies, their ids (no names), and what to do (keep the old version running, do not record further BASs for these companies in it, contact support). `Docs/ops/install.md` says the same. To see every tenant under FORCE RLS it follows 0014 (`slug_lookup`) and 0064 (`daily_job_fanout`): a permissive SELECT policy `tenant_census` on `app.tenant` for lf_migrator only (the schema owner that already runs every migration and owns the SECURITY DEFINER functions), then each tenant is read with `app.tenant_id` set for the transaction (`set_config(..., true)`). lf_app's view is unchanged. Test: `packages/db/src/tax-basis-census-upgrade.db.test.ts` (refused with two bases in a suspended tenant without a slug, the database unchanged; applies with one).
+  2. After that no product path makes two bases, so S1 to S3 cannot occur. Removed, because it only served older data and made a promise the product does not keep: DL-1823 R1 (a recorded BAS opens after a change in the settings, `isRecorded` in `basisForPeriod`) and its lodged-BAS warning `BASIS_CHANGED` (`recordedAfterChangeMessage`, `basisChangedWarning`, the web title). The page then showed recalculated figures under "as recorded" (S1). Every period from a change is now refused, a recorded one included. The refusals to prepare and record stay as a defence against direct writes, with their tests; their text (`basisChangedMessage`) no longer offers the first-date save as a way out of two bases. It says LedgerForce does not support two bases, to record no further BASs and to contact support. Kept: the first-date save itself, which a company with one basis uses; `oneRowMessage` and the database checks, as defences.
+  3. S2's cause fixed: `app.bas_lodgement.gst_basis` (added in the same migration) stores the basis the BAS was made on, set by the recording trigger from the settings in force on `period_from`, never by the caller, and immutable with the row. The lock (`lockedByHistory`) and the settings trigger read it. A BAS recorded before the migration (NULL) falls back to the old row's basis.
+  4. m4: the refusal names what it found ("Found: the BAS for 1 Aug 2026 to 31 Aug 2026", "the single-supply contract <reference>", "a line coded GST-ADJ dated … (entry …)"). m2: the settings note says that after a change back to accruals the credit-note choice stays net until ATO adjustment is chosen again. m1, answered: the contract flag (`basisFlags`) stays internal (not in the API view or the page). With one basis, a contract on another basis needs a direct write, because contracts take the basis under the fence and a change is refused while any contract is on the other basis. No card. m3: the release-conditions row is updated.
+  - Tests, none weakened:
+    - Removed and replaced: api-db "SS-PLAT-564 a recorded BAS always opens, whatever the settings are (older data) [review 3 R1]". Its replacement is "two bases written directly after a BAS was recorded are refused, the recorded BAS included": September and November 422 with "contact support", no snapshot, and recording November 409. The migration census test also covers it.
+    - Changed: tax "R2: no other save changes a basis…": the preparation refusal now expects "contact support" instead of the first-date save.
+    - New:
+      - tax "review 4": the stored basis; S2 both ways in the module and the database; S1/S3 a recorded BAS refused after a direct change; m4 names;
+      - web: the m2 note;
+      - the census test.
+    - The other older-data tests stay as defence tests (seeded by direct writes) and pass unchanged.
+  - T-0503 m2 (at the merge with T-0499): with one basis, the walk never meets a change of basis, so the merge condition falls away.
+  - T-0464 note: no period after a change exists to be entered.
+- Why: review 4 found three majors, all on older data with two bases. Building for a state nobody has made the product promise what it does not keep.
+- ADR: none (replaces DL-1809's "settings that already hold two bases … can undo" and DL-1823 R1; the one-basis rule, R2 for one basis, R3, m1 and m3 to m7 of DL-1823 stand) · Status: accepted (gate 1 accounting, delegated, DL-0263)
+
+### DL-1839 — T-0499 accounting review 5 and security review 1: fixes, and DL-1837's wording corrected
+- Date: 2026-12-27 · By: claude · Task: T-0499 · Category: accounting
+- Decision. Review 5 passed with n1 to n5; the security review passed with L1 to L3 and I1 to I3. All were fixed RED first (`.agent/evidence/T-0499/red-review-5.txt`).
+- Corrections to DL-1837's wording:
+  - `bas_lodgement.gst_basis` is "the basis in LedgerForce's tax settings in force on `period_from` when the BAS was recorded", not "the basis the BAS was made on" (n3). The T-0464 form does not ask the lodged basis (noted on that card). NULL means no setting was in force, or a row recorded before the migration. The checks treat NULL as made on the other basis, so it blocks every change over its period (I1).
+  - "Nothing was changed" is true of the census step only. Each migration commits on its own, so earlier steps of the same update stay applied. Whether the old version runs on such a database cannot be checked for every version, so the message and `Docs/ops/install.md` say to restore the backup taken before the update before starting the old version again (n4).
+  - DL-1837 m1 said a contract on another basis "needs a direct write". That is not so for data written before this version (n2).
+- Changes:
+  - n2: the upgrade census also refuses a company with a single-supply contract stored on a basis its settings do not hold. A BAS recorded before the migration has no stored basis, so it cannot be checked.
+  - n1: `adjustmentCoding` (credit notes, contract adjustments) holds the BAS recording fence before it reads the settings. Two-session test. No other caller reads the settings before the fence and then posts GST-ADJ: `write-off.ts` codes GST-ADJ from the tax code alone and reads no settings.
+  - L1: `ALTER POLICY tenant_census … USING (false)` after the census. Tested that lf_migrator then sees no tenant through it.
+  - L2: the census first locks `app.tax_settings` and `app.single_supply_contract` (SHARE ROW EXCLUSIVE), waiting at most 5 s, then refuses in plain words ("stop the old version"). Two-session test.
+  - L3: the settings trigger raises when `app.tenant_id` at commit differs from the row's tenant. With no tenant set, it still leaves the row to RLS.
+  - I2: `app.tax_basis_changed_on` is revoked from PUBLIC and granted to lf_app.
+  - I3: the message names at most 20 ids, then "and N more".
+  - n5: leftover comments, the SS-PLAT-564 row and the release-conditions row.
+- Merge: the local working branch (f9b9665b, with T-0500's 0121) is merged in, and this migration is renumbered from 0121 to 0122 with `git mv`, as the coordinator instructed (it was never merged, and the content is unchanged by the move). The census test follows (file name, previous version 121). T-0464 takes 0123.
+- Why: the reviewers' findings; the coordinator merges after these without another review.
+- ADR: none (corrects DL-1837) · Status: accepted (gate 1 accounting, delegated, DL-0263)

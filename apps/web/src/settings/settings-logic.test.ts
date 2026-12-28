@@ -15,6 +15,7 @@ import {
   remittanceRefusal,
   remittanceText,
   taxRefusal,
+  BASIS_CHANGE_NOTE,
 } from './settings-logic.ts';
 
 describe('T-0176 settings logic', () => {
@@ -186,5 +187,38 @@ describe('T-0183 remittance account logic (SS-PLAT-149)', () => {
     ).toBe('A reason is required.');
     expect(remittanceRefusal(new Error('x'))).toBeNull();
     expect(remittanceRefusal(e(500, { error: 'boom' }))).toBeNull();
+  });
+});
+
+describe('SS-PLAT-563 one GST basis per company [T-0499, DL-1809]', () => {
+  it('a refusal shows the API’s own text, which names the reason; without one it still says why and where to get advice', () => {
+    const api =
+      'A company has one GST basis in LedgerForce: this save would give it both the cash and the accruals basis.';
+    expect(
+      taxRefusal(new AdminApiError(422, { error: 'BASIS_CHANGE_REFUSED', message: api })),
+    ).toBe(api);
+    const text = taxRefusal(new AdminApiError(422, { error: 'BASIS_CHANGE_REFUSED' }));
+    expect(text).toContain('one GST basis');
+    expect(text).toContain('cannot yet move documents between the cash and accruals methods');
+    expect(text).toContain('registered tax or BAS agent');
+  });
+
+  it('the settings page says it before the form: one basis, the set-up correction and its three limits, and what a company on the wrong basis can do', () => {
+    for (const words of [
+      'one GST basis',
+      'cannot yet move documents between the cash and accruals methods',
+      'from the first month',
+      'recorded BAS',
+      'contract',
+      'GST-ADJ',
+      'do not record further BASs in LedgerForce',
+      'registered tax or BAS agent',
+      'already lodged must be corrected with the ATO',
+      'stay right in LedgerForce',
+      // T-0499 review 4 m2: what happens to the credit-note choice on the way back.
+      'after a change back to accruals it stays net until ATO adjustment is chosen again',
+    ])
+      expect(BASIS_CHANGE_NOTE).toContain(words);
+    expect(BASIS_CHANGE_NOTE).not.toMatch(/soon|coming|later release/i);
   });
 });

@@ -217,3 +217,17 @@ describe('SS-PLAT-536 BAS default note after accounting review 1 (DL-1759) [T-04
     );
   });
 });
+
+describe('SS-PLAT-564 a BAS after a change of GST basis [T-0499]', () => {
+  it('says why the BAS cannot be recorded, with the day of the change from the API', () => {
+    const text = reportMessage(
+      new AdminApiError(409, {
+        error: 'BASIS_CHANGED',
+        message:
+          "This BAS cannot be recorded: the company's GST basis changed on 1 Oct 2026. LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS that crosses a change of basis could be wrong. Ask a registered tax or BAS agent how to make the change.",
+      }),
+    );
+    expect(text).toContain('1 Oct 2026');
+    expect(text).toContain('registered tax or BAS agent');
+  });
+});
