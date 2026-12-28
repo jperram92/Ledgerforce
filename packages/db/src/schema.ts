@@ -1944,7 +1944,7 @@ export interface SalesforceConnectionTable {
   status: Generated<'active' | 'superseded' | 'disabled'>;
   created_by: ColumnType<string | null, string | null | undefined, never>;
   created_at: Timestamp;
-  /** Migration 0124 (T-0518, ADR-0151): set once from the token response, never changed. */
+  /** Migration 0125 (T-0518, ADR-0151): set once from the token response, never changed. */
   org_id: ColumnType<string | null, string | null | undefined, string | null>;
   is_sandbox: ColumnType<boolean | null, boolean | null | undefined, never>;
   key_pair_id: ColumnType<string | null, string | null | undefined, never>;
@@ -1958,7 +1958,7 @@ export interface SalesforceConnectionTable {
     Date | string | null | undefined,
     Date | string | null
   >;
-  /** Migration 0124: the certificate-expiring Sync issue was raised (once per connection). */
+  /** Migration 0125: the certificate-expiring Sync issue was raised (once per connection). */
   expiry_notified_at: ColumnType<
     Date | null,
     Date | string | null | undefined,
@@ -1967,7 +1967,7 @@ export interface SalesforceConnectionTable {
 }
 
 /**
- * Key pairs LedgerForce made for the Salesforce connection (migration 0124, T-0518, ADR-0151).
+ * Key pairs LedgerForce made for the Salesforce connection (migration 0125, T-0518, ADR-0151).
  * The private key is sealed and never returned; lf_app may update status, connection_id and
  * used_at only, and a used or discarded row never changes (trigger).
  */

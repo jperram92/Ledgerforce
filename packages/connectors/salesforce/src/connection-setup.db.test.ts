@@ -13,7 +13,7 @@
  *   stores only while it still holds the claim; a disconnect wins.
  */
 import { createDb, withTenant, type Database } from '@ledgerforce/db';
-import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
+import { allowCompanies, createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
 import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { sql, type Kysely, type Transaction } from 'kysely';
@@ -109,6 +109,7 @@ beforeAll(async () => {
   db = createDb(tdb.url('lf_app'), 4);
   su = createDb(tdb.url('superuser'), 1);
   await su.insertInto('app.tenant').values({ id: T, name: 'Harbour & Co Pty Ltd' }).execute();
+  await allowCompanies(tdb.admin, T); // several companies in one tenant (ADR-0150)
   const seed = generateTestKeyPair();
   const now = new Date();
   fake = await startFakeTokenEndpoint({
