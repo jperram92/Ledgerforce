@@ -327,6 +327,12 @@ export interface WaitingDecrease extends MissingAdjustmentNote {
    * (review 1 m1: a lodged BAS keeps the list it had at lodgement); null when none claims it.
    */
   readonly claimedNowIn: { readonly from: string; readonly to: string } | null;
+  /**
+   * T-0464 re-review 5 v1 (ADR-0140 A13 R30e, DL-1847), from `carryOf`: once the note is held,
+   * LedgerForce carries it into the first BAS lodged by itself (`automatic`), or, because a lodged
+   * record still claims it, it is claimed by hand after checking the claim count (`by_hand`).
+   */
+  readonly carry: CarryKind;
 }
 
 /**
@@ -637,6 +643,27 @@ export async function claimCountsOf(
   );
 }
 
+/**
+ * T-0464 re-review 5 v1 (ADR-0140 A13 R30e, DL-1847): whether LedgerForce carries a decrease
+ * whose note is held into the next BAS by itself, or it must be claimed by hand. The carry rules
+ * carry a decrease only while no effective lodged record claims it; while one does (claimed and
+ * paid back, say), nothing is carried and the claim count decides. The waiting list and the claim
+ * count warnings both read this one function.
+ */
+export type CarryKind = 'automatic' | 'by_hand';
+export const carryOf = (n: ClaimCount | undefined): CarryKind =>
+  n !== undefined && n.claimers.length > 0 ? 'by_hand' : 'automatic';
+
+/**
+ * T-0464 re-review 5 v3 (A13 R30e, DL-1847): with no note held and a count of one, the claim that
+ * stands is not allowed while the note is not held: if the note cannot be had, it is paid back.
+ */
+const lastClaimSentence = (tax: Decimal) =>
+  `If you cannot get the note, pay back the last claim too: pay back ${dollars(tax)} (one claim) ` +
+  'on the next BAS you lodge where the ATO allows (ask your registered tax or BAS agent whether ' +
+  "a later BAS can carry it) and record it with that BAS's record as a paid-back claim, or revise " +
+  'the BAS that claims it with the ATO and record the revision there.';
+
 /** "once", "twice", "3 times" (re-review 4 u1, u5). */
 const timesWord = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${String(n)} times`);
 
@@ -665,7 +692,7 @@ function basNames(xs: readonly Claimer[]): string {
  * over $75 is its GST once when the note is held, and nothing before (ADR-0140 R6, GST Act
  * s 29-20(3)).
  */
-async function notesHeldOn(
+export async function notesHeldOn(
   trx: Trx,
   companyId: string,
   keys: readonly string[],
@@ -1141,7 +1168,8 @@ async function waitingForNotesOf(
   // T-0464 re-review 4 T2 (ADR-0140 A13 R30d, DL-1840): a decrease paid back so often that its
   // claims less paybacks are below one is in effect not claimed: while its note is not held it
   // waits, whatever its records claimed (one count rule, claimCountsOf).
-  const zeroed = [...(await claimCountsOf(trx, companyId))]
+  const counts = await claimCountsOf(trx, companyId);
+  const zeroed = [...counts]
     .filter(([, n]) => n.paybacks.length > 0 && n.count < 1)
     .map(([key]) => key);
   const rows = (
@@ -1259,6 +1287,7 @@ async function waitingForNotesOf(
       noteIssuedOn: r.note_issued_on,
       partyName: r.party_name,
       claimedNowIn: r.now_from && r.now_to ? { from: r.now_from, to: r.now_to } : null,
+      carry: carryOf(counts.get(`${r.source_type}:${r.source_id}`)),
     };
   });
 }
@@ -2644,8 +2673,18 @@ export async function lodgedBasWarningsOf(
         corrected: boolean;
         unsure: boolean;
         ms: MissingAdjustmentNote[];
+        last: boolean;
       }
     >();
+    // Re-review 5 v3 (A13 R30e, DL-1847): a single claim made before the note was held, never
+    // paid back, with no note held now: if the note cannot be had, that claim is paid back.
+    const counted = await claimCountsOf(trx, companyId);
+    const heldNow = await notesHeldOn(
+      trx,
+      companyId,
+      rows.map((r) => `${r.source_type}:${r.source_id}`),
+      q.asAt,
+    );
     for (const a of await adjustable(trx, companyId, rows)) {
       const mismatch =
         a.legal_id === a.own_id
@@ -2739,8 +2778,16 @@ export async function lodgedBasWarningsOf(
                 ? `, but the BAS for ${period(actual.from, actual.to)} claimed ${'{them}'}`
                 : ', and no lodgement record shows a claim of {them}');
       }
-      const k = `${text}|${other ? period(other.from, other.to) : ''}`;
-      const g = groups.get(k) ?? { other, text, corrected, unsure, ms: [] };
+      const ak = `${a.source_type}:${a.source_id}`;
+      const an = counted.get(ak);
+      const last =
+        a.actual_id === me &&
+        legal === null &&
+        an?.count === 1 &&
+        an.paybacks.length === 0 &&
+        !heldNow.has(ak);
+      const k = `${text}|${other ? period(other.from, other.to) : ''}|${String(last)}`;
+      const g = groups.get(k) ?? { other, text, corrected, unsure, ms: [], last };
       g.ms.push(noteOf(a));
       groups.set(k, g);
     }
@@ -2760,7 +2807,10 @@ export async function lodgedBasWarningsOf(
             ? `Nothing to correct: ${CREDIT_CORRECTED}`
             : g.unsure
               ? DEBIT_LIMITS
-              : ATO_CORRECTION),
+              : ATO_CORRECTION) +
+          (g.last
+            ? ` ${lastClaimSentence(g.ms.reduce((t, m) => t.plus(m.decreaseTax), new Decimal(0)))}`
+            : ''),
       );
     }
   }
@@ -2877,7 +2927,11 @@ export async function lodgedBasWarningsOf(
     // on each BAS in its count and on a BAS not yet lodged after all of them, until the count is
     // one again (a payback taken out of a record, or the decrease claimed on a later BAS).
     const counts = await claimCountsOf(trx, companyId);
-    const low = [...counts].filter(([, n]) => n.paybacks.length > 0 && n.count < 1);
+    // Re-review 5 v3 (A13 R30e, DL-1847): also a count of one after a payback while no note is
+    // held: the claim that stands is not allowed without the note (checked below, on lodged BASs).
+    const low = [...counts].filter(
+      ([, n]) => n.paybacks.length > 0 && (n.count < 1 || (n.count === 1 && n.claimers.length > 0)),
+    );
     const rows = low.length
       ? (
           await sql<DecreaseRow>`
@@ -2912,6 +2966,28 @@ export async function lodgedBasWarningsOf(
       const held = heldNow.has(key);
       const c = n.claimers.length;
       const p = n.paybacks.length;
+      if (n.count === 1) {
+        // Re-review 5 v3: only without the note, and on the lodged BASs in the count.
+        if (held || !lodgement) continue;
+        warn(
+          'DECREASE_CLAIM_COUNT',
+          null,
+          [m],
+          `${decreasesWord(1)} with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} (${listed([m])}) ` +
+            `is claimed ${timesWord(c)} and paid back ${timesWord(p)}: once in all, but no ` +
+            `adjustment note is held. It is claimed by ${basNames(n.claimers)}; it is paid back ` +
+            `by ${basNames(n.paybacks)}. ` +
+            `${countGstSentence(countDifference(m.decreaseTax, n.count, held))} ` +
+            'Next step: get the adjustment note: a decrease with GST over ' +
+            `$${ADJUSTMENT_NOTE_REQUIRED_OVER} cannot be claimed until the note is held (GST Act ` +
+            's 29-20(3)); then check here again. ' +
+            lastClaimSentence(new Decimal(m.decreaseTax)),
+          all
+            .filter((x) => x.lodgementId !== lodgement.lodgementId)
+            .map((x) => ({ from: x.from, to: x.to })),
+        );
+        continue;
+      }
       // Re-review 4 u5: the fact in words, each BAS named once.
       const fact =
         c === 0
@@ -2928,8 +3004,12 @@ export async function lodgedBasWarningsOf(
         ? `Next step: get the adjustment note first: a decrease with GST over ` +
           `$${ADJUSTMENT_NOTE_REQUIRED_OVER} cannot be claimed until the note is held (GST Act ` +
           's 29-20(3)); it is on the waiting list. Then check here again.'
-        : (carriedHere.has(key)
-            ? 'Next step: this BAS already claims it: lodge it'
+        : // Re-review 5 v2 (A13 R30e): no record claims it, so the carry rules carry it in (one
+          // function, carryOf); a lodged BAS never says to claim it as well.
+          (carryOf(n) === 'automatic'
+            ? carriedHere.has(key)
+              ? 'Next step: this BAS already claims it: lodge it'
+              : 'Next step: the next BAS you lodge already carries it in: lodge it as prepared'
             : `Next step: claim ${dollars(new Decimal(m.decreaseTax))} on the next BAS you lodge ` +
               '(one claim: a BAS claims a decrease once; a credit error can be corrected in a ' +
               'later BAS within the 4-year period of review) and record it there as claimed') +

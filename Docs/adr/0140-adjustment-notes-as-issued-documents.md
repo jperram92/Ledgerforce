@@ -937,3 +937,17 @@ Accounting re-review 4: `.agent/evidence/T-0464/accounting-review-4.md`. DL-1840
 | R30d property: only the next step, accruals and cash, with and without the note; ends at count one with the true total, amounts never a multiple | `packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts` (SS-PLAT-561) | `pnpm test:db` |
 | u2 every code has a heading | `packages/modules/ar/src/lodged-warning-titles.test.ts` | `pnpm test` |
 | u2, u3 on the page, real API | `tests/e2e/web/bas-claim-count-real-api.spec.ts` (SS-PLAT-561) | Playwright |
+
+### A13, re-review 5 (2026-12-28): one carry rule; the lodged BAS's next step; the note that never comes
+
+- **R30e (v1).** One function (`carryOf`) decides whether a decrease whose note is held is carried
+  in by LedgerForce (no effective lodged record claims it) or claimed by hand (a record still
+  claims it). The waiting list and the claim count warnings both read it; a waiting row claimed by
+  hand says to get the note and then check the claim count, and promises no carry.
+- **(v2).** On a lodged BAS, a decrease no record claims, with its note held: "the next BAS you
+  lodge already carries it in: lodge it as prepared". No text says to claim it as well.
+- **(v3).** No note held and a count of one: the lodged BASs add "If you cannot get the note, pay
+  back the last claim too" (a claim count warning after a payback; the attribution warning of a
+  single claim made before any note was held). The statement form offers that claim for payback.
+- Tests: `bas-claim-count-review5.db.test.ts` (5), the next-step property (lodged BASs' texts,
+  the waiting list's carry, the note that never comes), Playwright on the real API (DL-1847).

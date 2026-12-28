@@ -236,6 +236,8 @@ export interface WaitingDecrease extends MissingAdjustmentNote {
   party_name?: string;
   /** The lodgement record that claims it now, recorded after this BAS was lodged (review 1 m1). */
   claimed_now_in?: { from: string; to: string } | null;
+  /** T-0464 re-review 5 v1: carried in by LedgerForce once the note is held, or claimed by hand. */
+  carry?: 'automatic' | 'by_hand';
 }
 
 /** T-0464 re-review 2: an earlier lodged BAS, with the decreases its record claims. */

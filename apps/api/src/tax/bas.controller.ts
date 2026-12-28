@@ -20,7 +20,7 @@
  *   accepted with warnings, never refused. The preparation adds `snapshot`,
  *   `confirmation_candidates` and `lodged_bas_warnings`; since T-0460 (DL-1791) `waiting_for_notes`
  *   (earlier decreases still waiting for an adjustment note, with their period, `party_name` and
- *   `claimed_now_in` {from, to} or null), its total and `waiting_notice` (cash basis).
+ *   `claimed_now_in` {from, to} or null, `carry` automatic or by_hand, re-review 5 v1), its total and `waiting_notice` (cash basis).
  * - `POST /tax/bas/lodgements/:id/confirmation {company_id, claimed: [{source_type, source_id}]}`
  *   (tax.bas.prepare, Idempotency-Key, audited; T-0457, DL-1636): `confirmLodgedBasDecreases` for a
  *   lodgement recorded without a snapshot. 201 when stored; 200 with `replayed` when the same
@@ -300,6 +300,8 @@ function preparationView(p: SingleSupplyBasPreparation) {
       // T-0460 review 1 m3, m1 (DL-1817): the customer, and the record that claims it now.
       party_name: m.partyName,
       claimed_now_in: m.claimedNowIn,
+      // T-0464 re-review 5 v1 (DL-1847): carried in by LedgerForce, or claimed by hand.
+      carry: m.carry,
     })),
     waiting_for_notes_total: totalsView(p.waitingForNotesTotal),
     waiting_notice: p.waitingNotice,

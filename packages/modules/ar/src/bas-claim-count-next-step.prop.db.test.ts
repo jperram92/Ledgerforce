@@ -17,6 +17,19 @@
  * held; nothing before), not from claims less paybacks. Each amount named must be the decrease's
  * GST once (never a multiple).
  *
+ * T-0464 re-review 5 (ADR-0140 A13 R30e, DL-1847):
+ * - the texts of the lodged BASs are followed too: each lodged BAS's claim count warning must name
+ *   the same next step as the open BAS (v2: never "claim" where the next BAS carries it in); with
+ *   no warning on the open BAS, a lodged BAS that says to get the note (count one, v3) is followed;
+ * - the waiting list's promise (v1): when the note is issued while the decrease waits, the open
+ *   BAS carries it in exactly when the list said `automatic`;
+ * - the note that never comes (v3): every "get the note" is ignored; "If you cannot get the note,
+ *   pay back the last claim too" is followed, paying back the claim the statement form offers. It
+ *   must end at count nought with the lodged total equal to the true total (nothing), with no
+ *   claimed-twice warning and no such sentence left (a count of nought says the GST is right).
+ *   Histories with fewer claims than paybacks are outside it (a count below nought with no note
+ *   is still "get the note first").
+ *
  * Against a real PostgreSQL as lf_app; each run is a fresh tenant (LF_BAS_NEXT_RUNS per variant,
  * default 3; seed LF_BAS_NEXT_SEED).
  */
@@ -25,6 +38,7 @@ import Decimal from 'decimal.js';
 import fc from 'fast-check';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
+import { lodgedBasCorrectionSources } from './bas-lodged-statement.ts';
 import { claimCountsOf } from './single-supply-bas.ts';
 import {
   at,
@@ -60,6 +74,23 @@ const LATER = [
   M('11', '30'),
 ];
 const CODES = ['DECREASE_CLAIM_COUNT', 'DECREASE_CLAIMED_TWICE'];
+const LAST =
+  /If you cannot get the note, pay back the last claim too: pay back \$([\d,]+\.\d\d) \(one claim\)/;
+type Action = 'note-first' | 'note-or-last' | 'lodge' | 'claim' | 'payback';
+/** The next step a claim count text names (re-review 5: open and lodged BASs alike). */
+const actionOf = (t: string): Action => {
+  if (/Next step: get the adjustment note first/.test(t)) return 'note-first';
+  if (/Next step: get the adjustment note:/.test(t)) return 'note-or-last';
+  if (
+    /Next step: this BAS already claims it: lodge it/.test(t) ||
+    /Next step: the next BAS you lodge already carries it in: lodge it as prepared/.test(t)
+  )
+    return 'lodge';
+  if (/Next step: claim \$/.test(t)) return 'claim';
+  if (/Next step: pay back \$/.test(t)) return 'payback';
+  throw new Error(`no next step in: ${t}`);
+};
+type NoteMode = 'held' | 'told' | 'never';
 /** The 21st of the month after the period: its lodgement day. */
 const lodgedOn = (p: Period) => {
   const [y = 0, m = 0] = p[1].split('-').map((v) => Number.parseInt(v, 10));
@@ -127,7 +158,7 @@ const step = fc.record({
 
 async function play(
   basis: 'accrual' | 'cash',
-  withNote: boolean,
+  mode: NoteMode | boolean,
   first: boolean,
   steps: readonly Step[],
   reviseFirstOut: boolean,
@@ -142,7 +173,8 @@ async function play(
     basis === 'accrual'
       ? await decreaseAt(x, '2026-02-20', at('2026-02-20'), '2026-02-01')
       : await cashRefundAt(x, '2026-02-01', '2026-02-20', at('2026-02-20'));
-  if (withNote) await issueAt(x, d, '2026-02-25', at('2026-02-25'));
+  const noteMode: NoteMode = mode === true ? 'held' : mode === false ? 'told' : mode;
+  if (noteMode === 'held') await issueAt(x, d, '2026-02-25', at('2026-02-25'));
   const gst = documentGst(basis);
   const ids: string[] = [];
   const claims = new Set<number>();
@@ -180,7 +212,11 @@ async function play(
   const count = claims.size - paid;
   // Inside the rule: a count other than one with something recorded (a count of nought with
   // nothing recorded is the carry rules'), and few enough steps for the months left to lodge.
-  fc.pre(count !== 1 && (claims.size > 0 || paid > 0) && count >= -4 && count <= 5);
+  fc.pre(
+    noteMode === 'never'
+      ? claims.size > 0 && count >= 1 && count <= 5
+      : count !== 1 && (claims.size > 0 || paid > 0) && count >= -4 && count <= 5,
+  );
 
   const amountOf = (text: string, re: RegExp) => {
     const m = re.exec(text);
@@ -191,19 +227,97 @@ async function play(
     return cents(v);
   };
   const lodged = [...HISTORY];
+  const issue = async (open: Period) => {
+    const day = dayAfter(lodged.at(-1) ?? open);
+    // v1: the waiting list's promise is kept when the note arrives.
+    const carry = (await prepare(x, open)).waitingForNotes.find((w) => w.sourceId === d)?.carry;
+    await issueAt(x, d, day, at(day));
+    if (carry !== undefined) {
+      const carried = (await prepare(x, open)).carriedIn.some((m) => m.sourceId === d);
+      expect(carried, `carry ${carry} kept on ${open[0]}`).toBe(carry === 'automatic');
+    }
+  };
+  const payBack = async (open: Period, amount: string, offeredOnly: boolean) => {
+    const n = await countOf(x, d);
+    const id = await lodge(x, open);
+    // A claim no payback names yet, the last lodged first (else the last claim).
+    const free = (n?.claimers ?? []).filter(
+      (c) => !(n?.paybacks ?? []).some((q) => q.sourceLodgementId === c.lodgementId),
+    );
+    let source = (free.at(-1) ?? n?.claimers.at(-1))?.lodgementId ?? '';
+    if (offeredOnly) {
+      // v3: the claim the statement form offers for payback.
+      const offers = (
+        await x.f.inTenant((trx) =>
+          lodgedBasCorrectionSources(trx, { companyId: x.f.companyId, lodgementId: id }),
+        )
+      ).filter((o) => o.claimed.some((m) => m.sourceId === d));
+      expect(offers.length, 'the form offers the last claim').toBeGreaterThanOrEqual(1);
+      expect(offers.map((q) => q.lodgementId)).toContain(source);
+      source = offers[0]?.lodgementId ?? '';
+    }
+    await restate(x, id, {
+      kind: 'entered',
+      claimed: [],
+      checked: [{ sourceId: d }],
+      corrections: [{ kind: 'double_claim', sourceLodgementId: source, sourceId: d, amount }],
+      reason: 'Paid back as advised',
+    });
+  };
+  const countTexts = async (p: Period) => {
+    const ws = (await prepare(x, p)).lodgedBasWarnings;
+    return CODES.flatMap((code) => find(ws, code)).map((w) => w.message);
+  };
+  let held = noteMode === 'held';
   let o = 0;
   for (let guard = 0; guard < 16; guard += 1) {
     const open = LATER[o];
     expect(open, 'months left to lodge').toBeDefined();
     if (!open) return;
-    const texts = find((await prepare(x, open)).lodgedBasWarnings, CODES[0] ?? '')
-      .concat(find((await prepare(x, open)).lodgedBasWarnings, CODES[1] ?? ''))
-      .map((w) => w.message);
-    if (texts.length === 0) break;
-    expect(texts, 'one warning on the open BAS').toHaveLength(1);
-    const text = texts[0] ?? '';
-    if (/Next step: get the adjustment note first/.test(text) || /get it as well/.test(text)) {
-      await issueAt(x, d, dayAfter(lodged.at(-1) ?? open), at(dayAfter(lodged.at(-1) ?? open)));
+    const texts = await countTexts(open);
+    expect(texts.length, 'at most one warning on the open BAS').toBeLessThanOrEqual(1);
+    const text = texts[0];
+    // Re-review 5 v2: every lodged BAS in the count names the same next step as the open BAS.
+    const lodgedActions = new Set<Action>();
+    const lastTexts: string[] = [];
+    for (const p of lodged) {
+      for (const t of await countTexts(p)) lodgedActions.add(actionOf(t));
+      for (const w of (await prepare(x, p)).lodgedBasWarnings)
+        if (LAST.test(w.message)) lastTexts.push(w.message);
+    }
+    if (text !== undefined) {
+      const a = actionOf(text);
+      for (const l of lodgedActions) expect(l, `lodged BAS against open: ${text}`).toBe(a);
+    }
+    if (text === undefined) {
+      if (lodgedActions.has('note-or-last') || lastTexts.length > 0) {
+        if (noteMode === 'told' && !held) {
+          await issue(open);
+          held = true;
+          continue;
+        }
+        if (noteMode === 'never') {
+          const t = lastTexts[0] ?? '';
+          const amount = amountOf(t, LAST);
+          await payBack(open, amount, true);
+          lodged.push(open);
+          o += 1;
+          continue;
+        }
+      }
+      break;
+    }
+    if (noteMode === 'never' && /Next step: get the adjustment note first/.test(text)) {
+      // A count of nought with no note: the GST is right; nothing more while no note comes.
+      expect(text).toContain('In all, the GST is right while no adjustment note is held.');
+      break;
+    }
+    if (
+      noteMode !== 'never' &&
+      (/Next step: get the adjustment note first/.test(text) || /get it as well/.test(text))
+    ) {
+      await issue(open);
+      held = true;
       if (/Next step: get the adjustment note first/.test(text)) continue;
     }
     if (/Next step: this BAS already claims it: lodge it/.test(text)) {
@@ -219,16 +333,7 @@ async function play(
       });
     } else if (/Next step: pay back \$/.test(text)) {
       const amount = amountOf(text, /Next step: pay back \$([\d,]+\.\d\d) \(one claim\)/);
-      const n = await countOf(x, d);
-      const source = n?.claimers.at(-1)?.lodgementId ?? '';
-      const id = await lodge(x, open);
-      await restate(x, id, {
-        kind: 'entered',
-        claimed: [],
-        checked: [{ sourceId: d }],
-        corrections: [{ kind: 'double_claim', sourceLodgementId: source, sourceId: d, amount }],
-        reason: 'Paid back as advised',
-      });
+      await payBack(open, amount, false);
     } else {
       throw new Error(`no next step in: ${text}`);
     }
@@ -237,11 +342,26 @@ async function play(
   }
   const end = LATER[o];
   for (const p of [...lodged, ...(end ? [end] : [])]) {
-    const ws = (await prepare(x, p)).lodgedBasWarnings.map((w) => w.code);
-    for (const code of CODES) expect(ws, `${code} on ${p[0]}`).not.toContain(code);
+    const ws = (await prepare(x, p)).lodgedBasWarnings;
+    for (const w of ws) expect(w.message, `on ${p[0]}`).not.toMatch(LAST);
+    if (noteMode === 'never') {
+      expect(
+        ws.map((w) => w.code),
+        p[0],
+      ).not.toContain('DECREASE_CLAIMED_TWICE');
+      for (const w of find(ws, 'DECREASE_CLAIM_COUNT'))
+        expect(w.message).toContain('In all, the GST is right while no adjustment note is held.');
+    } else {
+      for (const code of CODES)
+        expect(
+          ws.map((w) => w.code),
+          `${code} on ${p[0]}`,
+        ).not.toContain(code);
+    }
   }
-  expect((await countOf(x, d))?.count).toBe(1);
+  expect((await countOf(x, d))?.count ?? 0).toBe(noteMode === 'never' ? 0 : 1);
   const truth = (await noteHeld(x, d)) ? gst : new Decimal(0);
+  if (noteMode === 'never') expect(await noteHeld(x, d)).toBe(false);
   const total = await lodgedTotal(x, d);
   expect(
     total.equals(truth),
@@ -251,8 +371,8 @@ async function play(
 
 describe('SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4]', () => {
   for (const basis of ['accrual', 'cash'] as const) {
-    for (const withNote of [true, false]) {
-      it(`property: ${basis}, note ${withNote ? 'held' : 'not held'}`, async () => {
+    for (const withNote of ['held', 'told', 'never'] as const) {
+      it(`property: ${basis}, note ${withNote === 'held' ? 'held' : withNote === 'told' ? 'not held' : 'never held'}`, async () => {
         await fc.assert(
           fc.asyncProperty(
             fc.boolean(),
@@ -318,6 +438,45 @@ describe('SS-PLAT-561: following only the next step ends at count one with the t
       'cash',
       false,
       true,
+      [
+        { claim: true, payback: [] },
+        { claim: false, payback: [] },
+        { claim: false, payback: [] },
+      ],
+      false,
+    );
+  }, 1_800_000);
+
+  it('re-review 5: the note that never comes ends at count nought with the true total (claimed twice, three times, once)', async () => {
+    // Claimed in February and March, February paid back in April: count one, no note (v3).
+    await play(
+      'accrual',
+      'never',
+      true,
+      [
+        { claim: true, payback: [] },
+        { claim: false, payback: [true, false, false] },
+        { claim: false, payback: [] },
+      ],
+      false,
+    );
+    // Claimed three times: two paybacks on open BASs, then the last claim from a lodged BAS's text.
+    await play(
+      'cash',
+      'never',
+      true,
+      [
+        { claim: true, payback: [] },
+        { claim: true, payback: [] },
+        { claim: false, payback: [] },
+      ],
+      false,
+    );
+    // Claimed once, never paid back: the lodged BAS's attribution text names the last payback.
+    await play(
+      'accrual',
+      'never',
+      false,
       [
         { claim: true, payback: [] },
         { claim: false, payback: [] },

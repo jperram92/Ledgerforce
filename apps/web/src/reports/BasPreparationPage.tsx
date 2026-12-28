@@ -159,8 +159,10 @@ function WaitingForNotes({ bas }: { bas: BasPreparation }) {
     m.claimed_at === '1b'
       ? 'at 1B, as an adjustment of GST on sales (G1 unchanged)'
       : 'at G1 and 1A';
-  const recorded = rows.some((m) => m.lodged_on !== null);
-  const unrecorded = rows.some((m) => m.lodged_on === null);
+  // T-0464 re-review 5 v1 (DL-1847): a decrease a lodged record still claims is not carried in.
+  const recorded = rows.some((m) => m.lodged_on !== null && m.carry !== 'by_hand');
+  const unrecorded = rows.some((m) => m.lodged_on === null && m.carry !== 'by_hand');
+  const byHand = rows.some((m) => m.carry === 'by_hand');
   return (
     <section className="admin-block" aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
@@ -177,6 +179,9 @@ function WaitingForNotes({ bas }: { bas: BasPreparation }) {
         {/* T-0460 review 1 M1 (DL-1817): only a recorded period's decrease is carried in. */}
         {recorded
           ? ' A decrease of a period recorded as lodged is claimed in the first BAS lodged while its note is held: LedgerForce carries it in then.'
+          : null}
+        {byHand
+          ? ' A decrease a lodged BAS record still claims is not carried in by LedgerForce: once its note is held, check the claim count and claim it by hand if it says so.'
           : null}
         {unrecorded
           ? ' For a decrease of a period with no lodgement record: get the note. If the BAS for that period was lodged, record the lodgement: until then nothing carries it forward (a decrease never claimed overpays GST).'
@@ -220,9 +225,11 @@ function WaitingForNotes({ bas }: { bas: BasPreparation }) {
                 <Money value={m.decrease_tax} />
               </td>
               <td data-label="Next step">
-                {m.lodged_on !== null
-                  ? `Get the note. Once it is held, LedgerForce carries the decrease into the first BAS lodged, ${at(m)}.`
-                  : `Get the note. If the BAS for that period was lodged, record the lodgement: until then nothing carries it forward. Then it is claimed ${at(m)}.`}
+                {m.carry === 'by_hand'
+                  ? 'Get the note. Then check the claim count here: LedgerForce does not carry this one in by itself.'
+                  : m.lodged_on !== null
+                    ? `Get the note. Once it is held, LedgerForce carries the decrease into the first BAS lodged, ${at(m)}.`
+                    : `Get the note. If the BAS for that period was lodged, record the lodgement: until then nothing carries it forward. Then it is claimed ${at(m)}.`}
                 {m.note_no && m.note_issued_on
                   ? lodged
                     ? ` Note ${m.note_no} was issued ${dayWords(m.note_issued_on)} and recorded after this BAS was lodged: it counts from the next BAS.`

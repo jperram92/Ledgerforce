@@ -5,6 +5,8 @@
  * and its record pays that one claim back, so the decrease is claimed less than once.
  *
  * - u2: November shows the claim count warning under its heading (no warning without one).
+ * - v1 (re-review 5, DL-1847): December's waiting list says to claim the decrease by hand, never
+ *   that LedgerForce carries it (October's record still claims it).
  * - u3: November's statement form shows the payback its record holds (the decrease is no longer an
  *   open double claim) and sends exactly that; it never sends a correction it does not show.
  */
@@ -218,6 +220,38 @@ test('SS-PLAT-561 the claim count warning has its heading, and the form shows an
   await expect(page.getByRole('table', { name: 'Versions of the lodgement record' })).toContainText(
     'Typo in the reason only',
   );
+  await page.unrouteAll({ behavior: 'wait' });
+  expect(f.errors).toEqual([]);
+});
+
+test('SS-PLAT-561 the waiting list does not promise a carry for a decrease a record still claims @ 1440 and 390 [T-0464 re-review 5 v1]', async ({
+  page,
+  evidence,
+}) => {
+  // After the test above: October claims BAS-7 and November pays it back, with no note held.
+  // October's record still claims it, so LedgerForce does not carry it in once the note is held.
+  const f = await realApi(page);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width > 600 ? 900 : 844 });
+    await page.goto(`${origin}/reports/bas?from=2026-12-01&to=2026-12-31`);
+    await expect(page.locator('h1')).toHaveCount(1);
+    await page.evaluate(() => document.fonts.ready);
+    const row = page.getByRole('row', { name: /BAS-7/ }).filter({ hasText: 'Get the note' });
+    await expect(row).toContainText(
+      'Get the note. Then check the claim count here: LedgerForce does not carry this one in by itself.',
+    );
+    await expect(row).not.toContainText('LedgerForce carries the decrease');
+    // The section's opening text promises no carry either.
+    const section = page.getByRole('region', {
+      name: 'Earlier decreases still waiting for an adjustment note',
+    });
+    await expect(section).toContainText(
+      'A decrease a lodged BAS record still claims is not carried in by LedgerForce',
+    );
+    await expect(section).not.toContainText('LedgerForce carries it in then');
+    await accessible(page, width);
+    await evidence('SS-PLAT-561', `bas-waiting-claim-by-hand-${String(width)}`);
+  }
   await page.unrouteAll({ behavior: 'wait' });
   expect(f.errors).toEqual([]);
 });

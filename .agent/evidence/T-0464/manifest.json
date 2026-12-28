@@ -1621,6 +1621,186 @@
       "provider": "claude",
       "timestamp": "2026-12-28T02:07:11.602Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-104933-SS-PLAT-561-bas-claim-count-heading-payback-1440.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:49:33.567Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-104936-SS-PLAT-561-bas-claim-count-heading-payback-390.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:49:36.769Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-110938-SS-PLAT-561-bas-claim-count-heading-payback-1440.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:09:38.657Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-110945-SS-PLAT-561-bas-claim-count-heading-payback-390.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:09:45.562Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261228-111133-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:33.935Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261228-111136-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:36.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261228-111136-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:36.946Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261228-111139-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:39.675Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261228-111142-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:42.728Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261228-111144-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:44.853Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261228-111144-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:44.739Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261228-111146-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:46.578Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261228-111152-SS-PLAT-560-bas-statement-real-api-correction-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises, sending no answers it did not change @ 1440 and 390 [T-0464 re-review 2 R1, re-review 3 m1]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:52.083Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261228-111156-SS-PLAT-560-bas-statement-real-api-correction-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises, sending no answers it did not change @ 1440 and 390 [T-0464 re-review 2 R1, re-review 3 m1]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:56.065Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261228-111202-SS-PLAT-560-bas-statement-real-api-correction-recorded-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises, sending no answers it did not change @ 1440 and 390 [T-0464 re-review 2 R1, re-review 3 m1]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:12:02.992Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-111324-tests-db.json",
+      "test": "19 test(s): packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › T1: count -1 with no claim left: the open BAS already claims it, lodge it, check again; then claim once | packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › T1: count -1 with a claim left: claim $75.01 on the next BAS, check again, never twice its GST | packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › T2: paid back in full with no note held: GST right for now, get the note first, on the waiting list | packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › u1: three claims say three times and the full amount; the next step pays back one claim | packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › u4: an entered statement after revisions out of order does not end REVISIONS_OUT_OF_ORDER | packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › u3: the statement form is offered the payback the record holds, even when it is no longer an open double claim | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: accrual, note held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: accrual, note not held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: accrual, note never held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: cash, note held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: cash, note not held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: cash, note never held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › the four named paths each end right: claim on a later BAS, lodge the carrying BAS, pay back, get the note | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › re-review 5: the note that never comes ends at count nought with the true total (claimed twice, three times, once) | packages/modules/ar/src/bas-claim-count-review5.db.test.ts › SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and the note that never comes [T-0464] › v1: claimed in February without a note and paid back in March: the waiting list says to claim it by hand, and it is not carried | packages/modules/ar/src/bas-claim-count-review5.db.test.ts › SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and the note that never comes [T-0464] › v1: left out of February with no note and claimed by no record: the waiting list says it is carried, and it is | packages/modules/ar/src/bas-claim-count-review5.db.test.ts › SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and the note that never comes [T-0464] › v2: paid back in March, February revised out, note held: March says the next BAS already carries it in, never to claim it | packages/modules/ar/src/bas-claim-count-review5.db.test.ts › SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and the note that never comes [T-0464] › v3: claimed twice with no note, one paid back: the lodged BASs add the last payback, the form offers it, and then the total is right | packages/modules/ar/src/bas-claim-count-review5.db.test.ts › SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and the note that never comes [T-0464] › v3: claimed once with no note and no payback: the lodged BAS says to pay back the last claim if the note cannot be had, and the form offers it",
+      "commit": "e510c162de85-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T11:13:24.790Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-111551-SS-PLAT-561-bas-claim-count-heading-payback-1440.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:15:51.608Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-111554-SS-PLAT-561-bas-claim-count-heading-payback-390.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:15:54.454Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-111558-SS-PLAT-561-bas-waiting-claim-by-hand-1440.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the waiting list does not promise a carry for a decrease a record still claims @ 1440 and 390 [T-0464 re-review 5 v1]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:15:58.179Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-111601-SS-PLAT-561-bas-waiting-claim-by-hand-390.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the waiting list does not promise a carry for a decrease a record still claims @ 1440 and 390 [T-0464 re-review 5 v1]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:16:01.335Z",
+      "result": "passed"
     }
   ]
 }
