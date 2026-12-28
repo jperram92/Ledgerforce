@@ -338,7 +338,7 @@
       "normalBalance": "credit",
       "postable": true,
       "control": false,
-      "defaultTaxCode": "INP"
+      "defaultTaxCode": "INPUT-TAXED"
     },
     {
       "code": "5000",
@@ -368,7 +368,7 @@
       "normalBalance": "debit",
       "postable": true,
       "control": false,
-      "defaultTaxCode": "INP"
+      "defaultTaxCode": "INPUT-TAXED"
     },
     {
       "code": "6120",
@@ -436,7 +436,7 @@
       "normalBalance": "debit",
       "postable": true,
       "control": false,
-      "defaultTaxCode": "N-T"
+      "defaultTaxCode": "BAS-EXCLUDED"
     },
     {
       "code": "6410",
@@ -446,7 +446,7 @@
       "normalBalance": "debit",
       "postable": true,
       "control": false,
-      "defaultTaxCode": "N-T"
+      "defaultTaxCode": "BAS-EXCLUDED"
     },
     {
       "code": "6420",
@@ -474,7 +474,7 @@
       "normalBalance": "debit",
       "postable": true,
       "control": false,
-      "defaultTaxCode": "N-T",
+      "defaultTaxCode": "BAS-EXCLUDED",
       "systemRole": "DEPRECIATION_EXPENSE"
     },
     {

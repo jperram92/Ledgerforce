@@ -185,6 +185,12 @@ describe('SS-PLAT-131: numbering and billing over HTTP (wizard step 8)', () => {
     });
     expect(used.status).toBe(409);
     expect(await json(used)).toMatchObject({ error: 'NUMBER_SERIES_IN_USE' });
+    // T-0516 accounting review 1 m6: the invoice series may not take the credit-note prefix.
+    const taken = await call('PUT', '/setup/billing/series', 'fa', {
+      body: { company_id: co, code: 'ar_invoice_document', prefix: 'CN-', pad_width: 6 },
+    });
+    expect(taken.status).toBe(409);
+    expect(await json(taken)).toMatchObject({ error: 'PREFIX_IN_USE' });
     const read = await json(await call('GET', `/setup/billing?company_id=${co}`, 'fa'));
     expect(read['series']).toContainEqual({
       code: 'ar_credit_note_document',

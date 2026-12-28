@@ -54,9 +54,23 @@ const isPool = (q: Queryable): q is pg.Pool => 'totalCount' in q;
 
 type Overrides = Readonly<Record<string, Readonly<Record<string, () => string>>>>;
 
+let seededLodgements = 0;
+/**
+ * The period of the next seeded BAS lodgement: October 2026 first, then a month earlier each time.
+ * `start` begins a new lodgement (period_from is generated before period_to).
+ */
+function seededLodgementMonth(start: boolean): string {
+  if (start) seededLodgements++;
+  const first = new Date(Date.UTC(2026, 10 - seededLodgements, 1));
+  const last = new Date(Date.UTC(2026, 11 - seededLodgements, 0));
+  return (start ? first : last).toISOString().slice(0, 10);
+}
+
 /** Column values the generic generator cannot guess (CHECK constraints). */
 export const DEFAULT_ROW_OVERRIDES: Overrides = {
   'app.app_user': { email: () => `user-${randomBytes(4).toString('hex')}@example.test` },
+  // T-0516 (ADR-0150): the replay record's request_hash is a hex SHA-256.
+  'app.company_creation': { request_hash: () => randomBytes(32).toString('hex') },
   'audit.audit_log': { actor_type: () => 'system' },
   'app.session': {
     secret_sha256: () => randomBytes(32).toString('hex'),
@@ -400,10 +414,12 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     reason: () => 'Decrease',
     adjusts: () => 'GST attributed',
   },
-  // T-0419: BAS lodgement (lodged after the period end).
+  // T-0419: BAS lodgement (lodged after the period end). T-0464 re-review 2: each lodgement seeded
+  // is a month earlier than the one before (October 2026 first), so a row with two lodgements
+  // (an included correction names an earlier lodged BAS) gets two distinct periods.
   'app.bas_lodgement': {
-    period_from: () => '2026-10-01',
-    period_to: () => '2026-10-31',
+    period_from: () => seededLodgementMonth(true),
+    period_to: () => seededLodgementMonth(false),
     lodged_on: () => '2026-11-21',
   },
   // T-0457: lodged BAS snapshot (origin, label code, treatment and source CHECKs; positive amounts).
@@ -415,6 +431,25 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     decrease_net: () => '1',
     decrease_tax: () => '1',
   },
+  // T-0464: lodgement statement (kind and revision CHECKs; day after the generated period; a
+  // reason for an entered statement; version 1).
+  'app.bas_lodgement_statement': {
+    kind: () => 'entered',
+    version: () => '1',
+    lodged_on: () => '2026-11-21',
+    reason: () => 'As lodged',
+    // T-0464 review 1 B1: statements hold presented labels.
+    label_form: () => 'presented',
+  },
+  'app.bas_lodgement_statement_label': { label: () => 'G1', amount: () => '1' },
+  'app.bas_lodgement_statement_decrease': {
+    treatment: () => 'excluded',
+    source_type: () => 'single_supply_variation',
+    decrease_net: () => '1',
+    decrease_tax: () => '1',
+  },
+  // T-0464 re-review 2 (migration 0121): a label correction (item key and amount CHECKs).
+  'app.bas_lodgement_included_correction': { item_key: () => 'labels', amount: () => '1' },
   // T-0046: customer receipts (method CHECK, amount > 0).
   'app.customer_receipt': { method: () => 'eft', amount: () => '1' },
   // T-0045: credit notes (reason CHECK; gross > 0; draft so lines may be inserted).
@@ -1256,6 +1291,51 @@ export const PREREQUISITES: Readonly<
       row.set('source_id', String(v['id']));
     });
   },
+  // T-0464 (migration 0121): as for snapshot rows, open the generated statement and, for a
+  // decrease, seed a variation posted by the row's entry.
+  'app.bas_lodgement_statement_label': async (admin, row) => {
+    await openStatement(admin, row);
+  },
+  'app.bas_lodgement_statement_decrease': async (admin, row) => {
+    await openStatement(admin, row);
+    await asReplica(admin, async (q) => {
+      const v = await seedRow(
+        q,
+        {
+          schema: 'app',
+          table: 'single_supply_variation',
+          qualified: 'app.single_supply_variation',
+        },
+        row.get('tenant_id') ?? '',
+        DEFAULT_ROW_OVERRIDES,
+        1,
+        new Map([
+          ['company_id', row.get('company_id') ?? ''],
+          ['entry_id', row.get('entry_id') ?? ''],
+        ]),
+      );
+      row.set('source_type', 'single_supply_variation');
+      row.set('source_id', String(v['id']));
+    });
+  },
+  // T-0464 re-review 2: an included correction is stored with its statement, as for labels.
+  'app.bas_lodgement_included_correction': async (admin, row) => {
+    await asReplica(admin, async (q) => {
+      // The generated statement is moved to the row's lodgement (the guard checks it), which
+      // exists with that company: the statement stays consistent.
+      await q.query(
+        `UPDATE app.bas_lodgement_statement
+            SET correction_count = 1000, company_id = $3, lodgement_id = $4
+          WHERE tenant_id = $1 AND id = $2`,
+        [
+          row.get('tenant_id'),
+          row.get('record_id'),
+          row.get('company_id'),
+          row.get('lodgement_id'),
+        ],
+      );
+    });
+  },
   'app.bank_account': async (admin, row) => {
     await admin.query(`UPDATE app.account SET subtype = 'bank' WHERE tenant_id = $1 AND id = $2`, [
       row.get('tenant_id'),
@@ -1271,6 +1351,17 @@ async function openSnapshot(admin: Queryable, row: Map<string, string>): Promise
       `UPDATE app.bas_lodgement_snapshot SET label_count = 1000, decrease_count = 1000
         WHERE tenant_id = $1 AND id = $2`,
       [row.get('tenant_id'), row.get('snapshot_id')],
+    ),
+  );
+}
+
+/** Let rows be added to a generated statement (superuser seed step only; migration 0121). */
+async function openStatement(admin: Queryable, row: Map<string, string>): Promise<void> {
+  await asReplica(admin, (q) =>
+    q.query(
+      `UPDATE app.bas_lodgement_statement SET label_count = 1000, decrease_count = 1000
+        WHERE tenant_id = $1 AND id = $2`,
+      [row.get('tenant_id'), row.get('statement_id')],
     ),
   );
 }
@@ -1676,7 +1767,14 @@ export async function defineCrossTenantSuite<DB>(
         `INSERT INTO app.tenant (id, name) VALUES ($1, 'RLS tenant A'), ($2, 'RLS tenant B')`,
         [A, B],
       );
+      // Seeding follows foreign keys and so makes many companies per tenant: give A and B a high
+      // company limit first (ADR-0150 decision 5). That is their seed row of the limit table.
+      await db.admin.query(
+        `INSERT INTO app.tenant_company_limit (tenant_id, max_companies) VALUES ($1, 1000), ($2, 1000)`,
+        [A, B],
+      );
       for (const t of tables) {
+        if (t.qualified === 'app.tenant_company_limit') continue;
         await seedRow(db.admin, t, A, overrides);
         await seedRow(db.admin, t, B, overrides);
       }

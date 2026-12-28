@@ -1,0 +1,157 @@
+# RED (T-0503 review M1/m1, db): bas-oldest-unrecorded.db.test.ts against the module as at a373e5e9 (before the DL-1826 change); the new module was set aside in the scratchpad for this run and restored after.
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44931
+ ❯ |db| packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts (5 tests | 4 failed) 1937ms
+     × SS-PLAT-550 nothing recorded: the first period, from the first settings row 41ms
+     × SS-PLAT-550 recorded lodgements are skipped; today is the date in the report time zone 13ms
+     × SS-PLAT-550 none once every ended period is recorded 15ms
+     × SS-PLAT-550 review M1: only July of the quarter recorded — August to September is named, prepares and records without refusal, and the answer then moves on 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts > SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] > SS-PLAT-550 nothing recorded: the first period, from the first settings row
+AssertionError: expected { period: { …(3) }, …(2) } to deeply equal { period: { …(9) }, …(2) }
+
+- Expected
++ Received
+
+  {
+    "period": {
+      "frequency": "quarterly",
+      "from": "2025-08-01",
+-     "partOfPeriod": true,
+-     "period": {
+-       "from": "2025-08-01",
+-       "to": "2025-09-30",
+-     },
+-     "recordedBefore": false,
+-     "recordedInPeriod": [],
+-     "settingsChangeOn": null,
+-     "settingsStartOn": "2025-08-01",
+      "to": "2025-09-30",
+    },
+    "timeZone": "Australia/Sydney",
+    "today": "2026-01-10",
+  }
+
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts:61:66
+     59| describe('SS-PLAT-550 the oldest BAS period not recorded as lodged, fr…
+     60|   it('SS-PLAT-550 nothing recorded: the first period, from the first s…
+     61|     expect(await oldest(f, f.companyId, '2026-01-10T00:00:00Z')).toEqu…
+       |                                                                  ^
+     62|       period: {
+     63|         from: '2025-08-01',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |db| packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts > SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] > SS-PLAT-550 recorded lodgements are skipped; today is the date in the report time zone
+AssertionError: expected { period: { …(3) }, …(2) } to deeply equal { period: { …(9) }, …(2) }
+
+- Expected
++ Received
+
+  {
+    "period": {
+      "frequency": "quarterly",
+      "from": "2025-10-01",
+-     "partOfPeriod": false,
+-     "period": {
+-       "from": "2025-10-01",
+-       "to": "2025-12-31",
+-     },
+-     "recordedBefore": true,
+-     "recordedInPeriod": [],
+-     "settingsChangeOn": null,
+-     "settingsStartOn": null,
+      "to": "2025-12-31",
+    },
+    "timeZone": "Australia/Sydney",
+    "today": "2026-01-01",
+  }
+
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts:81:66
+     79|     await lodge('2025-08-01', '2025-09-30', '2025-10-20');
+     80|     // 31 Dec at 14:00 UTC is 1 Jan in Sydney: October to December has…
+     81|     expect(await oldest(f, f.companyId, '2025-12-31T14:00:00Z')).toEqu…
+       |                                                                  ^
+     82|       period: {
+     83|         from: '2025-10-01',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |db| packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts > SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] > SS-PLAT-550 none once every ended period is recorded
+AssertionError: expected { from: '2026-01-01', …(2) } to deeply equal { from: '2026-01-01', …(8) }
+
+- Expected
++ Received
+
+  {
+    "frequency": "quarterly",
+    "from": "2026-01-01",
+-   "partOfPeriod": false,
+-   "period": {
+-     "from": "2026-01-01",
+-     "to": "2026-03-31",
+-   },
+-   "recordedBefore": true,
+-   "recordedInPeriod": [],
+-   "settingsChangeOn": null,
+-   "settingsStartOn": null,
+    "to": "2026-03-31",
+  }
+
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts:102:75
+    100|     await lodge('2025-10-01', '2025-12-31', '2026-01-20');
+    101|     expect((await oldest(f, f.companyId, '2026-02-10T00:00:00Z')).peri…
+    102|     expect((await oldest(f, f.companyId, '2026-04-10T00:00:00Z')).peri…
+       |                                                                           ^
+    103|       from: '2026-01-01',
+    104|       to: '2026-03-31',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |db| packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts > SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] > SS-PLAT-550 review M1: only July of the quarter recorded — August to September is named, prepares and records without refusal, and the answer then moves on
+AssertionError: expected null to deeply equal { from: '2026-08-01', …(8) }
+
+- Expected:
+{
+  "frequency": "quarterly",
+  "from": "2026-08-01",
+  "partOfPeriod": false,
+  "period": {
+    "from": "2026-07-01",
+    "to": "2026-09-30",
+  },
+  "recordedBefore": true,
+  "recordedInPeriod": [
+    {
+      "from": "2026-07-01",
+      "to": "2026-07-31",
+    },
+  ],
+  "settingsChangeOn": null,
+  "settingsStartOn": null,
+  "to": "2026-09-30",
+}
+
++ Received:
+null
+
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts:125:62
+    123|       }),
+    124|     );
+    125|     expect((await oldest(part, part.companyId, now)).period).toEqual({
+       |                                                              ^
+    126|       from: '2026-08-01',
+    127|       to: '2026-09-30',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 1 passed (5)
+   Start at  11:54:49
+   Duration  5.39s (transform 837ms, setup 0ms, import 1.30s, tests 1.94s, environment 0ms)
+

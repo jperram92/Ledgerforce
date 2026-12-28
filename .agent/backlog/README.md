@@ -17,9 +17,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 166 |
-| todo | 67 |
-| verifying | 118 |
-| **total** | **363** |
+| todo | 76 |
+| verifying | 121 |
+| **total** | **375** |
 
 | Phase | Cards |
 |---|---:|
@@ -431,7 +431,7 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0462](T-0462.md) | Sign-in return path hardening from the T-0441 security review (planted lf_return_to cookie, dot segments, failed-callback cleanup, router search keys) | MVP | verifying | T-0441 | UC-01, UC-02 | 0 |
 | [T-0468](T-0468.md) | __Host- cookie names for lf_session, lf_oidc and lf_return_to on https deployments (sibling-subdomain cookie tossing) | MVP | todo | T-0462 | UC-01, UC-02 | 0 |
 | [T-0469](T-0469.md) | Invoice page Download PDF with an expired session saves the 401 JSON as the file (T-0441 security review I-6) | MVP | verifying | T-0462 | UC-01, UC-02 | 0 |
-| [T-0464](T-0464.md) | Lodged BAS: let the preparer enter the lodged labels and claimed decreases when they differ from the preparation | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
+| [T-0464](T-0464.md) | Lodged BAS: let the preparer enter the lodged labels and claimed decreases when they differ from the preparation | MVP | verifying | T-0457 | UC-04, UC-11 | 0 |
 | [T-0465](T-0465.md) | Lodged BAS: list changes to a lodged period after lodgement (snapshot vs current preparation) | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0461](T-0461.md) | Outbox prepare and rendition hardening from the T-0438 security review (read-only prepare, guarded insertInvoiceRendition, pool acquire timeout) | MVP | verifying | T-0438 | UC-01, UC-02 | 0 |
 | [T-0470](T-0470.md) | Invoice email holds a stored PDF whose printed remittance account is no longer in force (T-0461 security review L-3) | MVP | verifying | T-0461 | UC-01, UC-02 | 0 |
@@ -463,7 +463,7 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0510](T-0510.md) | Cash-basis BAS: a reversed allocation of cash was counted as more cash moved (abs() of the base releases) | MVP | verifying | — | UC-04, UC-11 | 1 |
 | [T-0511](T-0511.md) | Cash-basis BAS: reversing a GST-free receipt in a later month makes G3 negative and the whole BAS is refused | MVP | todo | T-0510 | UC-04, UC-11 | 0 |
 | [T-0509](T-0509.md) | Change of GST basis: report each document crossing the change once (transition rule), from the T-0499 B1 code | MVP | todo | T-0499 | UC-04, UC-11 | 0 |
-| [T-0516](T-0516.md) | First company: a fresh install can create its first company and reach a first invoice, payment and BAS through the product only (release condition) | MVP | todo | — | UC-01, UC-11 | 0 |
+| [T-0516](T-0516.md) | First company: a fresh install can create its first company and reach a first invoice, payment and BAS through the product only (release condition) | MVP | verifying | — | UC-01, UC-11 | 0 |
 | [T-0517](T-0517.md) | No internal reference numbers (ADR, RQ, DL, T) in texts shown to users | MVP | todo | T-0464 | UC-04 | 0 |
 | [T-0514](T-0514.md) | Reopen a completed bank reconciliation, with a reason, a second approver and an audit trail (T-0500 bank review F3) | MVP | todo | T-0500 | UC-08 | 0 |
 | [T-0518](T-0518.md) | Connect Salesforce from the product: connection API with a sealed key, test and disconnect | MVP | todo | T-0516 | UC-01, UC-12 | 0 |
@@ -474,6 +474,8 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0523](T-0523.md) | verify.sh finishes well inside the 45-minute CI limit without running fewer checks | MVP | verifying | — | — | 0 |
 | [T-0526](T-0526.md) | Match a bank statement line to a journal that is already posted | MVP | todo | T-0516 | UC-08 | 0 |
 | [T-0527](T-0527.md) | Choose the next invoice number when moving from another system | MVP | todo | T-0516 | UC-01 | 0 |
+| [T-0528](T-0528.md) | BAS warns when its period starts on or before the opening balance date (without one, before the first posted entry); release condition | MVP | todo | T-0516 | UC-04, UC-11 | 0 |
+| [T-0536](T-0536.md) | The next financial year is made or announced before the current one ends | MVP | todo | T-0516 | UC-11 | 0 |
 | [T-0529](T-0529.md) | Undo a posted mistake from the app: journal, customer receipt, supplier bill | MVP | todo | — | UC-10 | 0 |
 | [T-0530](T-0530.md) | Finished functions that nothing in the app uses: wire, card or record each as a known limit | MVP | todo | — | UC-01 | 0 |
 | [T-0531](T-0531.md) | Suppliers get their remittance advice by email when a payment batch is confirmed | MVP | todo | — | UC-06 | 0 |
@@ -485,3 +487,4 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0538](T-0538.md) | Pay suppliers from start to finish in the app | MVP | todo | T-0531 | UC-06 | 0 |
 | [T-0539](T-0539.md) | Actions without a page: reopen a locked period, pause reminders, system accounts, own API tokens | MVP | todo | — | UC-10 | 0 |
 | [T-0540](T-0540.md) | The BAS page lists customer payments not matched to an invoice | MVP | todo | T-0537 | UC-11 | 0 |
+| [T-0541](T-0541.md) | Customers who do not want invoices by email: use the delivery preference | MVP | todo | T-0508 | UC-01 | 0 |

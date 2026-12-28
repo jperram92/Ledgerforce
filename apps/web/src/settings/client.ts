@@ -61,6 +61,10 @@ export interface TaxSettingsView {
   company_id: string;
   as_of: string;
   settings: TaxSettingsValue | null;
+  /** T-0516 accounting re-review 2 M3: none in force today but this row starts later. */
+  starts_later?: TaxSettingsValue | null;
+  /** The first settings date; a save before it must be confirmed. */
+  first_from?: string | null;
   codes: TaxCode[];
 }
 
@@ -323,7 +327,7 @@ export interface SettingsClient {
   tax(companyId: string): Promise<TaxSettingsView>;
   saveTax(
     companyId: string,
-    value: TaxSettingsValue,
+    value: TaxSettingsValue & { confirm_earlier_start?: string },
     key: string,
   ): Promise<{ settings: TaxSettingsValue; changed: boolean }>;
   addStandardTaxCodes(companyId: string, key: string): Promise<{ inserted: number }>;

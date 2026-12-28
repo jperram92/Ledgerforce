@@ -55,6 +55,11 @@ export class Authz {
     if (!scope().access.permissions.has(permission)) throw new PermissionDenied(permission);
   }
 
+  /** Whether the acting user holds `permission` (for answers that tell a screen what it may offer). */
+  can(permission: Permission): boolean {
+    return scope().access.permissions.has(permission);
+  }
+
   /** The acting user; permission routes always have one (TenantInterceptor refuses otherwise). */
   userId(): string {
     const id = scope().access.userId;

@@ -25,6 +25,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Database } from '@ledgerforce/db';
+import { nameTextProblem } from '@ledgerforce/shared/guards';
 import { fiscalYearPlan, generateFiscalYear } from '@ledgerforce/ledger';
 import type { Response } from 'express';
 import { sql, type Transaction } from 'kysely';
@@ -99,6 +100,9 @@ export class CompanySettingsController {
     const companyId = uuid(b['company_id'], 'company_id');
     const legalName = typeof b['legal_name'] === 'string' ? b['legal_name'].trim() : '';
     if (legalName.length < 1 || legalName.length > 200) bad('legal_name must be 1–200 characters');
+    // T-0516 security review I-1: the same name check as POST /companies.
+    const nameProblem = nameTextProblem(legalName);
+    if (nameProblem) bad(`legal_name ${nameProblem}`);
     const abn = typeof b['abn'] === 'string' ? b['abn'].replace(/\s+/g, '') : '';
     if (!/^\d{11}$/.test(abn)) bad('abn must be 11 digits');
     const currency = b['base_currency'];

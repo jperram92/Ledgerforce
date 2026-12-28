@@ -91,7 +91,18 @@ const tax: StepValidator = async (trx, { companyId, asOf }) => {
        LIMIT 1`,
   );
   const out = inForce ? [] : [`No tax code is in force on ${asOf}`];
-  if (!(await taxSettingsOf(trx, companyId, asOf))) {
+  // The company's first settings may start later than today: the owner chose the next BAS period
+  // as the first one LedgerForce prepares (T-0516 accounting review 1 M1, DL-1844). A row saved
+  // for a later month then completes the step; rows are never removed, so a company with a row in
+  // force earlier always has one in force today.
+  const later = await exists(
+    trx,
+    sql<{ x: number }>`
+      SELECT 1 AS x FROM app.tax_settings
+       WHERE company_id = ${companyId} AND effective_from > ${asOf}::date
+       LIMIT 1`,
+  );
+  if (!later && !(await taxSettingsOf(trx, companyId, asOf))) {
     out.push('The GST accounting basis (cash or accrual) has not been set');
     out.push('The BAS reporting frequency (monthly, quarterly or annual) has not been set');
   }

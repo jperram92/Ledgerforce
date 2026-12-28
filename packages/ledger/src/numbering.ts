@@ -25,7 +25,7 @@ export async function nextNumber(
 }
 
 export type NumberSeriesErrorCode =
-  'INVALID_NUMBER_SERIES' | 'NUMBER_SERIES_IN_USE' | 'UNKNOWN_COMPANY';
+  'INVALID_NUMBER_SERIES' | 'NUMBER_SERIES_IN_USE' | 'PREFIX_IN_USE' | 'UNKNOWN_COMPANY';
 
 /** A number-series definition refused; nothing was written. */
 export class NumberSeriesError extends DomainError {
@@ -106,7 +106,8 @@ export async function numberSeriesOf(
  * DL-0713). The same values again change nothing. An archived series is re-activated. Once a
  * number has been issued, different values are refused with NUMBER_SERIES_IN_USE: the row is
  * locked first, so a concurrent first issue cannot slip past this check (the 0010 guard trigger
- * remains the backstop).
+ * remains the backstop). A prefix another series of the company uses is refused with
+ * PREFIX_IN_USE (T-0516 accounting review 1 m6).
  */
 export async function defineNumberSeries(
   trx: Transaction<Database>,
@@ -129,6 +130,21 @@ export async function defineNumberSeries(
     .where('id', '=', d.companyId)
     .executeTakeFirst();
   if (!company) throw new NumberSeriesError('UNKNOWN_COMPANY', 'company not found');
+  // Two series of one company with the same prefix could give an invoice and its credit note the
+  // same number (T-0516 accounting review 1 m6). Checked for the series being defined only; a
+  // concurrent define of another series with the same prefix is not serialised here.
+  const taken = await trx
+    .selectFrom('app.number_series')
+    .select('code')
+    .where('company_id', '=', d.companyId)
+    .where('prefix', '=', d.prefix)
+    .where('code', '<>', d.code)
+    .executeTakeFirst();
+  if (taken)
+    throw new NumberSeriesError(
+      'PREFIX_IN_USE',
+      `the prefix ${d.prefix} is already used by another number series of this company: choose another, so no two documents get the same number`,
+    );
 
   const inserted = await trx
     .insertInto('app.number_series')

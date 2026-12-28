@@ -414,7 +414,8 @@ describe('T-0080: opening-balance refusals write nothing (SS-PLAT-116)', () => {
           }),
         ),
       'PERIOD_NOT_OPEN',
-      /2026-06-30/,
+      // T-0516 accounting review 1 m4: and what to do.
+      /^no financial year of this company covers the balance date 2026-06-30\. Add the financial year in Company settings\.$/,
     );
     const lockCo = await f.addCompany('Locked Co');
     await seedCompany(lockCo);

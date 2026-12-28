@@ -1,0 +1,13 @@
+
+Running 8 tests using 2 workers
+
+  ✓  2 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:255:3 › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 390 [T-0503] (7.2s)
+  ✓  1 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:255:3 › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 1440 [T-0503] (8.0s)
+  ✓  3 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:283:3 › SS-PLAT-551 no link when every ended period is recorded @ 390 [T-0503] (3.6s)
+  ✓  4 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:283:3 › SS-PLAT-551 no link when every ended period is recorded @ 1440 [T-0503] (4.0s)
+  ✓  5 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:298:3 › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 390 [T-0503] (5.2s)
+  ✓  6 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:298:3 › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 1440 [T-0503] (6.1s)
+  ✓  7 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:339:3 › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 390 [T-0503] (3.3s)
+  ✓  8 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:339:3 › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 1440 [T-0503] (2.9s)
+
+  8 passed (23.3s)

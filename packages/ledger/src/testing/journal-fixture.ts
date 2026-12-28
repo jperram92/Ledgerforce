@@ -6,7 +6,7 @@
  * fall in a period whose status allows its source type (invariant 3, T-0023). Test-only.
  */
 import { createDb, withTenant, type Database } from '@ledgerforce/db';
-import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
+import { allowCompanies, createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
 import { auServicesSmb, loadChartTemplate } from '@ledgerforce/gl';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { randomUUID } from 'node:crypto';
@@ -79,11 +79,13 @@ export async function createLedgerFixture(
   const inTenant = <R>(fn: (trx: Transaction<Database>) => Promise<R>) =>
     withTenant(db, tenantId, fn);
 
+  await inTenant((trx) =>
+    trx.insertInto('app.tenant').values({ id: tenantId, name: 'Harbour & Co Pty Ltd' }).execute(),
+  );
+  // The fixture holds two companies and addCompany() adds more: raise the tenant's company limit
+  // as the admin role, as an operator would (ADR-0150 decision 5; lf_app cannot).
+  await allowCompanies(tdb.admin, tenantId);
   const seeded = await inTenant(async (trx) => {
-    await trx
-      .insertInto('app.tenant')
-      .values({ id: tenantId, name: 'Harbour & Co Pty Ltd' })
-      .execute();
     const [c1, c2] = await trx
       .insertInto('app.company')
       .values([

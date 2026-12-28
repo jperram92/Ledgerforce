@@ -1,0 +1,393 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0503",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-052921-SS-PLAT-551-bas-oldest-unrecorded-link-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 390 [T-0503]",
+      "commit": "5c0cda9bad5f",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:21.874Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-052923-SS-PLAT-551-bas-oldest-unrecorded-opened-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 390 [T-0503]",
+      "commit": "5c0cda9bad5f",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:23.577Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-052922-SS-PLAT-551-bas-oldest-unrecorded-link-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 1440 [T-0503]",
+      "commit": "5c0cda9bad5f",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:22.077Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-052924-SS-PLAT-551-bas-oldest-unrecorded-opened-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 1440 [T-0503]",
+      "commit": "5c0cda9bad5f",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:24.269Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-052927-SS-PLAT-551-bas-oldest-unrecorded-none-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 no link when every ended period is recorded @ 390 [T-0503]",
+      "commit": "5c0cda9bad5f",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:27.592Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-052928-SS-PLAT-551-bas-oldest-unrecorded-none-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 no link when every ended period is recorded @ 1440 [T-0503]",
+      "commit": "5c0cda9bad5f",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:28.520Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-550",
+      "file": ".agent/evidence/T-0503/20261227-053006-tests-unit.json",
+      "test": "7 test(s): packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 skips the recorded periods and finds the first gap | packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 none when every ended period is recorded; the period in progress does not count | packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 nothing recorded: the first period, never earlier than the first settings row (cut there) | packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 joined settings: a row saved again cuts nothing; a real change cuts the period there | packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 a period that a recorded lodgement overlaps counts as recorded (it cannot be recorded again) | packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 no settings, or none in force before today: none | packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 a long history (monthly for twenty years) is walked to its start",
+      "commit": "5c0cda9bad5f-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:30:06.372Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-535",
+      "file": ".agent/evidence/T-0503/20261227-053007-tests-db.json",
+      "test": "6 test(s): packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 the default BAS period uses today in the report time zone [T-0481] › SS-PLAT-535 default Sydney: 15:00 UTC on 30 September is 1 October, so July to September | packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 the default BAS period uses today in the report time zone [T-0481] › SS-PLAT-535 the stored report time zone decides: Perth (23:00) and UTC still have 30 September | packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 the default BAS period uses today in the report time zone [T-0481] › SS-PLAT-535 a frequency changed to monthly from 1 October: the quarter before, then October | packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 the default BAS period uses today in the report time zone [T-0481] › SS-PLAT-535 no frequency set, or another tenant’s company: the last calendar month, frequency null | packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 accounting review 1 (DL-1759) from the database [T-0481] › SS-PLAT-535 P1: quarterly from 1 October, as at 15 November: October to December, not ended, and it cannot be recorded | packages/modules/tax/src/bas-default-period.db.test.ts › SS-PLAT-535 accounting review 1 (DL-1759) from the database [T-0481] › SS-PLAT-535 P2: the same settings saved again from 1 November cut nothing; a basis change does",
+      "commit": "5c0cda9bad5f-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:30:07.911Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-550",
+      "file": ".agent/evidence/T-0503/20261227-053007-tests-db.json",
+      "test": "4 test(s): packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] › SS-PLAT-550 nothing recorded: the first period, from the first settings row | packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] › SS-PLAT-550 recorded lodgements are skipped; today is the date in the report time zone | packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] › SS-PLAT-550 none once every ended period is recorded | packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] › SS-PLAT-550 another tenant’s company reads as none",
+      "commit": "5c0cda9bad5f-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:30:07.911Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-535",
+      "file": ".agent/evidence/T-0503/20261227-053013-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas-default-period.db.test.ts › SS-PLAT-535 GET /tax/bas/default-period [T-0481] › SS-PLAT-535 no setting in force: the last calendar month, frequency null | apps/api/src/tax/bas-default-period.db.test.ts › SS-PLAT-535 GET /tax/bas/default-period [T-0481] › SS-PLAT-535 quarterly: the last full quarter before today in Sydney | apps/api/src/tax/bas-default-period.db.test.ts › SS-PLAT-535 GET /tax/bas/default-period [T-0481] › SS-PLAT-535 bad company id 400, without tax.read 403, another tenant’s company 404",
+      "commit": "5c0cda9bad5f-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:30:13.218Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-550",
+      "file": ".agent/evidence/T-0503/20261227-053013-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 GET /tax/bas/oldest-unrecorded-period [T-0503] › SS-PLAT-550 no settings: no period | apps/api/src/tax/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 GET /tax/bas/oldest-unrecorded-period [T-0503] › SS-PLAT-550 the first period not recorded, after the recorded ones | apps/api/src/tax/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 GET /tax/bas/oldest-unrecorded-period [T-0503] › SS-PLAT-550 refusals: bad company id 400, no tax.read 403, another tenant 404",
+      "commit": "5c0cda9bad5f-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:30:13.218Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0503/20261227-053023-tests-web.json",
+      "test": "4 test(s): apps/web/src/reports/logic.test.ts › SS-PLAT-536 BAS default period from the API [T-0481] › opens on the API default when no from or to is given; explicit from/to still win | apps/web/src/reports/logic.test.ts › SS-PLAT-536 BAS default period from the API [T-0481] › says which period was opened and by which day and time zone | apps/web/src/reports/logic.test.ts › SS-PLAT-536 BAS default note after accounting review 1 (DL-1759) [T-0481] › P1: the period in progress says it has not ended, with its dates, and never that no frequency is in force | apps/web/src/reports/logic.test.ts › SS-PLAT-536 BAS default note after accounting review 1 (DL-1759) [T-0481] › a period cut at a settings change says part of a quarter or year, its dates, and asks to check with the ATO",
+      "commit": "5c0cda9bad5f-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:30:23.380Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-053023-tests-web.json",
+      "test": "2 test(s): apps/web/src/reports/logic.test.ts › SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503] › SS-PLAT-551 names the period, says \"not recorded as lodged in LedgerForce\" and does not claim it is unlodged | apps/web/src/reports/logic.test.ts › SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503] › SS-PLAT-551 nothing when every ended period is recorded, when it is the period shown, or before the answer",
+      "commit": "5c0cda9bad5f-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:30:23.380Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-120025-SS-PLAT-551-bas-oldest-unrecorded-link-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 1440 [T-0503]",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:00:25.338Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-120027-SS-PLAT-551-bas-oldest-unrecorded-opened-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 1440 [T-0503]",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:00:27.978Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-120025-SS-PLAT-551-bas-oldest-unrecorded-link-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 390 [T-0503]",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:00:25.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-120028-SS-PLAT-551-bas-oldest-unrecorded-opened-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 390 [T-0503]",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:00:28.163Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-120033-SS-PLAT-551-bas-oldest-unrecorded-none-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 no link when every ended period is recorded @ 390 [T-0503]",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:00:33.814Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-120034-SS-PLAT-551-bas-oldest-unrecorded-none-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 no link when every ended period is recorded @ 1440 [T-0503]",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:00:34.306Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-120040-SS-PLAT-551-bas-oldest-unrecorded-part-recorded-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 390 [T-0503]",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:00:40.011Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-120042-SS-PLAT-551-bas-oldest-unrecorded-part-recorded-done-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 390 [T-0503]",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:00:42.924Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-120040-SS-PLAT-551-bas-oldest-unrecorded-part-recorded-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 1440 [T-0503]",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:00:40.806Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-120043-SS-PLAT-551-bas-oldest-unrecorded-part-recorded-done-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 1440 [T-0503]",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:00:43.444Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-120047-SS-PLAT-551-bas-oldest-unrecorded-refused-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 390 [T-0503]",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:00:47.384Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-120048-SS-PLAT-551-bas-oldest-unrecorded-refused-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 1440 [T-0503]",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:00:48.924Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-550",
+      "file": ".agent/evidence/T-0503/20261227-120618-tests-unit.json",
+      "test": "10 test(s): packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 skips the recorded periods and finds the first gap | packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 none when every ended period is recorded; the period in progress does not count | packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 nothing recorded: the first period, never earlier than the first settings row (cut there) | packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 joined settings: a row saved again cuts nothing; a real change cuts the period there | packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 a partly recorded period is not finished: its oldest uncovered days are named, with the part recorded | packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 review M1 cases: quarterly with only July recorded; annual with only one month of the year before recorded | packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 a lodgement reaching across periods covers its days in each | packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 no settings, or none in force before today: none | packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] › SS-PLAT-550 a long history (monthly for twenty years) is walked to its start | packages/modules/tax/src/bas-oldest-unrecorded.test.ts › SS-PLAT-550 property: the days named against a day-by-day oracle [T-0503 review M1] › SS-PLAT-550 the named days are never recorded, never in the future, never before the first settings row, and no older uncovered day exists",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:06:18.357Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-550",
+      "file": ".agent/evidence/T-0503/20261227-120621-tests-db.json",
+      "test": "5 test(s): packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] › SS-PLAT-550 nothing recorded: the first period, from the first settings row | packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] › SS-PLAT-550 recorded lodgements are skipped; today is the date in the report time zone | packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] › SS-PLAT-550 none once every ended period is recorded | packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] › SS-PLAT-550 review M1: only July of the quarter recorded — August to September is named, prepares and records without refusal, and the answer then moves on | packages/modules/tax/src/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 the oldest BAS period not recorded as lodged, from the database [T-0503] › SS-PLAT-550 another tenant’s company reads as none",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:06:21.442Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-535",
+      "file": ".agent/evidence/T-0503/20261227-120625-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas-default-period.db.test.ts › SS-PLAT-535 GET /tax/bas/default-period [T-0481] › SS-PLAT-535 no setting in force: the last calendar month, frequency null | apps/api/src/tax/bas-default-period.db.test.ts › SS-PLAT-535 GET /tax/bas/default-period [T-0481] › SS-PLAT-535 quarterly: the last full quarter before today in Sydney | apps/api/src/tax/bas-default-period.db.test.ts › SS-PLAT-535 GET /tax/bas/default-period [T-0481] › SS-PLAT-535 bad company id 400, without tax.read 403, another tenant’s company 404",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:06:25.350Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-550",
+      "file": ".agent/evidence/T-0503/20261227-120625-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/tax/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 GET /tax/bas/oldest-unrecorded-period [T-0503] › SS-PLAT-550 no settings: no period | apps/api/src/tax/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 GET /tax/bas/oldest-unrecorded-period [T-0503] › SS-PLAT-550 the first period not recorded, after the recorded ones | apps/api/src/tax/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 GET /tax/bas/oldest-unrecorded-period [T-0503] › SS-PLAT-550 review M1: a partly recorded quarter names its uncovered days and the part recorded | apps/api/src/tax/bas-oldest-unrecorded.db.test.ts › SS-PLAT-550 GET /tax/bas/oldest-unrecorded-period [T-0503] › SS-PLAT-550 refusals: bad company id 400, no tax.read 403, another tenant 404",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:06:25.350Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-536",
+      "file": ".agent/evidence/T-0503/20261227-120640-tests-web.json",
+      "test": "4 test(s): apps/web/src/reports/logic.test.ts › SS-PLAT-536 BAS default period from the API [T-0481] › opens on the API default when no from or to is given; explicit from/to still win | apps/web/src/reports/logic.test.ts › SS-PLAT-536 BAS default period from the API [T-0481] › says which period was opened and by which day and time zone | apps/web/src/reports/logic.test.ts › SS-PLAT-536 BAS default note after accounting review 1 (DL-1759) [T-0481] › P1: the period in progress says it has not ended, with its dates, and never that no frequency is in force | apps/web/src/reports/logic.test.ts › SS-PLAT-536 BAS default note after accounting review 1 (DL-1759) [T-0481] › a period cut at a settings change says part of a quarter or year, its dates, and asks to check with the ATO",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:06:40.683Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261227-120640-tests-web.json",
+      "test": "5 test(s): apps/web/src/reports/logic.test.ts › SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503] › SS-PLAT-551 names the period, says \"not recorded as lodged in LedgerForce\" and does not claim it is unlodged | apps/web/src/reports/logic.test.ts › SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503] › SS-PLAT-551 review M1: a partly recorded period names its uncovered days and says which part is recorded | apps/web/src/reports/logic.test.ts › SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503] › SS-PLAT-551 review m1: a period cut at a settings change gets the default period’s note | apps/web/src/reports/logic.test.ts › SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503] › SS-PLAT-551 review m3: with nothing recorded before it, the text says what to do with a BAS lodged before LedgerForce | apps/web/src/reports/logic.test.ts › SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503] › SS-PLAT-551 nothing when every ended period is recorded, when it is the period shown, or before the answer",
+      "commit": "22aa8e2521d1-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T12:06:40.683Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213849-SS-PLAT-551-bas-oldest-unrecorded-link-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 390 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:49.069Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213850-SS-PLAT-551-bas-oldest-unrecorded-opened-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 390 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:50.572Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213848-SS-PLAT-551-bas-oldest-unrecorded-link-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 1440 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:48.785Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213850-SS-PLAT-551-bas-oldest-unrecorded-opened-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 1440 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:50.667Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213854-SS-PLAT-551-bas-oldest-unrecorded-none-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 no link when every ended period is recorded @ 390 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:54.164Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213854-SS-PLAT-551-bas-oldest-unrecorded-none-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 no link when every ended period is recorded @ 1440 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:54.866Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213857-SS-PLAT-551-bas-oldest-unrecorded-part-recorded-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 390 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:57.536Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213859-SS-PLAT-551-bas-oldest-unrecorded-part-recorded-done-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 390 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:59.291Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213858-SS-PLAT-551-bas-oldest-unrecorded-part-recorded-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 1440 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:38:58.918Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213900-SS-PLAT-551-bas-oldest-unrecorded-part-recorded-done-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 1440 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:39:00.896Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213902-SS-PLAT-551-bas-oldest-unrecorded-refused-390.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 390 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:39:02.569Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-551",
+      "file": ".agent/evidence/T-0503/20261228-213903-SS-PLAT-551-bas-oldest-unrecorded-refused-1440.png",
+      "test": "web/bas-oldest-unrecorded.spec.ts › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 1440 [T-0503]",
+      "commit": "354ecb4d2ab8-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T21:39:03.818Z",
+      "result": "passed"
+    }
+  ]
+}
