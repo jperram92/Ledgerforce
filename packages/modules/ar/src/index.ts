@@ -21,3 +21,5 @@ export * from './logo-clean.ts';
 export * from './remittance-account.ts';
 export * from './adjustment-notes.ts';
 export * from './bas-lodged-statement.ts';
+// T-0465 (ADR-0140 A12): changes to a lodged BAS period after lodgement, and their answers.
+export * from './bas-lodged-changes.ts';

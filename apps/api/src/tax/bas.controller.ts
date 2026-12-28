@@ -54,6 +54,17 @@
  *   audit entry add `corrections` and `latest_confirmed` (and history `latest_confirmed`). The
  *   preparation of a lodged BAS adds `correction_sources`: the earlier lodged BASs (latest
  *   first) with the decreases each record claims.
+ *   T-0465 (ADR-0140 A12, DL-1798..DL-1800): the preparation adds `lodged_period` for a lodged
+ *   BAS (what was lodged, `identified_by` inputs or time, each change since with its key, labels,
+ *   GST, answer, `count` and `included_in`, and `revised_matches_today`), `included_changes` (the
+ *   changes of earlier lodged periods this BAS includes) and, in `gst_reconciliation`,
+ *   `included_changes_tax` and `changes_since_lodgement`. A statement takes
+ *   `included_changes: [{source_lodgement_id, key}]` (left out: the record's items are kept).
+ * - `POST /tax/bas/lodgements/:id/changes/answers {company_id, keys, answer: included_later |
+ *   revised, later_from?, later_to?, statement_id?, reason}` (tax.bas.prepare, Idempotency-Key,
+ *   audited; T-0465): `answerLodgedPeriodChanges`. 201 when stored; 200 with `replayed` for the
+ *   same key and changes; UNKNOWN_LODGEMENT 404; ANSWER_FINAL and LATER_PERIOD_LODGED 409; the
+ *   other refusals 422; a malformed body 400.
  *
  * Money in responses is a decimal string ("100.0000").
  */
@@ -73,6 +84,10 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  answerLodgedPeriodChanges,
+  LodgedChangeError,
+  type IncludedChange,
+  type LodgedPeriodChange,
   confirmLodgedBasDecreases,
   lodgedBasStatementCandidates,
   lodgedBasCorrectionSources,
@@ -122,8 +137,64 @@ const refusal = (e: unknown): never => {
       throw new UnprocessableEntityException({ error: e.code, message: e.message });
     throw new ConflictException({ error: e.code, message: e.message });
   }
+  if (e instanceof LodgedChangeError) {
+    if (e.code === 'UNKNOWN_LODGEMENT')
+      throw new NotFoundException({ error: e.code, message: e.message });
+    if (e.code === 'ANSWER_FINAL' || e.code === 'LATER_PERIOD_LODGED')
+      throw new ConflictException({ error: e.code, message: e.message });
+    throw new UnprocessableEntityException({ error: e.code, message: e.message });
+  }
   throw e;
 };
+
+/** A change key as the module names it (`entry:<uuid>` or `allocation:<uuid>`). */
+const CHANGE_KEY =
+  /^(entry|allocation):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const changeKeyOf = (v: unknown, error: string): string =>
+  typeof v === 'string' && CHANGE_KEY.test(v)
+    ? v
+    : bad('a change key is entry:<id> or allocation:<id>', error);
+
+const lodgedChangeView = (c: LodgedPeriodChange) => ({
+  key: c.key,
+  kind: c.kind,
+  document_entry_id: c.documentEntryId,
+  entry_no: c.entryNo,
+  source_type: c.sourceType,
+  memo: c.memo,
+  date: c.date,
+  recorded_at: c.recordedAt,
+  labels: c.labels,
+  gst: c.gst,
+  group: c.group,
+  needs_answer: c.needsAnswer,
+  answer: c.answer
+    ? {
+        answer: c.answer.answer,
+        later_from: c.answer.laterFrom,
+        later_to: c.answer.laterTo,
+        statement_id: c.answer.statementId,
+        reason: c.answer.reason,
+        answered_by: c.answer.answeredBy,
+        answered_at: c.answer.answeredAt,
+        final: c.answer.final,
+        later_lodgement_id: c.answer.laterLodgementId,
+        left_out: c.answer.leftOut,
+      }
+    : null,
+  count: c.count,
+  included_in: c.includedIn,
+});
+
+const includedChangeView = (c: IncludedChange) => ({
+  source_lodgement_id: c.sourceLodgementId,
+  source_from: c.sourceFrom,
+  source_to: c.sourceTo,
+  key: c.key,
+  date: c.date,
+  labels: c.labels,
+  gst: c.gst,
+});
 
 const lodgementView = (l: BasLodgement) => ({
   lodgement_id: l.lodgementId,
@@ -275,6 +346,10 @@ function preparationView(p: SingleSupplyBasPreparation) {
       control_after_moves: p.gstReconciliation.controlAfterMoves,
       reported_1a: p.gstReconciliation.reported1A,
       adjustment_1b: p.gstReconciliation.adjustment1B,
+      // T-0465 (ADR-0140 A12): changes of earlier lodged periods included here; changes of this
+      // lodged period since it was recorded.
+      included_changes_tax: p.gstReconciliation.includedChangesTax,
+      changes_since_lodgement: p.gstReconciliation.changesSinceLodgement,
       unexplained: p.gstReconciliation.unexplained,
       moved: p.gstReconciliation.moved.map((m) => ({
         direction: m.direction,
@@ -310,6 +385,22 @@ function preparationView(p: SingleSupplyBasPreparation) {
     })),
     waiting_for_notes_total: totalsView(p.waitingForNotesTotal),
     waiting_notice: p.waitingNotice,
+    // T-0465 (ADR-0140 A12): what the lodged BAS reported and every change of its period since.
+    lodged_period: p.lodgedPeriod
+      ? {
+          lodgement_id: p.lodgedPeriod.lodgementId,
+          labels_from: p.lodgedPeriod.labelsFrom,
+          label_form: p.lodgedPeriod.labelForm,
+          labels: p.lodgedPeriod.labels,
+          identified_by: p.lodgedPeriod.identifiedBy,
+          changes: p.lodgedPeriod.changes.map(lodgedChangeView),
+          gst_change: p.lodgedPeriod.gstChange,
+          revised_matches_today: p.lodgedPeriod.revisedMatchesToday
+            ? { statement_id: p.lodgedPeriod.revisedMatchesToday.statementId }
+            : null,
+        }
+      : null,
+    included_changes: p.includedChanges.map(includedChangeView),
   };
 }
 
@@ -632,6 +723,20 @@ export class BasController {
         };
       });
     }
+    // T-0465 (ADR-0140 A12): the changes of earlier lodged periods this BAS included.
+    const includedIn = b['included_changes'];
+    let includedChanges: { sourceLodgementId: string; key: string }[] | undefined;
+    if (includedIn !== undefined && includedIn !== null) {
+      if (!Array.isArray(includedIn) || includedIn.length > 200)
+        bad('included_changes must be a list of at most 200', 'INVALID_STATEMENT');
+      includedChanges = (includedIn as unknown[]).map((x) => {
+        const o = typeof x === 'object' && x !== null ? (x as Record<string, unknown>) : {};
+        return {
+          sourceLodgementId: uuid(o['source_lodgement_id'], 'source_lodgement_id'),
+          key: changeKeyOf(o['key'], 'INVALID_STATEMENT'),
+        };
+      });
+    }
     const trx = this.tx.get();
     await companyOf(trx, companyId);
     const s = await recordLodgedBasStatement(trx, {
@@ -648,6 +753,7 @@ export class BasController {
       ...(typeof atoReference === 'string' && atoReference !== '' ? { atoReference } : {}),
       ...(typeof latestConfirmed === 'boolean' ? { latestConfirmed } : {}),
       ...(corrections === undefined ? {} : { corrections }),
+      ...(includedChanges === undefined ? {} : { includedChanges }),
       recordedBy: this.authz.userId(),
     }).catch(refusal);
     if (s.replayed) {
@@ -681,5 +787,76 @@ export class BasController {
       },
     });
     return { ...snapshotView(s), replayed: false };
+  }
+
+  /**
+   * T-0465 (ADR-0140 A12, DL-1799): a person answers changes of a lodged period: included in a
+   * named later BAS not yet recorded, or the earlier BAS revised (a revision statement recorded
+   * after the change). LedgerForce sends nothing to the ATO.
+   */
+  @Post('lodgements/:id/changes/answers')
+  @HttpCode(201)
+  @RequirePermission('tax.bas.prepare')
+  async answerChanges(
+    @Res({ passthrough: true }) res: Response,
+    @Headers('idempotency-key') key: string | undefined,
+    @Param('id') idIn: unknown,
+    @Body() body: unknown,
+  ) {
+    requireKey(key);
+    const b = bodyOf(body);
+    const companyId = uuid(b['company_id'], 'company_id');
+    const lodgementId = uuid(idIn, 'id');
+    const keysIn = b['keys'];
+    if (!Array.isArray(keysIn) || keysIn.length < 1 || keysIn.length > 200)
+      bad('keys must be a list of 1 to 200 change keys', 'INVALID_ANSWER');
+    const keys = (keysIn as unknown[]).map((k) => changeKeyOf(k, 'INVALID_ANSWER'));
+    const answer = b['answer'];
+    if (answer !== 'included_later' && answer !== 'revised')
+      bad('answer must be included_later or revised', 'INVALID_ANSWER');
+    const reason = b['reason'];
+    if (typeof reason !== 'string') bad('reason must be text', 'INVALID_ANSWER');
+    const optionalDay = (name: string) =>
+      b[name] === undefined || b[name] === null
+        ? undefined
+        : dateOf(b[name], name, 'INVALID_ANSWER');
+    const laterFrom = optionalDay('later_from');
+    const laterTo = optionalDay('later_to');
+    const statementId =
+      b['statement_id'] === undefined || b['statement_id'] === null
+        ? undefined
+        : uuid(b['statement_id'], 'statement_id');
+    const trx = this.tx.get();
+    await companyOf(trx, companyId);
+    const a = await answerLodgedPeriodChanges(trx, {
+      companyId,
+      lodgementId,
+      keys,
+      answer: answer as 'included_later' | 'revised',
+      ...(laterFrom === undefined ? {} : { laterFrom }),
+      ...(laterTo === undefined ? {} : { laterTo }),
+      ...(statementId === undefined ? {} : { statementId }),
+      reason: reason as string,
+      answeredBy: this.authz.userId(),
+      idempotencyKey: key as string,
+    }).catch(refusal);
+    if (a.replayed) {
+      // Nothing written, not audited again.
+      res.status(200);
+      return { lodgement_id: a.lodgementId, keys: a.keys, replayed: true };
+    }
+    this.audit.describe({
+      entityType: 'bas_lodged_change_answer',
+      entityId: a.lodgementId,
+      after: {
+        keys: a.keys,
+        answer,
+        later_from: laterFrom ?? null,
+        later_to: laterTo ?? null,
+        statement_id: statementId ?? null,
+        reason: (reason as string).trim(),
+      },
+    });
+    return { lodgement_id: a.lodgementId, keys: a.keys, replayed: false };
   }
 }
