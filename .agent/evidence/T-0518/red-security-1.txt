@@ -55,3 +55,7 @@ AssertionError: expected 200 to be 401 // Object.is equality
 AssertionError: expected 200 to be 409 // Object.is equality
 AssertionError: expected 200 to be 403 // Object.is equality
       Tests  3 failed | 1 passed | 13 skipped (17)
+
+## api-unit: audited only after commit (security review 2 L1), before the fix
+× a run that writes the row and then fails to commit does not count; a committed one does — expected { written: 2, committed: 0 } to equal { written: 2, committed: 1 }
+## api-db: two equal connects at once (security review 2 I2), before the fix: expected [ 409, 201 ] to equal [ 201, 200 ]

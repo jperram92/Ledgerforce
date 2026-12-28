@@ -171,8 +171,9 @@ above and does not change this ADR's status.
   Adding a route needs a decision-log entry.
 - The request audit row is not lost: such a handler writes it with `AuditTrail.record(trx, …)`
   inside the run that makes its change, so the row and the change commit together. The interceptor
-  answers 500 when a mutating own-transactions route recorded none. `AuditTrail.record` is refused on
-  every other route.
+  answers 500 when a mutating own-transactions route recorded none, counting a row only once the run
+  that wrote it has committed (a handler that catches a failed run gets the 500; security review 2
+  of T-0518). `AuditTrail.record` is refused on every other route and outside `TenantTx.run`.
 - Each run repeats the access checks, as before. SoD routes stay excluded.
 
 ## Links

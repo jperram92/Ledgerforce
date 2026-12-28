@@ -557,6 +557,42 @@ describe('security review 1 (T-0518): replay, earlier invoice_from, tokens, no p
   });
 });
 
+describe('security review 2 I2: two equal connects at once [T-0518, DL-1855]', () => {
+  it('the second answers 200 with the connection the first just made, as a replay does, not 409', async () => {
+    await stepUp('fa');
+    const kp = await prepare();
+    fake.trust(kp.certificate_pem);
+    fake.orgId = ORG_A;
+    activeCert = kp.certificate_pem;
+    const body = {
+      company_id: f.companyId,
+      key_pair_id: kp.key_pair_id,
+      consumer_key: CONSUMER_KEY,
+      username: USER,
+      environment: 'sandbox',
+    };
+    // Both exchanges overlap, so both pass the replay check before either is stored.
+    fake.delayMs = 400;
+    try {
+      const [a, b] = await Promise.all([
+        call(api, 'POST', BASE, 'fa', body),
+        call(api, 'POST', BASE, 'fa', body),
+      ]);
+      const answers = [
+        { status: a.status, body: (await a.json()) as Record<string, unknown> },
+        { status: b.status, body: (await b.json()) as Record<string, unknown> },
+      ].sort((x, y) => y.status - x.status);
+      expect(answers.map((x) => x.status)).toEqual([201, 200]);
+      expect(answers[1]?.body).toMatchObject({
+        connection_id: answers[0]?.body['connection_id'],
+        replayed: true,
+      });
+    } finally {
+      fake.delayMs = 0;
+    }
+  });
+});
+
 describe('coordinator review of 9c3d27c6: an earlier invoice_from before the first connection is held to today [T-0518, DL-1855]', () => {
   const PUT = '/setup/salesforce/billing';
   let fresh = '';

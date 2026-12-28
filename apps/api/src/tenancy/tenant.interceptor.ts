@@ -321,6 +321,9 @@ export class TenantInterceptor implements NestInterceptor {
             recordAudit: async (trx, audit) => {
               if (audited) throw new Error('AuditTrail.record: the request is already audited');
               await this.writeAudit(trx, req, audit);
+            },
+            // Security review 2 L1: counted only once the run that wrote the row committed.
+            auditCommitted: () => {
               audited = true;
             },
           }

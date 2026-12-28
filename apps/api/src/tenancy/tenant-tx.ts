@@ -56,6 +56,13 @@ interface RequestScope {
    * given run transaction and marks the request audited.
    */
   recordAudit?: ((trx: Transaction<Database>, audit: AuditDescription) => Promise<void>) | null;
+  /**
+   * Called once a run that recorded the audit row has committed (security review 2 L1): only then
+   * does the request count as audited.
+   */
+  auditCommitted?: (() => void) | null;
+  /** Inside a run: whether this run recorded the audit row. */
+  runAudit?: { recorded: boolean };
 }
 
 const storage = new AsyncLocalStorage<RequestScope>();
@@ -85,7 +92,7 @@ export function runOutsideTenantTx<T>(
   authorize: (trx: Transaction<Database>) => Promise<RunAccess>,
   first: RunAccess,
   fn: () => Promise<T>,
-  extra: Pick<RequestScope, 'recordAudit'> = {},
+  extra: Pick<RequestScope, 'recordAudit' | 'auditCommitted'> = {},
 ): Promise<T> {
   const request: RequestScope = {
     trx: null,
@@ -100,12 +107,16 @@ export function runOutsideTenantTx<T>(
         'TenantTx.run cannot be nested: use the trx of the run you are in (ADR-0108)',
       );
     }
-    return open(async (trx) => {
+    const runAudit = { recorded: false };
+    const result = await open(async (trx) => {
       const now = await authorize(trx);
       request.access = now.access;
       request.stepUpVerified = now.stepUpVerified;
-      return storage.run({ ...request, inRun: true }, () => work(trx));
+      return storage.run({ ...request, inRun: true, runAudit }, () => work(trx));
     });
+    // `open` resolved: the run committed, its audit row with it.
+    if (runAudit.recorded) request.auditCommitted?.();
+    return result;
   };
   return storage.run(request, fn);
 }
@@ -190,10 +201,13 @@ export class AuditTrail {
    * every other route (their audit row is written by the interceptor from `describe`).
    */
   async record(trx: Transaction<Database>, d: AuditDescription): Promise<void> {
-    const recordAudit = scope().recordAudit;
-    if (!recordAudit) {
-      throw new Error('AuditTrail.record is only for mutating @OwnTransactions routes (DL-1855)');
+    const s = scope();
+    if (!s.recordAudit || !s.runAudit) {
+      throw new Error(
+        'AuditTrail.record is only for mutating @OwnTransactions routes, inside TenantTx.run (DL-1855)',
+      );
     }
-    await recordAudit(trx, d);
+    await s.recordAudit(trx, d);
+    s.runAudit.recorded = true;
   }
 }

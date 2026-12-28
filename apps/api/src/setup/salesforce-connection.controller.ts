@@ -377,6 +377,24 @@ export class SalesforceConnectionController {
           }),
       });
     } catch (e) {
+      // Security review 2 I2: two equal connects at once — the other one made the connection
+      // while this one was checking. Answer it as the replay does.
+      if (e instanceof SalesforceSetupError && e.code === 'KEY_PAIR_NOT_PENDING') {
+        const made = await this.tx.run((trx) =>
+          this.replayOf(trx, companyId, keyPairId, consumerKey, username, environment),
+        );
+        if (made) {
+          await this.tx.run((trx) =>
+            this.audit.record(trx, {
+              entityType: 'salesforce_connection',
+              entityId: made.connection_id,
+              after: { company_id: companyId, replayed: true },
+            }),
+          );
+          res.status(200);
+          return made;
+        }
+      }
       refusal(e);
     }
     res.status(201);
