@@ -10,3 +10,9 @@ M5 apply check ignores the org: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯�
       Tests  1 failed | 12 passed (13)
 M6 no reset on an allowed org change: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
       Tests  1 failed | 12 passed (13)
+M7 no race (signal only): ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 14 passed (15)
+M8 exchange without the time limit: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 14 passed (15)
+M9 a taken-over claim stores its late token: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 14 passed (15)
