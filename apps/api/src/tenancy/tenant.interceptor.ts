@@ -26,6 +26,7 @@ import {
 } from '../authz/mfa.ts';
 import {
   PermissionDenied,
+  requiredPermissions,
   routeAccess,
   stepUpOf,
   stepUpWhenOf,
@@ -241,8 +242,9 @@ export class TenantInterceptor implements NestInterceptor {
       if (principal && rolesRequireMfa(roles) && !isMfa(principal, this.mfa)) {
         throw new MfaRequired();
       }
-      if (!permissions.has(access.permission)) {
-        throw new PermissionDenied(access.permission);
+      // T-0537 (DL-1856): every declared permission must hold; the first missing one is named.
+      for (const p of requiredPermissions(access)) {
+        if (!permissions.has(p)) throw new PermissionDenied(p);
       }
     }
     // Whether this session meets the route's step-up, recorded for the handler (r8 F3).
