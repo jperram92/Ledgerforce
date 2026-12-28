@@ -1899,6 +1899,7 @@ export interface SalesforceKeyPairTable {
   cert_not_after: ColumnType<Date, Date | string, never>;
   status: ColumnType<'pending' | 'used' | 'discarded', 'pending' | undefined, 'used' | 'discarded'>;
   connection_id: string | null;
+  idempotency_key: ColumnType<string | null, string | null | undefined, never>;
   created_by: ColumnType<string | null, string | null | undefined, never>;
   created_at: Timestamp;
   used_at: ColumnType<Date | null, never, Date | string>;

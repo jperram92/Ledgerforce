@@ -126,7 +126,15 @@ describe('SS-PLAT-578 LedgerForce makes the key pair; a pending key is never a c
     const co = await company();
     const a = await prepare(co);
     expect(Object.keys(a).sort()).toEqual(
-      ['certificatePem', 'keyPairId', 'notAfter', 'notBefore', 'sha256Fingerprint'].sort(),
+      [
+        'certificatePem',
+        'keyPairId',
+        'notAfter',
+        'notBefore',
+        'replayed',
+        'sha256Fingerprint',
+        'status',
+      ].sort(),
     );
     expect(a.certificatePem).toMatch(/^-----BEGIN CERTIFICATE-----\n/);
     const raw = await su

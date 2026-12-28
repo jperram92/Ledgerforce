@@ -205,6 +205,11 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
    | `POST /setup/salesforce/connection/disconnect` | `settings.setup.manage` | 300 s | Disconnect. |
    | `GET` / `PUT /setup/salesforce/billing` `{invoice_trigger, won_stages, invoice_from}` | read / `settings.setup.manage` | no | `setSalesforceBillingSettings`. Completes step 5 with an active connection. |
 
+   - Connect and check are POST routes, so they run in the request transaction (@OwnTransactions is
+     for read methods only, ADR-0108). The key is read with no lock, the exchange is limited to 15 s,
+     the transaction's idle timeout is 25 s, and locks come only after the exchange (DL-1846).
+   - Prepare stores its Idempotency-Key on the key pair, so a replay answers the same row. The
+     connector functions write no audit rows; the API's request row does, with masked details.
    - Without a key service the routes answer 503 `kms_not_configured` (ADR-0030).
    - Another tenant's company or key pair answers 404 (RLS).
    - The token client is injectable in `createApi`, so tests use the existing fake token endpoint.

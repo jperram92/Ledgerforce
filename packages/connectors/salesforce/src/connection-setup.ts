@@ -6,7 +6,7 @@
  * - connectSalesforce: one token exchange with the pending key, outside any transaction. Then, in
  *   one transaction under T-0519's inbound lock: the org rule (one org per company once data has
  *   moved, decision 5a), the reset of the org-keyed state on an allowed org change (5b), the active
- *   connection, the setup rows and the event (decision 7) and the audit entry.
+ *   connection, the setup rows and the event (decision 7). The caller audits (the API request row).
  * - obtainAccessToken: the token helper (decision 8). It claims the refresh in a short
  *   transaction, exchanges outside any transaction, and stores only while the row is active and
  *   still holds its claim, so a disconnect or a replaced key in between wins.
@@ -130,33 +130,14 @@ async function tenantOf(trx: Trx): Promise<string> {
   return t;
 }
 
-async function audit(
-  trx: Trx,
-  action: string,
-  entityId: string,
-  actor: string | null,
-  before: Record<string, unknown> | null,
-  after: Record<string, unknown> | null,
-): Promise<void> {
-  await trx
-    .insertInto('audit.audit_log')
-    .values({
-      actor_type: actor ? 'user' : 'system',
-      actor_user_id: actor,
-      action,
-      entity_type: 'salesforce_connection',
-      entity_id: entityId,
-      before: before === null ? null : JSON.stringify(before),
-      after: after === null ? null : JSON.stringify(after),
-    })
-    .execute();
-}
-
 // ---------------------------------------------------------------------------------------------
 // Prepare
 
 export interface PreparedKeyPair {
   keyPairId: string;
+  status: 'pending' | 'used' | 'discarded';
+  /** True when an earlier request with the same idempotency key made it. */
+  replayed: boolean;
   certificatePem: string;
   sha256Fingerprint: string;
   notBefore: Date;
@@ -171,9 +152,35 @@ export async function prepareKeyPair(
   trx: Trx,
   kms: Kms,
   companyId: string,
-  opts: { createdBy?: string | null; now?: Date },
+  opts: { createdBy?: string | null; now?: Date; idempotencyKey?: string },
 ): Promise<PreparedKeyPair> {
   const tenantId = await tenantOf(trx);
+  if (opts.idempotencyKey !== undefined) {
+    const earlier = await trx
+      .selectFrom('app.salesforce_key_pair')
+      .select([
+        'id',
+        'status',
+        'certificate_pem',
+        'cert_sha256',
+        'cert_not_before',
+        'cert_not_after',
+      ])
+      .where('company_id', '=', companyId)
+      .where('idempotency_key', '=', opts.idempotencyKey)
+      .executeTakeFirst();
+    if (earlier) {
+      return {
+        keyPairId: earlier.id,
+        status: earlier.status,
+        replayed: true,
+        certificatePem: earlier.certificate_pem,
+        sha256Fingerprint: earlier.cert_sha256,
+        notBefore: earlier.cert_not_before,
+        notAfter: earlier.cert_not_after,
+      };
+    }
+  }
   const keys = generateConnectionKeyPair({
     commonName: 'LedgerForce connection',
     ...(opts.now ? { now: opts.now } : {}),
@@ -202,10 +209,13 @@ export async function prepareKeyPair(
       cert_not_before: keys.notBefore,
       cert_not_after: keys.notAfter,
       created_by: opts.createdBy ?? null,
+      idempotency_key: opts.idempotencyKey ?? null,
     })
     .execute();
   return {
     keyPairId: id,
+    status: 'pending',
+    replayed: false,
     certificatePem: keys.certificatePem,
     sha256Fingerprint: keys.sha256Fingerprint,
     notBefore: keys.notBefore,
@@ -549,14 +559,6 @@ export async function connectSalesforce(
       aggregateId: connectionId,
       payload: { companyId, connectionId, orgId, isSandbox, previousConnectionId, orgChanged },
     });
-    await audit(
-      trx,
-      `salesforce.connection.${event}`,
-      connectionId,
-      input.createdBy ?? null,
-      active ? { connectionId: active.id, orgId: active.org_id } : null,
-      { connectionId, orgId, isSandbox, certSha256: cert.sha256Fingerprint, orgChanged },
-    );
     return { connectionId, orgId, isSandbox, event, orgChanged, previousConnectionId };
   });
 }
@@ -818,14 +820,15 @@ async function releaseClaim(run: TenantRun, connectionId: string, claimId: strin
 
 /**
  * Disconnect the company's active connection: disabled, the cached token and any claim cleared,
- * the event and the audit entry, in the caller's transaction. Imported records and cursors are
- * kept. A token helper between its claim and its store then discards its token.
+ * and the event, in the caller's transaction (the API's request audit row records it). Imported
+ * records and cursors are kept. A token helper between its claim and its store then discards its
+ * token.
  */
 export async function disableConnection(
   trx: Trx,
   companyId: string,
   opts: { events: ConnectionEvents; disabledBy?: string | null; now?: Date },
-): Promise<{ connectionId: string }> {
+): Promise<{ connectionId: string; orgId: string | null }> {
   const r = await trx
     .selectFrom('app.salesforce_connection')
     .select(['id', 'org_id', 'is_sandbox'])
@@ -866,16 +869,216 @@ export async function disableConnection(
       orgChanged: false,
     },
   });
-  await audit(
-    trx,
-    'salesforce.connection.disconnected',
-    r.id,
-    opts.disabledBy ?? null,
-    {
+  return { connectionId: r.id, orgId: r.org_id };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Test connection (ADR-0151 decision 3)
+
+export interface CheckResult {
+  connectionId: string;
+  result: string;
+  checkedAt: Date;
+  orgId: string | null;
+}
+
+/**
+ * Test the active connection with a fresh token exchange. No lock is held during the exchange;
+ * afterwards the check columns are written and, when it worked and the row is still the active
+ * one, the token cache too. A refusal is recorded as its code and returned (not thrown).
+ */
+export async function checkConnection(
+  run: TenantRun,
+  kms: Kms,
+  companyId: string,
+  opts: { http: HttpPost; now?: Date; exchangeTimeoutMs?: number },
+): Promise<CheckResult> {
+  const now = opts.now ?? new Date();
+  const loaded = await run(async (trx) => {
+    const r = await trx
+      .selectFrom('app.salesforce_connection')
+      .selectAll()
+      .where('company_id', '=', companyId)
+      .where('status', '=', 'active')
+      .executeTakeFirst();
+    if (!r) throw new SalesforceConnectionNotFound();
+    const key = sealedOf(
+      r.private_key_ct,
+      r.private_key_iv,
+      r.private_key_tag,
+      r.private_key_dek_wrapped,
+      r.private_key_kek_id,
+      r.private_key_enc_version,
+    );
+    if (r.auth_flow !== 'jwt_bearer' || !key) {
+      throw new SalesforceConfigError('connection has no JWT bearer key');
+    }
+    const pem = await openField(kms, key, aadFor(r.tenant_id, r.company_id, r.id, 'private_key'));
+    return { r, pem };
+  });
+  const { r, pem } = loaded;
+  let grant: TokenGrant | null = null;
+  let result = 'ok';
+  try {
+    assertLoginUrl(r.login_url);
+    grant = await exchangeJwtAssertion(
+      opts.http,
+      r.login_url,
+      buildJwtAssertion({
+        consumerKey: r.consumer_key,
+        username: r.username,
+        audience: r.login_url,
+        privateKeyPem: pem,
+        now,
+      }),
+      { timeoutMs: opts.exchangeTimeoutMs ?? TOKEN_EXCHANGE_TIMEOUT_MS },
+    );
+    if (grant.orgId !== null && r.org_id !== null && grant.orgId !== r.org_id) {
+      result = 'org_changed';
+      grant = null;
+    }
+  } catch (e) {
+    if (!(e instanceof SalesforceAuthError)) throw e;
+    result = e.code;
+  }
+  return run(async (trx) => {
+    const cur = await trx
+      .selectFrom('app.salesforce_connection')
+      .select(['status', 'org_id'])
+      .where('id', '=', r.id)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!cur || cur.status !== 'active') throw new SalesforceConnectionNotFound();
+    let tokenColumns = {};
+    if (grant) {
+      const sealed = await sealField(
+        kms,
+        grant.accessToken,
+        aadFor(r.tenant_id, r.company_id, r.id, 'access_token'),
+      );
+      tokenColumns = {
+        instance_url: grant.instanceUrl,
+        access_token_ct: sealed.ciphertext,
+        access_token_iv: sealed.iv,
+        access_token_tag: sealed.tag,
+        access_token_dek_wrapped: sealed.wrappedDek,
+        access_token_kek_id: sealed.keyId,
+        access_token_enc_version: sealed.version,
+        access_token_obtained_at: now,
+        ...(cur.org_id === null && grant.orgId !== null ? { org_id: grant.orgId } : {}),
+      };
+    }
+    await trx
+      .updateTable('app.salesforce_connection')
+      .set({ ...tokenColumns, last_checked_at: now, last_check_result: result })
+      .where('id', '=', r.id)
+      .execute();
+    return {
       connectionId: r.id,
-      orgId: r.org_id,
-    },
-    null,
-  );
-  return { connectionId: r.id };
+      result,
+      checkedAt: now,
+      orgId: cur.org_id ?? grant?.orgId ?? null,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Billing settings with invoice_from (ADR-0151 decision 8a; the rule is T-0519's, ADR-0152)
+
+export interface BillingSetup {
+  invoiceTrigger: 'opportunity' | 'order';
+  wonStages: string[];
+  /** YYYY-MM-DD, or null when never saved. */
+  invoiceFrom: string | null;
+  /** The offered default: the day of the first connection in the report time zone, or null. */
+  invoiceFromDefault: string | null;
+}
+
+export async function getBillingSetup(trx: Trx, companyId: string): Promise<BillingSetup> {
+  const { rows } = await sql<{
+    invoice_trigger: 'opportunity' | 'order' | null;
+    won_stages: string[] | null;
+    invoice_from: string | null;
+    first_connected: string | null;
+  }>`
+    WITH tz AS (
+      SELECT coalesce((SELECT report_timezone FROM app.sod_settings LIMIT 1), 'Australia/Sydney') AS z
+    )
+    SELECT b.invoice_trigger, b.won_stages, b.invoice_from::text AS invoice_from,
+           (SELECT (min(c.created_at) AT TIME ZONE (SELECT z FROM tz))::date::text
+              FROM app.salesforce_connection c WHERE c.company_id = ${companyId}) AS first_connected
+      FROM (SELECT 1) one
+      LEFT JOIN app.salesforce_billing_settings b ON b.company_id = ${companyId}`.execute(trx);
+  const r = rows[0];
+  return {
+    invoiceTrigger: r?.invoice_trigger ?? 'opportunity',
+    wonStages: r?.won_stages ?? ['Closed Won'],
+    invoiceFrom: r?.invoice_from ?? null,
+    invoiceFromDefault: r?.first_connected ?? null,
+  };
+}
+
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** A real calendar date in YYYY-MM-DD form. */
+export function isRealDate(v: string): boolean {
+  const m = ISO_DATE.exec(v);
+  if (!m) return false;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.toISOString().slice(0, 10) === v;
+}
+
+/**
+ * Save the billing trigger, won stages and invoice_from. invoice_from must be a real date, not
+ * before the company's first tax settings row and not after today (report time zone) plus one
+ * year. Returns the settings before and after, for the audit.
+ */
+export async function setBillingSetup(
+  trx: Trx,
+  companyId: string,
+  next: { invoiceTrigger: 'opportunity' | 'order'; wonStages: string[]; invoiceFrom: string },
+): Promise<{ before: BillingSetup; after: BillingSetup }> {
+  if (!isRealDate(next.invoiceFrom)) {
+    throw new SalesforceSetupError(
+      'INVALID_INPUT',
+      'invoice_from must be a real date (YYYY-MM-DD).',
+    );
+  }
+  const stages = next.wonStages.map((s) => s.trim()).filter((s) => s.length > 0);
+  if (stages.length === 0 || stages.length > 20 || stages.some((s) => s.length > 120)) {
+    throw new SalesforceSetupError('INVALID_INPUT', 'Give from 1 to 20 won stages.');
+  }
+  const { rows } = await sql<{ first_tax: string | null; latest: string }>`
+    SELECT (SELECT min(effective_from)::text FROM app.tax_settings WHERE company_id = ${companyId})
+             AS first_tax,
+           ((now() AT TIME ZONE coalesce(
+               (SELECT report_timezone FROM app.sod_settings LIMIT 1), 'Australia/Sydney'))::date
+             + interval '1 year')::date::text AS latest`.execute(trx);
+  const bounds = rows[0];
+  if (!bounds?.first_tax) {
+    throw new SalesforceSetupError(
+      'INVALID_INPUT',
+      'Save the tax settings first: invoice_from may not be before them.',
+    );
+  }
+  if (next.invoiceFrom < bounds.first_tax) {
+    throw new SalesforceSetupError(
+      'INVALID_INPUT',
+      `invoice_from may not be before ${bounds.first_tax}, the start of the company's tax settings.`,
+    );
+  }
+  if (next.invoiceFrom > bounds.latest) {
+    throw new SalesforceSetupError(
+      'INVALID_INPUT',
+      `invoice_from may not be after ${bounds.latest} (one year from today).`,
+    );
+  }
+  const before = await getBillingSetup(trx, companyId);
+  await sql`
+    INSERT INTO app.salesforce_billing_settings (company_id, invoice_trigger, won_stages, invoice_from)
+    VALUES (${companyId}, ${next.invoiceTrigger}, ${stages}::text[], ${next.invoiceFrom}::date)
+    ON CONFLICT (tenant_id, company_id) DO UPDATE
+       SET invoice_trigger = EXCLUDED.invoice_trigger, won_stages = EXCLUDED.won_stages,
+           invoice_from = EXCLUDED.invoice_from, updated_at = clock_timestamp()`.execute(trx);
+  return { before, after: await getBillingSetup(trx, companyId) };
 }

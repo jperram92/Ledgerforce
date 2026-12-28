@@ -9608,3 +9608,24 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Merge: the local working branch (f9b9665b, with T-0500's 0121) is merged in, and this migration is renumbered from 0121 to 0122 with `git mv`, as the coordinator instructed (it was never merged, and the content is unchanged by the move). The census test follows (file name, previous version 121). T-0464 takes 0123.
 - Why: the reviewers' findings; the coordinator merges after these without another review.
 - ADR: none (corrects DL-1837) · Status: accepted (gate 1 accounting, delegated, DL-0263)
+
+### DL-1846 — T-0518: Salesforce connection routes run in the request transaction with no lock during the exchange; the API depends on the Salesforce connector
+- Date: 2026-12-28 · By: claude · Task: T-0518 · Category: security
+- Decision:
+  - The routes are in `apps/api/src/setup/salesforce-connection.controller.ts`.
+  - Check-and-connect and test connection are POST routes, and @OwnTransactions is for read methods only (ADR-0108). So they run in the request transaction:
+    - the key is read with no lock;
+    - the exchange is limited to 15 s (`TOKEN_EXCHANGE_TIMEOUT_MS`);
+    - the transaction's idle timeout is 25 s, as for the bills mailbox Test;
+    - `lockInbound` and the row locks are taken only after the exchange.
+  - The worker's token helper keeps its own short transactions (ADR-0151 decision 8).
+  - Prepare stores its Idempotency-Key on the key pair (`salesforce_key_pair.idempotency_key`, unique per company), so a replay answers the same key pair.
+  - Connect replays by key pair: a used pair with the same username, consumer key and environment answers 200 `replayed`.
+  - The connector functions write no audit rows. The API's request audit row records each change, with the username and consumer key masked to their last 4.
+  - `apps/api` now depends on the workspace package `@ledgerforce/connector-salesforce`. This is internal, not a third-party runtime dependency.
+  - The test connection result is stored as its code (`ok`, `invalid_assertion`, …, `org_changed`) and is returned, not thrown.
+- Why:
+  - No lock is held while Salesforce answers, so imports and postings are not held up.
+  - A replayed POST must give the same result (apps/api rules).
+  - One audit row per change, without personal data in full.
+- ADR: ADR-0151 decision 9 · Status: proposed (with ADR-0151)

@@ -40,6 +40,7 @@ CREATE TABLE app.salesforce_key_pair (
   status                    text        NOT NULL DEFAULT 'pending'
                                         CHECK (status IN ('pending', 'used', 'discarded')),
   connection_id             uuid,
+  idempotency_key           text        CHECK (length(idempotency_key) BETWEEN 1 AND 200),
   created_by                uuid,
   created_at                timestamptz NOT NULL DEFAULT clock_timestamp(),
   used_at                   timestamptz,
@@ -53,6 +54,9 @@ COMMENT ON TABLE app.salesforce_key_pair IS
   'Key pairs LedgerForce made for the Salesforce connection (T-0518, ADR-0151): private key sealed, never returned; certificate public. pending | used | discarded.';
 CREATE UNIQUE INDEX salesforce_key_pair_one_pending_uq
   ON app.salesforce_key_pair (tenant_id, company_id) WHERE status = 'pending';
+-- The prepare route's Idempotency-Key: a replay answers the same key pair.
+CREATE UNIQUE INDEX salesforce_key_pair_idempotency_uq
+  ON app.salesforce_key_pair (tenant_id, company_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
 
 CREATE FUNCTION app.salesforce_key_pair_guard() RETURNS trigger
   LANGUAGE plpgsql
