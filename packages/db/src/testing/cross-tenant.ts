@@ -69,6 +69,8 @@ function seededLodgementMonth(start: boolean): string {
 /** Column values the generic generator cannot guess (CHECK constraints). */
 export const DEFAULT_ROW_OVERRIDES: Overrides = {
   'app.app_user': { email: () => `user-${randomBytes(4).toString('hex')}@example.test` },
+  // T-0516 (ADR-0150): the replay record's request_hash is a hex SHA-256.
+  'app.company_creation': { request_hash: () => randomBytes(32).toString('hex') },
   'audit.audit_log': { actor_type: () => 'system' },
   'app.session': {
     secret_sha256: () => randomBytes(32).toString('hex'),
@@ -1765,7 +1767,14 @@ export async function defineCrossTenantSuite<DB>(
         `INSERT INTO app.tenant (id, name) VALUES ($1, 'RLS tenant A'), ($2, 'RLS tenant B')`,
         [A, B],
       );
+      // Seeding follows foreign keys and so makes many companies per tenant: give A and B a high
+      // company limit first (ADR-0150 decision 5). That is their seed row of the limit table.
+      await db.admin.query(
+        `INSERT INTO app.tenant_company_limit (tenant_id, max_companies) VALUES ($1, 1000), ($2, 1000)`,
+        [A, B],
+      );
       for (const t of tables) {
+        if (t.qualified === 'app.tenant_company_limit') continue;
         await seedRow(db.admin, t, A, overrides);
         await seedRow(db.admin, t, B, overrides);
       }

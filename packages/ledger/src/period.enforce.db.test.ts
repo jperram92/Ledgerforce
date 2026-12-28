@@ -569,6 +569,11 @@ describe('Invariant 3 (design §3.3): entry_date must fall in a period of the co
       by: users.accountant ?? '',
     });
     expect(outside).toEqual({ error: expect.objectContaining({ code: 'NO_PERIOD' }) });
+    // T-0516 accounting review 1 m4: the message says what to do and shows no internal id.
+    const message = 'error' in outside ? String((outside.error as Error).message) : '';
+    expect(message).toBe(
+      'NO_PERIOD: no financial year of this company covers 2026-06-30. Add the financial year in Company settings.',
+    );
 
     const unknown = await post({
       company,

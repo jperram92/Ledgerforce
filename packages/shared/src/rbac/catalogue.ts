@@ -29,6 +29,7 @@ export const PERMISSIONS = P({
   'audit_log.read': 'read',
   'settings.read': 'read',
   'settings.sod.manage': 'write', // SoD thresholds and small-team mode; Owner only (T-0015, ADR-0026)
+  'settings.company.create': 'write', // the tenant's first company; Owner only (T-0516, ADR-0150)
   // Configuration (Finance Admin)
   'settings.chart.manage': 'write',
   'settings.setup.manage': 'write', // DL-0477 item 4 (T-0157, T-0169)
@@ -357,6 +358,7 @@ export const STEP_UP_PERMISSIONS: readonly Permission[] = Object.freeze([
   'period.reopen',
   'period.lock.override',
   'ar.invoice.pdf_review', // T-0487, DL-1712: decides what bank account a customer is told to pay
+  'settings.company.create', // T-0516, ADR-0150: creates a legal entity and its books
 ]);
 
 /**

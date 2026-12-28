@@ -146,10 +146,12 @@ describe('SS-PLAT-121: step 3 requires the GST basis and BAS frequency (tax modu
     expect(await missing(3)).toEqual([BASIS, FREQUENCY]);
     expect(await f.inTenant((trx) => taxSettingsOf(trx, c, AS_OF))).toBeNull();
 
-    // Saved, but only from next month: not in force yet. (Same basis as the row saved next: a
-    // company has one GST basis since T-0499, DL-1809.)
+    // Saved only from next month, and none before: the company's first BAS period starts then
+    // (T-0516 accounting review 1 M1, DL-1844, superseding "not in force yet"), so step 3 is
+    // complete. (Same basis as the row saved next: a company has one GST basis since T-0499,
+    // DL-1809.)
     await setTax({ effectiveFrom: '2026-12-01', gstBasis: 'cash', basFrequency: 'monthly' });
-    expect(await missing(3)).toEqual([BASIS, FREQUENCY]);
+    expect(await missing(3)).toEqual([]);
     expect(await missing(3, '2026-12-01')).toEqual([]);
 
     const saved = await setTax({ setBy: user });

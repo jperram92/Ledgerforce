@@ -180,6 +180,8 @@ export interface BasDefaultPeriod {
   part_of_period: boolean;
   settings_change_on: string | null;
   settings_start_on: string | null;
+  /** T-0516 accounting review 1 M1: with no setting in force today, the first day of a later one. */
+  settings_first_from?: string | null;
   today: string;
   time_zone: string;
 }
