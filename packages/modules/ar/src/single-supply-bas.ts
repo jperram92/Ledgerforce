@@ -355,25 +355,31 @@ export interface ConfirmationCandidate extends MissingAdjustmentNote {
   readonly claimedIn: BasPeriod | null;
 }
 
-export type LodgedBasWarningCode =
-  | 'LODGED_ATTRIBUTION_DIFFERS'
-  | 'LODGEMENT_RECORDED_LATE'
-  | 'EARLIER_PERIOD_NOT_LODGED'
-  | 'LODGEMENT_NEEDS_CONFIRMATION'
-  | 'CARRIED_PAST_UNRECORDED_PERIOD'
-  | 'CARRY_ASSUMED_BY_UNCONFIRMED'
-  | 'LATER_PERIOD_NOT_RECORDED'
-  | 'PERIOD_OVERLAPS_LODGEMENT'
-  | 'STORED_CLAIM_AFTER_LODGEMENT_DAY'
+/**
+ * Every lodged-BAS warning code. T-0464 re-review 4 u2 (DL-1840): a list, so a test checks that
+ * the page has a heading for each.
+ */
+export const LODGED_BAS_WARNING_CODES = [
+  'LODGED_ATTRIBUTION_DIFFERS',
+  'LODGEMENT_RECORDED_LATE',
+  'EARLIER_PERIOD_NOT_LODGED',
+  'LODGEMENT_NEEDS_CONFIRMATION',
+  'CARRIED_PAST_UNRECORDED_PERIOD',
+  'CARRY_ASSUMED_BY_UNCONFIRMED',
+  'LATER_PERIOD_NOT_RECORDED',
+  'PERIOD_OVERLAPS_LODGEMENT',
+  'STORED_CLAIM_AFTER_LODGEMENT_DAY',
   // T-0464 review 1 (ADR-0140 A11, DL-1783..DL-1785).
-  | 'CLAIMED_IN_ANOTHER_BAS'
-  | 'DECREASE_CLAIMED_TWICE'
-  | 'STATEMENT_LABELS_DIFFER'
-  | 'REVISIONS_OUT_OF_ORDER'
+  'CLAIMED_IN_ANOTHER_BAS',
+  'DECREASE_CLAIMED_TWICE',
+  'STATEMENT_LABELS_DIFFER',
+  'REVISIONS_OUT_OF_ORDER',
   // T-0464 re-review 3 (ADR-0140 A13, DL-1836).
-  | 'DECREASE_CLAIM_COUNT'
-  | 'LABEL_CORRECTION_UNCHECKED'
-  | 'STATEMENT_LABELS_INCOMPLETE';
+  'DECREASE_CLAIM_COUNT',
+  'LABEL_CORRECTION_UNCHECKED',
+  'STATEMENT_LABELS_INCOMPLETE',
+] as const;
+export type LodgedBasWarningCode = (typeof LODGED_BAS_WARNING_CODES)[number];
 
 /** A BAS period (YYYY-MM-DD). */
 export interface BasPeriod {
@@ -629,6 +635,69 @@ export async function claimCountsOf(
   return new Map(
     [...acc].map(([key, e]) => [key, { ...e, count: e.claimers.length - e.paybacks.length }]),
   );
+}
+
+/** "once", "twice", "3 times" (re-review 4 u1, u5). */
+const timesWord = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${String(n)} times`);
+
+/**
+ * Re-review 4 u5: each lodged BAS named once, first lodged first, with "twice" (or "3 times") when
+ * it appears more than once (two paybacks in one record).
+ */
+function basNames(xs: readonly Claimer[]): string {
+  const seen = new Map<string, { x: Claimer; n: number }>();
+  for (const x of xs) {
+    const e = seen.get(x.lodgementId);
+    if (e) e.n += 1;
+    else seen.set(x.lodgementId, { x, n: 1 });
+  }
+  return [...seen.values()]
+    .map(
+      ({ x, n }) =>
+        `the BAS for ${span(x.from, x.to)} (lodged ${day(x.lodgedOn)})${n > 1 ? ` ${timesWord(n)}` : ''}`,
+    )
+    .join(' and ');
+}
+
+/**
+ * T-0464 re-review 4 T2 (ADR-0140 A13 R30d, DL-1840): the decreases (`<source type>:<source id>`)
+ * whose adjustment note is held on `day` (issued on or before it). The true total of a decrease
+ * over $75 is its GST once when the note is held, and nothing before (ADR-0140 R6, GST Act
+ * s 29-20(3)).
+ */
+async function notesHeldOn(
+  trx: Trx,
+  companyId: string,
+  keys: readonly string[],
+  onDay: string,
+): Promise<Set<string>> {
+  if (keys.length === 0) return new Set();
+  const rows = (
+    await sql<{ k: string }>`
+      SELECT DISTINCT n.source_type || ':' || n.source_id::text AS k
+        FROM app.adjustment_note n
+       WHERE n.company_id = ${companyId}::uuid AND n.issue_date <= ${onDay}::date
+         AND (n.source_type || ':' || n.source_id::text) = ANY(${sql.val([...keys])}::text[])`.execute(
+      trx,
+    )
+  ).rows;
+  return new Set(rows.map((r) => r.k));
+}
+
+/**
+ * T-0464 re-review 4 (ADR-0140 A13 R30d, DL-1840): the GST of a claim count in all, against the
+ * true total: the lodged records give GST x count, the documents give GST once if the note is held
+ * and nothing if not. Positive: under-paid (a debit error); negative: over-paid (a credit error).
+ */
+const countDifference = (tax: string, count: number, held: boolean) =>
+  new Decimal(tax).times(count - (held ? 1 : 0));
+
+/** The GST sentence of a claim count warning (re-review 4: the fact, in all). */
+function countGstSentence(diff: Decimal): string {
+  if (diff.isZero()) return 'In all, the GST is right while no adjustment note is held.';
+  return diff.isNegative()
+    ? `In all, GST is over-paid by ${dollars(diff.negated())} (a credit error).`
+    : `In all, GST is under-paid by ${dollars(diff)} (a debit error).`;
 }
 
 /**
@@ -1069,6 +1138,12 @@ async function waitingForNotesOf(
 ): Promise<WaitingDecrease[]> {
   const { companyId, from, heldOn, lodgement } = q;
   const recordedAt = lodgement ? recordedAtOf(lodgement.lodgementId) : null;
+  // T-0464 re-review 4 T2 (ADR-0140 A13 R30d, DL-1840): a decrease paid back so often that its
+  // claims less paybacks are below one is in effect not claimed: while its note is not held it
+  // waits, whatever its records claimed (one count rule, claimCountsOf).
+  const zeroed = [...(await claimCountsOf(trx, companyId))]
+    .filter(([, n]) => n.paybacks.length > 0 && n.count < 1)
+    .map(([key]) => key);
   const rows = (
     await sql<
       DecreaseRow & {
@@ -1124,7 +1199,8 @@ async function waitingForNotesOf(
          AND d.tax > ${ADJUSTMENT_NOTE_REQUIRED_OVER}::numeric
          ${recordedAt ? sql`AND d.recorded_at < ${recordedAt}` : sql``}
          AND NOT ${held(companyId, sql`${heldOn}::date`, recordedAt)}
-         AND NOT EXISTS (SELECT 1 FROM claims k
+         AND ((d.source_type || ':' || d.source_id::text) = ANY(${sql.val(zeroed)}::text[])
+         OR (NOT EXISTS (SELECT 1 FROM claims k
                           WHERE k.treatment <> 'excluded'
                             AND k.source_type = d.source_type AND k.source_id = d.source_id)
          -- T-0464 merge check 2: this BAS's own effective record (a statement made after its
@@ -1147,7 +1223,7 @@ async function waitingForNotesOf(
               OR (NOT EXISTS (SELECT 1 FROM claims k
                                WHERE k.lodgement_id = own.id
                                  AND k.source_type = d.source_type AND k.source_id = d.source_id)
-                  AND NOT ${held(companyId, sql`own.lodged_on`, sql`own.created_at`)}))
+                  AND NOT ${held(companyId, sql`own.lodged_on`, sql`own.created_at`)}))))
        ORDER BY e.entry_date, d.document_date, c.reference, d.source_type, d.source_id`.execute(trx)
   ).rows;
   const kept = await adjustable(trx, companyId, rows);
@@ -2716,40 +2792,73 @@ export async function lodgedBasWarningsOf(
     ).rows;
     // Re-review 3 S1: the paybacks come from the one claim count (claimCountsOf).
     const counted = await claimCountsOf(trx, companyId);
+    const heldNow = await notesHeldOn(
+      trx,
+      companyId,
+      open.map((r) => `${r.source_type}:${r.source_id}`),
+      q.asAt,
+    );
+    // Re-review 4 (A13 R30d): grouped by claimers, count and note, so one text states one count.
     const groups = new Map<
       string,
-      { ps: (BasPeriod & { id: string })[]; ms: MissingAdjustmentNote[] }
+      {
+        ps: (BasPeriod & { id: string })[];
+        ms: MissingAdjustmentNote[];
+        n: ClaimCount;
+        held: boolean;
+      }
     >();
     for (const r of open) {
       const ps = r.claimers.split(',').map((x) => {
         const [id = '', f = '', t = ''] = x.split('|');
         return { id, from: f, to: t };
       });
-      if ((counted.get(`${r.source_type}:${r.source_id}`)?.count ?? ps.length) < 2) continue;
+      const key = `${r.source_type}:${r.source_id}`;
+      const n = counted.get(key);
+      if (!n || n.count < 2) continue;
       const mine = lodgement ? ps.some((x) => x.id === lodgement.lodgementId) : false;
       const after = !lodgement && ps.every((x) => x.to < from);
       if (!mine && !after) continue;
-      const g = groups.get(r.claimers) ?? { ps, ms: [] };
+      const held = heldNow.has(key);
+      const gk = `${r.claimers}#${String(n.count)}#${String(n.paybacks.length)}#${String(held)}`;
+      const g = groups.get(gk) ?? { ps, ms: [], n, held };
       g.ms.push(noteOf(r));
-      groups.set(r.claimers, g);
+      groups.set(gk, g);
     }
-    for (const { ps, ms } of groups.values()) {
+    for (const { ps, ms, n, held } of groups.values()) {
       const one = ms.length === 1;
-      const gst = dollars(ms.reduce((t, m) => t.plus(m.decreaseTax), new Decimal(0)));
+      const once = dollars(ms.reduce((t, m) => t.plus(m.decreaseTax), new Decimal(0)));
+      const diff = ms.reduce(
+        (t, m) => t.plus(countDifference(m.decreaseTax, n.count, held)),
+        new Decimal(0),
+      );
       const others = ps.filter((x) => x.id !== lodgement?.lodgementId);
       const by = lodgement
         ? `by the record of this BAS and of the BAS for ${others.map((x) => span(x.from, x.to)).join(' and ')}`
         : `by the records of the BASs for ${ps.map((x) => span(x.from, x.to)).join(' and ')}`;
+      const counts =
+        n.paybacks.length === 0
+          ? `claimed ${timesWord(n.claimers.length)}`
+          : `claimed ${timesWord(n.claimers.length)} and paid back ` +
+            `${timesWord(n.paybacks.length)} (by ${basNames(n.paybacks)}): ` +
+            `${timesWord(n.count)} in all, not once`;
+      // Re-review 4 T1/T2: only the next step; the count is taken again after it.
+      const remaining = n.count - 1 + (held ? 0 : 1);
       warn(
         'DECREASE_CLAIMED_TWICE',
         others[0] ?? null,
         ms,
         `${decreasesWord(ms.length)} with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} ` +
-          `(${listed(ms)}) ${one ? 'is' : 'are'} claimed twice: ${by}. GST is under-paid by ` +
-          `${gst} (a debit error). Revise one of the BASs with the ATO and record the revision ` +
-          `there, or pay back ${gst} on a later BAS${lodgement ? '' : ' such as this one'} where ` +
-          'the ATO allows (ask your registered tax or BAS agent whether a later BAS can carry it) ' +
-          "and record it with that BAS's record as a paid-back double claim. " +
+          `(${listed(ms)}) ${one ? 'is' : 'are'} ${counts}: ${by}. ${countGstSentence(diff)} ` +
+          `Next step: pay back ${once} (one claim${one ? '' : ' of each'}) on the next BAS you ` +
+          'lodge where the ATO allows (ask your registered tax or BAS agent whether a later BAS ' +
+          "can carry it) and record it with that BAS's record as a paid-back double claim, or " +
+          'revise one of the BASs with the ATO and record the revision there' +
+          (held
+            ? ''
+            : '; no adjustment note is held, so get it as well: no claim counts without it ' +
+              '(GST Act s 29-20(3))') +
+          (remaining > 1 ? ', then check here again. ' : '. ') +
           ps
             .map(
               (x) =>
@@ -2782,32 +2891,56 @@ export async function lodgedBasWarningsOf(
              ORDER BY e.entry_date, c.reference, d.source_type, d.source_id`.execute(trx)
         ).rows
       : [];
-    const times = (n: number) => `${String(n)} time${n === 1 || n === -1 ? '' : 's'}`;
-    const basList = (xs: readonly CountedBas[]) =>
-      xs.map((x) => `the BAS for ${span(x.from, x.to)} (lodged ${day(x.lodgedOn)})`).join(' and ');
+    const heldNow = await notesHeldOn(
+      trx,
+      companyId,
+      low.map(([key]) => key),
+      q.asAt,
+    );
+    const carriedHere = new Set(
+      lodgement ? [] : q.carriedIn.map((m) => `${m.sourceType}:${m.sourceId}`),
+    );
     for (const r of rows) {
-      const n = counts.get(`${r.source_type}:${r.source_id}`);
+      const key = `${r.source_type}:${r.source_id}`;
+      const n = counts.get(key);
       if (!n) continue;
       const all = [...n.claimers, ...n.paybacks];
       const mine = lodgement ? all.some((x) => x.lodgementId === lodgement.lodgementId) : false;
       const after = !lodgement && all.every((x) => x.to < from);
       if (!mine && !after) continue;
       const m = noteOf(r);
-      const gst = dollars(new Decimal(m.decreaseTax).times(1 - n.count));
+      const held = heldNow.has(key);
+      const c = n.claimers.length;
+      const p = n.paybacks.length;
+      // Re-review 4 u5: the fact in words, each BAS named once.
+      const fact =
+        c === 0
+          ? `is paid back ${timesWord(p)} and claimed by no record: paid back more often than ` +
+            `claimed. It is paid back by ${basNames(n.paybacks)}.`
+          : (p > c
+              ? `is claimed ${timesWord(c)} and paid back ${timesWord(p)}: paid back more often ` +
+                'than claimed.'
+              : `is claimed ${timesWord(c)} and paid back as often: in effect not claimed.`) +
+            ` It is claimed by ${basNames(n.claimers)}; it is paid back by ${basNames(n.paybacks)}.`;
+      // Re-review 4 T1/T2 (A13 R30d): only the next step; the count is taken again after it.
+      const remaining = 1 - n.count;
+      const next = !held
+        ? `Next step: get the adjustment note first: a decrease with GST over ` +
+          `$${ADJUSTMENT_NOTE_REQUIRED_OVER} cannot be claimed until the note is held (GST Act ` +
+          's 29-20(3)); it is on the waiting list. Then check here again.'
+        : (carriedHere.has(key)
+            ? 'Next step: this BAS already claims it: lodge it'
+            : `Next step: claim ${dollars(new Decimal(m.decreaseTax))} on the next BAS you lodge ` +
+              '(one claim: a BAS claims a decrease once; a credit error can be corrected in a ' +
+              'later BAS within the 4-year period of review) and record it there as claimed') +
+          (remaining > 1 ? ', then check here again.' : '.') +
+          " If a payback was not on the BAS as lodged, take it out of that BAS's record instead.";
       warn(
         'DECREASE_CLAIM_COUNT',
         null,
         [m],
-        `${decreasesWord(1)} with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} (${listed([m])}) is ` +
-          `claimed ${times(n.claimers.length)} and paid back ${times(n.paybacks.length)}: ` +
-          `${times(n.count)} in all, not once. ` +
-          (n.claimers.length
-            ? `It is claimed by ${basList(n.claimers)}; `
-            : 'No record claims it; ') +
-          `it is paid back by ${basList(n.paybacks)}. GST is over-paid by ${gst} (a credit error). ` +
-          "If a payback was not on the BAS as lodged, correct that BAS's record to take it out. " +
-          `If the records are right, claim ${gst} on a later BAS (a credit error can be corrected ` +
-          'in a later BAS within the 4-year period of review) and record it there as claimed.',
+        `${decreasesWord(1)} with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} (${listed([m])}) ` +
+          `${fact} ${countGstSentence(countDifference(m.decreaseTax, n.count, held))} ${next}`,
         all
           .filter((x) => x.lodgementId !== lodgement?.lodgementId)
           .map((x) => ({ from: x.from, to: x.to })),
@@ -2821,24 +2954,21 @@ export async function lodgedBasWarningsOf(
     // followed: the later revision recorded again (it is then effective), or this revision
     // recorded again as the latest the ATO holds (latestConfirmed).
     const history = q.snapshot?.history ?? [];
-    const head = history.at(-1);
     // Re-review 3 S2 (A13 R24b): a correction keeps the revision day and the answer of the
-    // version it corrects; only a new revision answers the question.
-    const answered = [...history].reverse().find((v) => v.origin !== 'correction');
-    const confirmed = answered?.origin === 'revision' && answered.latestConfirmed;
+    // version it corrects; only a new revision answers the question. Re-review 4 u4: an entered
+    // statement does not answer it either: the question is about the last revision.
+    const lastAt = history.findLastIndex((v) => v.origin === 'revision');
+    const head = lastAt < 0 ? undefined : history[lastAt];
+    const confirmed = head?.latestConfirmed === true;
     const latestEarlier = history
-      .slice(
-        0,
-        history.length - 1 - [...history].reverse().findIndex((v) => v.origin !== 'correction'),
-      )
+      .slice(0, Math.max(lastAt, 0))
       .filter((v) => v.origin === 'revision' && v.revisedOn !== null)
       .reduce<(typeof history)[number] | null>(
         (m, v) => (m === null || (v.revisedOn ?? '') > (m.revisedOn ?? '') ? v : m),
         null,
       );
     if (
-      (head?.origin === 'revision' || head?.origin === 'correction') &&
-      head.revisedOn &&
+      head?.revisedOn &&
       !confirmed &&
       latestEarlier?.revisedOn &&
       head.revisedOn < latestEarlier.revisedOn

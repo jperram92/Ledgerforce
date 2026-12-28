@@ -267,24 +267,38 @@ export async function lodgedBasCorrectionSources(
   // Re-review 3 S1: only open double claims are offered (claimed more than once, counting the
   // paybacks of other records); the API takes any claim and the count warns.
   const counts = await claimCountsOf(trx, companyId, q.lodgementId.toLowerCase());
+  // Re-review 4 u3 (DL-1840): and every payback the record being corrected holds, so the form
+  // shows what it sends back.
+  const own = await lodgedBasSnapshot(trx, { companyId, lodgementId: q.lodgementId.toLowerCase() });
   const out: CorrectionSource[] = [];
   for (const r of rows) {
     const snap = await lodgedBasSnapshot(trx, { companyId, lodgementId: r.id });
+    const held = (own?.corrections ?? []).flatMap((c) =>
+      c.kind === 'double_claim' && c.sourceLodgementId === r.id
+        ? [{ sourceType: c.sourceType, sourceId: c.sourceId, decreaseTax: c.amount }]
+        : [],
+    );
+    const open = (snap?.decreases ?? [])
+      .filter(
+        (d) =>
+          d.treatment !== 'excluded' &&
+          (counts.get(`${d.sourceType}:${d.sourceId}`)?.count ?? 1) >= 2,
+      )
+      .map((d) => ({
+        sourceType: d.sourceType,
+        sourceId: d.sourceId,
+        decreaseTax: d.decreaseTax,
+      }));
     out.push({
       lodgementId: r.id,
       from: r.from,
       to: r.to,
-      claimed: (snap?.decreases ?? [])
-        .filter(
-          (d) =>
-            d.treatment !== 'excluded' &&
-            (counts.get(`${d.sourceType}:${d.sourceId}`)?.count ?? 1) >= 2,
-        )
-        .map((d) => ({
-          sourceType: d.sourceType,
-          sourceId: d.sourceId,
-          decreaseTax: d.decreaseTax,
-        })),
+      claimed: [
+        ...open,
+        ...held.filter(
+          (h) => !open.some((o) => o.sourceType === h.sourceType && o.sourceId === h.sourceId),
+        ),
+      ],
     });
   }
   return out;

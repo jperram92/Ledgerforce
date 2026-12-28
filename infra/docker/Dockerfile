@@ -109,9 +109,9 @@ RUN apk add --no-cache postgresql17-client \
 USER node
 CMD ["node", "packages/db/src/cli/backup.ts", "--daily", "--dir", "/backups"]
 
-# nginx 1.30.7 (critical CVEs fixed over 1.30.6, DL-1240), from NGINX's public ECR repository (the
-# same image as Docker Hub's nginxinc/nginx-unprivileged; no Docker Hub pull limits).
-FROM public.ecr.aws/nginx/nginx-unprivileged:1.30.7-alpine@sha256:0c53a1f2890c3526bfd201440f0fd3970e5b78f80630f58284aad0d34b5ec7bd AS web
+# nginx 1.30.7 (critical CVEs fixed over 1.30.6, DL-1240), from the NGINX project's GitHub registry:
+# the same digest as its public ECR image, which often answers 429 to GitHub's runners (DL-1838).
+FROM ghcr.io/nginx/nginx-unprivileged:1.30.7-alpine@sha256:0c53a1f2890c3526bfd201440f0fd3970e5b78f80630f58284aad0d34b5ec7bd AS web
 COPY infra/docker/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 # curl (and libcurl) are not used at runtime: the healthcheck uses busybox wget. Packages with

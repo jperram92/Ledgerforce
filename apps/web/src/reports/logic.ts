@@ -201,8 +201,10 @@ const REFUSALS: Readonly<Record<string, string>> = {
   INVALID_FILTER: 'Check the account and other filters: choose them from the lists.',
   NO_TAX_SETTINGS:
     'There are no GST settings for the start of this period. Set the GST basis and BAS frequency in Settings first.',
+  // T-0499 (DL-1809, DL-1837): no save makes two bases (only a direct write can); LedgerForce
+  // prepares no BAS from the change on; the part before it can still be prepared.
   BASIS_CHANGED_IN_PERIOD:
-    'The GST basis changes inside these dates. Prepare each part of the period on its own basis.',
+    'The GST basis changes inside these dates. Prepare the part before the change on its own; from the change on, prepare the BAS with a registered tax or BAS agent.',
   INVALID_PERIOD: 'Check the dates: they must be real days, with From on or before To.',
   INVALID_LODGEMENT:
     'Check the lodgement day: it must be after the end of the period and not later than today.',
@@ -217,6 +219,9 @@ const SAY_WHY = new Set(['INVALID_STATEMENT', 'NOT_A_CANDIDATE', 'ALREADY_CLAIME
 
 export function reportMessage(error: unknown): string {
   if (error instanceof AdminApiError) {
+    // T-0499 (DL-1809): the API names the day the basis changed; its text is the explanation.
+    if (error.code === 'BASIS_CHANGED' && typeof error.body['message'] === 'string')
+      return error.body['message'];
     const known = REFUSALS[error.code];
     if (known) return known;
     const why = error.body['message'];

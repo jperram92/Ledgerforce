@@ -134,8 +134,9 @@ describe('SS-PLAT-495 migration 0118 on a database with stored renditions [T-047
   it('SS-PLAT-511 (upgrade) after the review migration, an upgraded row is reissued only after a review [T-0487]', async () => {
     const later = await migrateWith(DEFAULT_MIGRATIONS_DIR);
     expect(later[0]).toMatch(/^0119_/);
-    // T-0464: the lodgement statements (0122, after T-0487's 0119 and T-0496's 0120) follow it.
-    expect(later).toContainEqual(expect.stringMatching(/^0122_ar_bas_lodgement_statement/));
+    // T-0464: the lodgement statements (0123, after T-0487's 0119, T-0496's 0120 and T-0499's 0122)
+    // follow it.
+    expect(later).toContainEqual(expect.stringMatching(/^0123_ar_bas_lodgement_statement/));
     const content = Buffer.from(`%PDF-1.7\nv2 of ${DOCS[1] ?? ''}\n%%EOF`);
     await expect(
       tdb.admin.query(

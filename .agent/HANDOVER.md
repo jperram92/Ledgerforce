@@ -1,22 +1,51 @@
-# Handover: round 36, PR #21 waiting for GitHub (2026-12-27 05:35 UTC)
+# Handover: round 36, main at PR #22 (2026-12-28 01:45 UTC)
+
+## Codex continuation prompt
+> Resume from the repository, not the chat. Read AGENTS.md, run `bash scripts/agent/resume.sh`, then read this file, `Docs/process/release-conditions.md` and DL-1815 onwards in the decision log. Branch `claude/loving-lovelace-nozqpk`.
+>
+> **State**
+> - `main` = adbb10db (PR #22: T-0501, T-0460, T-0500, DL-1815). Every GitHub check passed on fffc55f1.
+> - On top for the next PR: nginx from ghcr.io (DL-1838), T-0499 (one GST basis per company, migration 0122, both reviews PASS), T-0523 (the full check runs the unit and db tests once: 26 instead of 44 minutes, DL-1841, DL-1842). Read GitHub's run, open the PR, wait for its own run too, then merge. A push cancels a running check.
+> - Every card stays `verifying`: gate 8 (Codex cross-review) is open for all.
+>
+> **In progress, each on its own branch**
+> - T-0464 entered BAS figures, `feat/T-0464-entered-bas`: accounting re-review 4 FAIL (T1, T2: the advice gives one step at a time, DL-1840), then re-review 5. Then T-0465, T-0503 (accounting PASS) and T-0475.
+> - T-0516 first company, `feat/T-0516-first-company`: security PASS; accounting review 1 FAIL (M1 the first BAS period, M2 the financial year), fixes under way; T-0528 follows.
+> - T-0508 PDF review leftovers, `fix/T-0508-pdf-review-leftovers`: security re-review FAIL (M-2, a first email blocked for good), DL-1843.
+> - T-0518 connect Salesforce, T-0519 the worker's inbound path: plans accepted, being built. T-0520 the whole journey after them.
+> - Not started: T-0529 (undo a posted mistake; nothing in the app can), T-0530 (finished functions the app never uses).
+> - Free ids: DL-1846, T-0531, RQ-0273, SS-PLAT-585, ADR-0153. Migrations: 0122 is the last merged, T-0464 takes 0123; an unmerged branch is renumbered at merge.
+>
+> **Next actions**
+> 1. The next PR as above.
+> 2. Review and merge the branches above.
+> 3. Owner: `legislation.gov.au` on the network allowlist or a registered agent's answer (T-0428, RQ-0257, 0264, 0266, 0267, 0269); a Stripe test account (T-0501); a Salesforce org (T-0520, T-0110, T-0111); the OK for a workflow change (T-0393).
+
+## Open questions for human
+None that block the build. Owner actions are listed in `Docs/process/release-conditions.md`.
+
+---
+
+# Previous handover — round 36, main at PR #21 (2026-12-27 12:35 UTC)
 
 ## Codex continuation prompt
 > Resume from the repository, not the chat. Read AGENTS.md, run `bash scripts/agent/resume.sh`, then read this file, `Docs/process/release-conditions.md` and DL-1786 onwards in the decision log. Branch `claude/loving-lovelace-nozqpk`.
 >
 > **State**
-> - `main` = cb6642be (PR #20). PR #21 is open with head 1a3b351b (T-0510, T-0496, T-0482): its branch checks passed; the full verify of the PR's own run was still going. Merge it only when that run passes, before pushing anything else to the branch (the PR head is the branch, and a push cancels the checks). Then merge `origin/main` into the branch and push.
-> - Merged on the working branch after 1a3b351b, not yet seen by GitHub: T-0501 (payment links in invoice emails, ADR-0147), the BAS browser-test wait (DL-1815), T-0460 (waiting adjustment notes), T-0500 (bank time zone, migration 0121, ADR-0148).
+> - `main` = 1c9df1b5 (PR #21: T-0510, T-0496, T-0482). Every GitHub check passed on 1a3b351b.
+> - Pushed on top for the next PR: T-0501 (payment links in invoice emails, ADR-0147), T-0460 (waiting adjustment notes), T-0500 (bank time zone, migration 0121, ADR-0148), the BAS browser-test wait (DL-1815). Read GitHub's run, open the PR, wait for its own run too, then merge. The full verify takes 31 to 41 of 45 minutes (T-0523): rerun the failed job if it is cut off. A push cancels a running check.
 > - Every card stays `verifying`: gate 8 (Codex cross-review) is open for all.
 >
 > **In progress, each on its own branch**
-> - T-0464 entered BAS figures, `feat/T-0464-entered-bas`: fixes from accounting re-review 2, then re-review 3. It does the eight merge checks on the T-0460 card and takes migration 0122. T-0465 (`feat/T-0465-lodged-period-changes`) follows.
-> - T-0499 one GST basis per company (DL-1809), `feat/T-0499-basis-change-refusal`: fixes from accounting review 3 (R1 to R3).
-> - T-0516 first company on a fresh install (DL-1818, release condition), `feat/T-0516-first-company`: research and plan first.
-> - T-0508 PDF review leftovers, `fix/T-0508-pdf-review-leftovers`: needs a security review. T-0475 lodged form in whole dollars, `feat/T-0475-lodged-form-labels`: RED tests done, code after T-0464. T-0503, `feat/T-0503-oldest-unrecorded-bas`.
-> - Free ids: DL-1826, T-0518, RQ-0271, SS-PLAT-578, ADR-0151. Migrations: 0121 is the last merged; an unmerged branch is renumbered at merge.
+> - T-0464 entered BAS figures, `feat/T-0464-entered-bas`: S1 to S3 of accounting re-review 3 (one general rule: every amount counts exactly once), then re-review 4. Migration 0122. T-0465 (0123) follows; T-0503 (accounting PASS) merges after it; T-0475 code after it.
+> - T-0499 one GST basis per company, `feat/T-0499-basis-change-refusal`: the migration refuses data with two bases (DL-1837), then re-review 5.
+> - T-0516 first company, `feat/T-0516-first-company`: being built (DL-1827); security and accounting reviews to come.
+> - T-0518 connect Salesforce, `feat/T-0518-salesforce-connection`: plan accepted, ADR-0151 next. T-0519 the worker's inbound path: plan next. T-0520 the whole journey.
+> - T-0508 PDF review leftovers, `fix/T-0508-pdf-review-leftovers`: security review 1 FAIL (M-1), fixes under way.
+> - Free ids: DL-1838, T-0524, RQ-0273, SS-PLAT-584, ADR-0153. Migrations: 0121 is the last merged; an unmerged branch is renumbered at merge.
 >
 > **Next actions**
-> 1. PR #21 as above; then push, read GitHub's run and open the next PR.
+> 1. The next PR as above.
 > 2. Review and merge the branches above.
 > 3. T-0428, RQ-0257, 0264, 0266, 0267 and 0269 need `legislation.gov.au` on the environment's network allowlist, or a registered agent's answer (owner). The Stripe test-mode checks of T-0501 need the owner's test account. T-0393 needs the owner's OK for a workflow change. T-0110 and T-0111 need a scratch org.
 

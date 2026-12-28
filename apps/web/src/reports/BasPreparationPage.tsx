@@ -333,6 +333,10 @@ const LODGED_TITLES: Record<LodgedBasWarning['code'], string> = {
   DECREASE_CLAIMED_TWICE: 'Claimed twice: GST under-paid',
   STATEMENT_LABELS_DIFFER: 'Check the labels entered as lodged',
   REVISIONS_OUT_OF_ORDER: 'Check the order of the revisions',
+  // T-0464 re-review 4 u2 (DL-1840).
+  DECREASE_CLAIM_COUNT: 'Not claimed exactly once: check the claim count',
+  LABEL_CORRECTION_UNCHECKED: 'A label correction LedgerForce cannot check',
+  STATEMENT_LABELS_INCOMPLETE: 'Enter 1A and 1B as lodged',
 };
 
 function ConfirmForm({
@@ -636,6 +640,16 @@ function CorrectionsFieldset({
                   }}
                 >
                   <option value="">Choose a decrease claimed twice</option>
+                  {/* Re-review 4 u3: a payback the row holds is always shown (it is sent). */}
+                  {r.decrease &&
+                  !(source?.claimed ?? []).some(
+                    (d) => `${d.source_type}:${d.source_id}` === r.decrease,
+                  ) ? (
+                    <option value={r.decrease}>
+                      A decrease paid back in this record, GST of $
+                      {r.amount.replace(/(\.\d\d)00$/, '$1')}
+                    </option>
+                  ) : null}
                   {(source?.claimed ?? []).map((d) => (
                     <option
                       key={`${d.source_type}:${d.source_id}`}
@@ -1132,7 +1146,10 @@ function LodgedWarning({
           <p>
             {w.code === 'PERIOD_OVERLAPS_LODGEMENT'
               ? 'Days of this BAS already in a recorded lodgement:'
-              : `${(w.periods ?? []).length === 1 ? 'Period' : 'Periods'} without a lodgement record:`}
+              : // Re-review 4: these name lodged BASs in the claim count, not unrecorded periods.
+                w.code === 'DECREASE_CLAIM_COUNT' || w.code === 'DECREASE_CLAIMED_TWICE'
+                ? `${(w.periods ?? []).length === 1 ? 'The other lodged BAS' : 'The other lodged BASs'} in the count:`
+                : `${(w.periods ?? []).length === 1 ? 'Period' : 'Periods'} without a lodgement record:`}
           </p>
           <ul>
             {(w.periods ?? []).map((p) => (

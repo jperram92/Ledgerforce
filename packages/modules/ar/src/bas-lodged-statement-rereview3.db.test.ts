@@ -99,12 +99,16 @@ describe('SS-PLAT-561: one count per decrease: claimed exactly once over all lod
       });
       expect(await shownOn(x, COUNT)).toEqual(['07', '08', '11']);
       const m = (await warningsOf(x, AUG, COUNT))[0]?.message ?? '';
-      expect(m).toMatch(/claimed 1 time and paid back 1 time: 0 times in all, not once/);
+      // Re-review 4 u5 (DL-1840): the count in words.
+      expect(m).toMatch(/claimed once and paid back as often: in effect not claimed/);
       expect(m).toMatch(/claimed by the BAS for July 2026 \(lodged 21 Aug 2026\)/);
       expect(m).toMatch(/paid back by the BAS for August 2026 \(lodged 21 Sep 2026\)/);
       expect(m).toMatch(/GST is over-paid by \$75\.01/);
-      expect(m).toMatch(/If a payback was not on the BAS as lodged, correct that BAS's record/);
-      expect(m).toMatch(/claim \$75\.01 on a later BAS/);
+      expect(m).toMatch(
+        /If a payback was not on the BAS as lodged, take it out of that BAS's record/,
+      );
+      // Re-review 4 (DL-1840): only the next step.
+      expect(m).toMatch(/Next step: claim \$75\.01 on the next BAS you lodge/);
       // Its first remedy: August's record corrected to take the payback out.
       await restate(x, a, {
         kind: 'correction',
@@ -158,7 +162,7 @@ describe('SS-PLAT-561: one count per decrease: claimed exactly once over all lod
       });
       expect(await shownOn(x, COUNT)).toEqual(['07', '08', '09', '10', '11']);
       const m = (await warningsOf(x, OCT, COUNT))[0]?.message ?? '';
-      expect(m).toMatch(/claimed 2 times and paid back 2 times: 0 times in all/);
+      expect(m).toMatch(/claimed twice and paid back as often: in effect not claimed/);
       expect(m.indexOf('July 2026')).toBeLessThan(m.indexOf('August 2026'));
       expect(m.indexOf('September 2026')).toBeLessThan(m.indexOf('October 2026'));
       expect(m).toMatch(/over-paid by \$75\.01/);

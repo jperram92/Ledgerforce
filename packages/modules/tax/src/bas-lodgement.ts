@@ -24,11 +24,17 @@ import { sql, type Transaction } from 'kysely';
 import { basInputs } from './bas.ts';
 import { basisForPeriod, checkBasPeriod } from './bas-preparation.ts';
 import { BasPreparationError } from './bas-presentation.ts';
+import { basisChangedMessage } from './tax-settings.ts';
 
 type Trx = Transaction<Database>;
 
 export type BasLodgementErrorCode =
-  'INVALID_LODGEMENT' | 'ALREADY_LODGED' | 'PERIOD_OVERLAPS_LODGEMENT';
+  | 'INVALID_LODGEMENT'
+  | 'ALREADY_LODGED'
+  | 'PERIOD_OVERLAPS_LODGEMENT'
+  // T-0499 (DL-1786, DL-1809, DL-1837): the settings change the GST basis on or before the period's
+  // end (only a direct write can; a defence).
+  | 'BASIS_CHANGED';
 
 export class BasLodgementError extends DomainError {
   declare readonly code: BasLodgementErrorCode;
@@ -183,6 +189,13 @@ export async function recordBasLodgement(trx: Trx, c: RecordBasLodgement): Promi
       `${c.from}..${c.to} overlaps the lodged BAS period ${other.period_from}..${other.period_to}`,
     );
   }
+  const changed = (
+    await sql<{ d: string | null }>`
+      SELECT to_char(app.tax_basis_changed_on(${companyId}::uuid, ${c.to}::date), 'YYYY-MM-DD') AS d`.execute(
+      trx,
+    )
+  ).rows[0];
+  if (changed?.d) fail('BASIS_CHANGED', basisChangedMessage('recorded', changed.d));
   const inserted = await sql<{ id: string }>`
     INSERT INTO app.bas_lodgement (company_id, period_from, period_to, lodged_on, reference, recorded_by)
     VALUES (${companyId}::uuid, ${c.from}::date, ${c.to}::date, ${c.lodgedOn}::date,
