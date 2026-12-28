@@ -786,7 +786,8 @@ test.describe('T-0508 security review 1', () => {
       await open(page, `/sales/invoices/${HELD}`, width);
       const held = page.getByRole('region', { name: 'Held invoice email' });
       await expect(held).toContainText(
-        'The invoice email was not sent because the customer’s Billing contacts changed after the PDF was checked.',
+        // Security review 2 (DL-1843): it also waits when nobody approved its recipients yet.
+        'The invoice email was not sent: since the PDF was checked, a person must confirm whom it goes to, because the customer’s Billing contacts changed or nobody has approved them yet.',
       );
       await held.getByRole('button', { name: 'Check whom it goes to' }).click();
       await expect(held).toContainText(NEW_TO);

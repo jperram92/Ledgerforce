@@ -173,7 +173,17 @@ export function invoicePdfHandler(deps: {
       // A review's request (T-0487) carries the review and whom its person approved the held email
       // going to; the email handler checks the recipients at the send (T-0508 R-3, DL-1801). The
       // route builder carries them forward (security review 1 M-1, DL-1835).
-      const route = invoiceEmailRouteOf(event.payload);
+      const received = invoiceEmailRouteOf(event.payload);
+      // A review's request queued by T-0487 code carries no approved recipients: the email event
+      // goes on without the review, and the email handler holds it for a person to confirm whom it
+      // goes to (security review 2 L-b, DL-1843). The builder still refuses a review without them.
+      const route =
+        received &&
+        received.reviewId !== null &&
+        received.recipientsSha256 === null &&
+        purpose !== PDF_PURPOSE_REISSUE_ONLY
+          ? { ...received, reviewId: null }
+          : received;
       await deps.outbox.publish(trx, {
         companyId,
         topic: INVOICE_PDF_STORED,

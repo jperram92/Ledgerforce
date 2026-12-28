@@ -3,7 +3,10 @@
  * of the new recipients (T-0508 security review 1 L-3, L-4, DL-1835).
  *
  * The email handler sends a reviewed email only to the recipients the review approved; when they
- * changed it fails with RECIPIENT_CHANGED (permanent, a Sync issue naming them masked). A retry of
+ * changed it fails with RECIPIENT_CHANGED (permanent, a Sync issue naming them masked), and so does
+ * an event without approved recipients after a reissue review (security review 2 M-2, DL-1843).
+ * A NO_RECIPIENT failure after a reissue review is shown too: with no contact the page says to add
+ * one, and once one exists it asks for the confirmation without a retry of the issue (L-c). A retry of
  * that issue only checks again. A person with the PDF review permission (and its step-up) sees the
  * held email and its new recipients in full on the invoice's PDF page and confirms them there. The
  * page offers this while the latest failure of the invoice email is RECIPIENT_CHANGED and its issue
@@ -26,6 +29,7 @@ type Trx = Transaction<Database>;
 
 const INVOICE_EMAIL_HANDLER = 'email.invoice_posted';
 const RECIPIENT_CHANGED = 'RECIPIENT_CHANGED';
+const NO_RECIPIENT = 'NO_RECIPIENT';
 
 /** What the PDF page shows of a held email whose recipients changed (see the file comment). */
 export interface HeldRecipientChange {
@@ -70,8 +74,19 @@ async function latestRecipientChange(
      ORDER BY si.last_failed_at DESC, si.id DESC
      LIMIT 1`.execute(trx);
   const r = rows[0];
-  if (!r || r.error_code !== RECIPIENT_CHANGED || (r.status !== 'open' && r.status !== 'ignored')) {
-    return null;
+  if (!r || (r.status !== 'open' && r.status !== 'ignored')) return null;
+  if (r.error_code !== RECIPIENT_CHANGED) {
+    // NO_RECIPIENT after a reissue review: the email waits for a contact and then for a person
+    // to confirm it; the page offers it as soon as a contact exists, without a retry (L-c).
+    if (r.error_code !== NO_RECIPIENT) return null;
+    const reviewed = await trx
+      .selectFrom('app.document_rendition_review')
+      .select('id')
+      .where('company_id', '=', companyId)
+      .where('document_id', '=', invoiceId)
+      .where('outcome', '=', 'reissue')
+      .executeTakeFirst();
+    if (!reviewed) return null;
   }
   // A confirmation published after this failure handles it; its own failure is a later issue.
   const { rows: confirmed } = await sql<{ n: number }>`

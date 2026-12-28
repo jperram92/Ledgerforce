@@ -1,0 +1,86 @@
+
+Running 3 tests using 2 workers
+
+  ✓  1 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:826:3 › T-0508 security review 1 › SS-PLAT-571: without the review permission the page says who can confirm and offers nothing to press [T-0508 security review 1 L-4] (4.5s)
+  ✘  2 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:781:5 › T-0508 security review 1 › SS-PLAT-571: the held email's new recipients are shown in full to the Approver and confirmed on the invoice page; a change in between shows the newer ones @ 1440 [T-0508 security review 1 L-3] (8.6s)
+  ✘  3 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:781:5 › T-0508 security review 1 › SS-PLAT-571: the held email's new recipients are shown in full to the Approver and confirmed on the invoice page; a change in between shows the newer ones @ 390 [T-0508 security review 1 L-3] (7.1s)
+
+
+  1) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:781:5 › T-0508 security review 1 › SS-PLAT-571: the held email's new recipients are shown in full to the Approver and confirmed on the invoice page; a change in between shows the newer ones @ 1440 [T-0508 security review 1 L-3] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Held invoice email' })
+    Expected substring: "The invoice email was not sent: since the PDF was checked, a person must confirm whom it goes to, because the customer’s Billing contacts changed or nobody has approved them yet."
+    Received string:    "Held invoice emailThe invoice email was not sent because the customer’s Billing contacts changed after the PDF was checked. Check whom it would go to now and send it from here. This needs a fresh sign-in.Check whom it goes to"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Held invoice email' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Held invoice email' })
+        14 × locator resolved to <section class="admin-block" aria-labelledby="_r_7_">…</section>
+           - unexpected value "Held invoice emailThe invoice email was not sent because the customer’s Billing contacts changed after the PDF was checked. Check whom it would go to now and send it from here. This needs a fresh sign-in.Check whom it goes to"
+
+
+      786 |       await open(page, `/sales/invoices/${HELD}`, width);
+      787 |       const held = page.getByRole('region', { name: 'Held invoice email' });
+    > 788 |       await expect(held).toContainText(
+          |                          ^
+      789 |         // Security review 2 (DL-1843): it also waits when nobody approved its recipients yet.
+      790 |         'The invoice email was not sent: since the PDF was checked, a person must confirm whom it goes to, because the customer’s Billing contacts changed or nobody has approved them yet.',
+      791 |       );
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:788:26
+
+    Error Context: test-results/web-invoice-pdf-versions-T-62130-0508-security-review-1-L-3--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-T-62130-0508-security-review-1-L-3--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-T-62130-0508-security-review-1-L-3--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-T-62130-0508-security-review-1-L-3--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:781:5 › T-0508 security review 1 › SS-PLAT-571: the held email's new recipients are shown in full to the Approver and confirmed on the invoice page; a change in between shows the newer ones @ 390 [T-0508 security review 1 L-3] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Held invoice email' })
+    Expected substring: "The invoice email was not sent: since the PDF was checked, a person must confirm whom it goes to, because the customer’s Billing contacts changed or nobody has approved them yet."
+    Received string:    "Held invoice emailThe invoice email was not sent because the customer’s Billing contacts changed after the PDF was checked. Check whom it would go to now and send it from here. This needs a fresh sign-in.Check whom it goes to"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Held invoice email' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Held invoice email' })
+        14 × locator resolved to <section class="admin-block" aria-labelledby="_r_7_">…</section>
+           - unexpected value "Held invoice emailThe invoice email was not sent because the customer’s Billing contacts changed after the PDF was checked. Check whom it would go to now and send it from here. This needs a fresh sign-in.Check whom it goes to"
+
+
+      786 |       await open(page, `/sales/invoices/${HELD}`, width);
+      787 |       const held = page.getByRole('region', { name: 'Held invoice email' });
+    > 788 |       await expect(held).toContainText(
+          |                          ^
+      789 |         // Security review 2 (DL-1843): it also waits when nobody approved its recipients yet.
+      790 |         'The invoice email was not sent: since the PDF was checked, a person must confirm whom it goes to, because the customer’s Billing contacts changed or nobody has approved them yet.',
+      791 |       );
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:788:26
+
+    Error Context: test-results/web-invoice-pdf-versions-T-1ebf4-0508-security-review-1-L-3--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-T-1ebf4-0508-security-review-1-L-3--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-T-1ebf4-0508-security-review-1-L-3--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-T-1ebf4-0508-security-review-1-L-3--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:781:5 › T-0508 security review 1 › SS-PLAT-571: the held email's new recipients are shown in full to the Approver and confirmed on the invoice page; a change in between shows the newer ones @ 1440 [T-0508 security review 1 L-3] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:781:5 › T-0508 security review 1 › SS-PLAT-571: the held email's new recipients are shown in full to the Approver and confirmed on the invoice page; a change in between shows the newer ones @ 390 [T-0508 security review 1 L-3] 
+  1 passed (20.0s)

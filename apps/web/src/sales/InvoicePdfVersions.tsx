@@ -26,7 +26,9 @@
  * (L-2). "Held invoice email": when the email a review decided to send was not sent because the
  * customer's Billing contacts changed, the page says so, also after its Sync issue was ignored, and
  * a person with the review permission sees the new recipients after a fresh sign-in and confirms
- * them here (L-3, L-4). A retry in the Sync issues inbox only checks again.
+ * them here (L-3, L-4). A retry in the Sync issues inbox only checks again. Security review 2
+ * (DL-1843): the same panel holds an email that nobody approved recipients for after the review, and
+ * one that failed for want of a contact (it says to add one, then asks without a retry).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -239,8 +241,8 @@ function HeldEmail({
     <section className="admin-block" aria-labelledby={headingId}>
       <h2 id={headingId}>Held invoice email</h2>
       <p className="admin-note" hidden={sent}>
-        The invoice email was not sent because the customer’s Billing contacts changed after the PDF
-        was checked.
+        The invoice email was not sent: since the PDF was checked, a person must confirm whom it
+        goes to, because the customer’s Billing contacts changed or nobody has approved them yet.
         {canReview
           ? ' Check whom it would go to now and send it from here. This needs a fresh sign-in.'
           : ' An Owner, Finance Admin or Approver must check whom it goes to and send it from this page.'}

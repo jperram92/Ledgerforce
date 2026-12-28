@@ -110,10 +110,16 @@ export const INVOICE_POSTED_TOPIC = 'ar.invoice.posted';
 
 export class EmailError extends Error {
   readonly code: 'NO_RECIPIENT' | 'INVALID_EVENT';
+  /**
+   * As the outbox records it (`describeFailure` reads `errorCode`): the PDF page offers a held
+   * email that failed NO_RECIPIENT after a review (T-0508 security review 2 L-c, DL-1843).
+   */
+  readonly errorCode: 'NO_RECIPIENT' | 'INVALID_EVENT';
   constructor(code: 'NO_RECIPIENT' | 'INVALID_EVENT', message: string) {
     super(message);
     this.name = 'EmailError';
     this.code = code;
+    this.errorCode = code;
   }
 }
 
@@ -125,45 +131,42 @@ export class EmailError extends Error {
  * characters) always keeps it (L-5); it names up to five recipients per list, masked, and how many
  * more there are; a retry of the issue only checks again, and a person with the PDF review
  * permission confirms the new recipients on the invoice's PDF page (L-4).
+ *
+ * Security review 2 (DL-1843, M-2): `not_approved` is the same wait for an invoice email event that
+ * carries no approved recipients, of an invoice whose PDF a person reviewed and decided to issue
+ * again (the first email still queued or failed during the review, the older held request, an
+ * event queued by T-0487 code). It is never sent to recipients nobody approved after the review,
+ * and never refused for good: the PDF page shows it and sends it once a person confirms.
  */
 export class InvoiceRecipientChangedError extends Error {
   readonly code = 'RECIPIENT_CHANGED';
   /** As the outbox records it (`describeFailure` reads `errorCode`). */
   readonly errorCode = 'RECIPIENT_CHANGED';
   readonly retryable = false;
-  constructor(invoiceId: string, to: readonly string[], cc: readonly string[], digest: string) {
+  constructor(
+    invoiceId: string,
+    to: readonly string[],
+    cc: readonly string[],
+    digest: string,
+    reason: 'changed' | 'not_approved' = 'changed',
+  ) {
     const list = (xs: readonly string[]) =>
       xs.slice(0, 5).map(maskEmailAddress).join(', ') +
       (xs.length > 5 ? ` and ${String(xs.length - 5)} more` : '');
+    const what =
+      reason === 'changed'
+        ? `the customer's Billing contacts of invoice ${invoiceId} changed after the PDF review ` +
+          `decided to send the held invoice email, so nothing was sent. It would now go to `
+        : `a person reviewed the PDF of invoice ${invoiceId} and decided to issue it again; whom ` +
+          `this invoice email goes to is not yet approved since, so nothing was sent. It would go to `;
     super(
-      `check ${digest.slice(0, 16)}: the customer's Billing contacts of invoice ${invoiceId} ` +
-        `changed after the PDF review decided to send the held invoice email, so nothing was sent. ` +
-        `It would now go to ${list(to)}` +
+      `check ${digest.slice(0, 16)}: ${what}${list(to)}` +
         (cc.length > 0 ? `, with a copy to ${list(cc)}` : '') +
-        `. A person with the PDF review permission confirms the new recipients on the invoice's ` +
-        `PDF page; retrying this issue only checks again.`,
+        `. A person with the PDF review permission confirms the ` +
+        (reason === 'changed' ? 'new ' : '') +
+        `recipients on the invoice's PDF page; retrying this issue only checks again.`,
     );
     this.name = 'InvoiceRecipientChangedError';
-  }
-}
-
-/**
- * An invoice email event without approved recipients, for an invoice whose PDF a person reviewed
- * and decided to issue again (T-0508 security review 1 L-1, DL-1835): the older held request
- * (retried after the review ignored its issue), or a reviewed request that lost its recipients. Never
- * sent: the review's own request decides where the email goes. Permanent.
- */
-export class InvoiceEmailSupersededError extends Error {
-  readonly code = 'SUPERSEDED_BY_REVIEW';
-  readonly errorCode = 'SUPERSEDED_BY_REVIEW';
-  readonly retryable = false;
-  constructor(invoiceId: string) {
-    super(
-      `invoice ${invoiceId}: a person reviewed this invoice's PDF and decided to issue it again, so ` +
-        `this email request, which carries no approved recipients, is not sent. The review sends ` +
-        `the held email; open the invoice's PDF page to see whether it waits for anything.`,
-    );
-    this.name = 'InvoiceEmailSupersededError';
   }
 }
 
@@ -583,14 +586,21 @@ function invoiceEmail(
       }
       // A held email a person's PDF review decided to send goes only to the recipients they
       // approved or confirmed on the PDF page (T-0508 R-3, DL-1801; security review 1, DL-1835).
-      // An event without them is never sent once a review decided to issue the invoice again (L-1).
+      // An event without them, once a review decided to issue the invoice again, waits for a
+      // person to confirm whom it goes to on the PDF page (security review 2 M-2, DL-1843).
       if (received.recipientsSha256 !== null) {
         const digest = invoiceRecipientsDigest(recipients);
         if (digest !== received.recipientsSha256) {
           throw new InvoiceRecipientChangedError(invoiceId, recipients.to, recipients.cc, digest);
         }
       } else if (await reviewedForReissue(trx, companyId, invoiceId)) {
-        throw new InvoiceEmailSupersededError(invoiceId);
+        throw new InvoiceRecipientChangedError(
+          invoiceId,
+          recipients.to,
+          recipients.cc,
+          invoiceRecipientsDigest(recipients),
+          'not_approved',
+        );
       }
       // Every event this delivery publishes carries the recipients just checked (M-1).
       const route: InvoiceEmailRoute = received;

@@ -31,4 +31,21 @@ describe('SS-PLAT-571 the changed-recipient issue covers every recipient [T-0508
     expect(stored.length).toBeLessThanOrEqual(1000);
     expect(stored.startsWith('check 0123456789abcdef: ')).toBe(true);
   });
+
+  it('SS-PLAT-571 not yet approved (security review 2 M-2): same code and check reference, worded for an email nobody approved since the review', () => {
+    const e = new InvoiceRecipientChangedError(
+      'inv-1',
+      [addr('ap', 'acme.example')],
+      [],
+      'a'.repeat(64),
+      'not_approved',
+    );
+    expect(e).toMatchObject({ code: 'RECIPIENT_CHANGED', errorCode: 'RECIPIENT_CHANGED' });
+    expect(e.retryable).toBe(false);
+    expect(e.message).toMatch(/^check a{16}: /);
+    expect(e.message).toContain('not yet approved');
+    expect(e.message).toContain('a•••@acme.example');
+    expect(e.message).not.toContain('changed after');
+    expect(e.message).toContain('PDF page');
+  });
 });
