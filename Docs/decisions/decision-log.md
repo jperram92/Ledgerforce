@@ -9666,3 +9666,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-1848's search counted an API route as "the app". The accounting check of T-0534 found that no page records a receipt; comparing every write route with the calls of the web app then found the supplier side. Scenarios were marked green on module and API tests. For unmatched payments the app cannot know whether GST is due (deposit, overpayment, security deposit), so it asks instead of posting.
 - Alternatives: leaving these to the API in the first release (a business owner cannot use it); posting GST on every unmatched receipt (wrong for overpayments and security deposits).
 - ADR: none (scope inside the design, delegated by DL-0691) · Status: accepted
+
+### DL-1858 — The temp guard accepts the empty lock file Testcontainers leaves (T-0358)
+- Date: 2026-12-28 · By: claude · Task: T-0358 · Category: tooling
+- Decision: `testcontainers-node-<uid>.lock` joins the guard's list of tool leftovers. Only that exact file name: the lock itself (`….lock.lock`), any other Testcontainers name and every folder of our own tests still fail the run.
+- Why: GitHub's browser run on a3516f20 passed all 490 tests and then failed on this file. T-0464 brought the first Playwright specs that start a real database, so on GitHub they start Testcontainers, whose `withFileLock` (12.2.1, build/common/file-lock.js) writes the file into os.tmpdir() and never removes it. No test creates it, and the guard removes it with the run folder.
+- Alternatives: removing the file in the specs (another container start may be using it); running those specs without a database (they exist to test the real API).
+- ADR: none · Status: accepted
