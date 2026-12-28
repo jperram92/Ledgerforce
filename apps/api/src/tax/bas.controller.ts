@@ -20,13 +20,36 @@
  *   accepted with warnings, never refused. The preparation adds `snapshot`,
  *   `confirmation_candidates` and `lodged_bas_warnings`; since T-0460 (DL-1791) `waiting_for_notes`
  *   (earlier decreases still waiting for an adjustment note, with their period, `party_name` and
- *   `claimed_now_in` {from, to} or null), its total and `waiting_notice` (cash basis).
+ *   `claimed_now_in` {from, to} or null, `carry` automatic or by_hand, re-review 5 v1), its total and `waiting_notice` (cash basis).
  * - `POST /tax/bas/lodgements/:id/confirmation {company_id, claimed: [{source_type, source_id}]}`
  *   (tax.bas.prepare, Idempotency-Key, audited; T-0457, DL-1636): `confirmLodgedBasDecreases` for a
  *   lodgement recorded without a snapshot. 201 when stored; 200 with `replayed` when the same
  *   confirmation (as a set of decreases) is already stored, decided under the lodgement lock
  *   (security review L2, DL-1667); ALREADY_CONFIRMED (a different one) and ALREADY_CLAIMED 409;
  *   NOT_A_CANDIDATE 422; unknown lodgement 404; a source_type outside the four sources 400.
+ * - `POST /tax/bas/lodgements/:id/statements {company_id, kind, reason, lodged_on?, revised_on?,
+ *   labels?, claimed: [{source_type, source_id}]}` (tax.bas.prepare, Idempotency-Key, audited;
+ *   T-0464, ADR-0140 A10, DL-1739): `recordLodgedBasStatement` stores a new version of the record
+ *   (entered, revision or correction) that supersedes the previous one. 201 when stored; 200 with
+ *   `replayed` when the same statement is the effective record already; INVALID_STATEMENT and
+ *   NOT_A_CANDIDATE 422; unknown lodgement 404; a malformed body 400. The
+ *   preparation of a lodged BAS adds `statement_candidates`, and `snapshot` adds `version`,
+ *   `lodged_on`, `revised_on`, `reason` and `history`.
+ *   Accounting review 1 (ADR-0140 A11, DL-1783..DL-1785): `labels` are as presented on the BAS
+ *   (the 14 labels of the page, G7 and G18 included; whole dollars or cents; never negative), and
+ *   only those sent are stored; `checked: [{source_type, source_id}]` lists the decreases the
+ *   preparer answered for; a revision needs `lodged_with_ato: true` and may carry `ato_reference`.
+ *   A decrease another BAS claims may be claimed (a recorded double claim warns on both BASs), so
+ *   statements have no ALREADY_CLAIMED. `snapshot` adds `label_form`, `presented_labels`,
+ *   `lodged_with_ato`, `ato_reference`, `checked` per decrease, and labels per version in
+ *   `history`. The audit entry carries the labels, the claims and the answers.
+ *   Re-review 2 (ADR-0140 A13, DL-1807): `corrections: [{kind: 'labels', source_lodgement_id,
+ *   amount} | {kind: 'double_claim', source_lodgement_id, source_type, source_id, amount}]` (GST
+ *   of an earlier lodged BAS this BAS reported: signed for labels, positive is more GST; a double
+ *   claim paid back with its GST) and, for a revision, `latest_confirmed`. `snapshot` and the
+ *   audit entry add `corrections` and `latest_confirmed` (and history `latest_confirmed`). The
+ *   preparation of a lodged BAS adds `correction_sources`: the earlier lodged BASs (latest
+ *   first) with the decreases each record claims.
  *
  * Money in responses is a decimal string ("100.0000").
  */
@@ -47,7 +70,11 @@ import {
 } from '@nestjs/common';
 import {
   confirmLodgedBasDecreases,
+  lodgedBasStatementCandidates,
+  lodgedBasCorrectionSources,
   LodgedBasError,
+  recordLodgedBasStatement,
+  type CorrectionInput,
   prepareSingleSupplyBas,
   recordLodgedBas,
   type LodgedBasSnapshot,
@@ -86,7 +113,7 @@ const refusal = (e: unknown): never => {
   if (e instanceof LodgedBasError) {
     if (e.code === 'UNKNOWN_LODGEMENT')
       throw new NotFoundException({ error: e.code, message: e.message });
-    if (e.code === 'NOT_A_CANDIDATE')
+    if (e.code === 'NOT_A_CANDIDATE' || e.code === 'INVALID_STATEMENT')
       throw new UnprocessableEntityException({ error: e.code, message: e.message });
     throw new ConflictException({ error: e.code, message: e.message });
   }
@@ -133,11 +160,32 @@ const SOURCE_TYPES: readonly string[] = [
   'single_supply_variation',
 ];
 
+const correctionView = (c: LodgedBasSnapshot['corrections'][number]) =>
+  c.kind === 'labels'
+    ? { kind: c.kind, source_lodgement_id: c.sourceLodgementId, amount: c.amount }
+    : c.kind === 'double_claim'
+      ? {
+          kind: c.kind,
+          source_lodgement_id: c.sourceLodgementId,
+          source_type: c.sourceType,
+          source_id: c.sourceId,
+          amount: c.amount,
+        }
+      : { kind: c.kind, source_lodgement_id: c.sourceLodgementId, source_id: c.sourceId };
+
 const snapshotView = (s: LodgedBasSnapshot) => ({
   snapshot_id: s.snapshotId,
   lodgement_id: s.lodgementId,
   origin: s.origin,
   labels: s.labels,
+  // T-0464 review 1 (ADR-0140 A11): how the labels are stored, and as presented on the BAS.
+  label_form: s.labelForm,
+  presented_labels: s.presentedLabels,
+  lodged_with_ato: s.lodgedWithAto,
+  ato_reference: s.atoReference,
+  // T-0464 re-review 2 (ADR-0140 A13): corrections of earlier BASs; revision confirmed latest.
+  latest_confirmed: s.latestConfirmed,
+  corrections: s.corrections.map(correctionView),
   decreases: s.decreases.map((d) => ({
     source_type: d.sourceType,
     source_id: d.sourceId,
@@ -145,10 +193,33 @@ const snapshotView = (s: LodgedBasSnapshot) => ({
     treatment: d.treatment,
     decrease_net: d.decreaseNet,
     decrease_tax: d.decreaseTax,
+    checked: d.checked,
   })),
   recorded_by: s.recordedBy,
   recorded_at: s.recordedAt,
   recorded_on: s.recordedOn,
+  // T-0464 (ADR-0140 A10): the version of the record and every version.
+  version: s.version,
+  lodged_on: s.lodgedOn,
+  revised_on: s.revisedOn,
+  reason: s.reason,
+  history: s.history.map((h) => ({
+    version: h.version,
+    origin: h.origin,
+    lodged_on: h.lodgedOn,
+    revised_on: h.revisedOn,
+    reason: h.reason,
+    recorded_by: h.recordedBy,
+    recorded_at: h.recordedAt,
+    recorded_on: h.recordedOn,
+    superseded: h.superseded,
+    labels: h.labels,
+    label_form: h.labelForm,
+    presented_labels: h.presentedLabels,
+    lodged_with_ato: h.lodgedWithAto,
+    ato_reference: h.atoReference,
+    latest_confirmed: h.latestConfirmed,
+  })),
 });
 
 const lodgedWarningView = (w: LodgedBasWarning) => ({
@@ -213,6 +284,8 @@ function preparationView(p: SingleSupplyBasPreparation) {
       ...decreaseView(m),
       kind: m.kind,
       held_at_lodgement: m.heldAtLodgement,
+      // T-0464 review 1 B2: another lodged BAS's record claims it, so this BAS leaves it out.
+      claimed_in: m.claimedIn ? { from: m.claimedIn.from, to: m.claimedIn.to } : null,
     })),
     lodged_bas_warnings: p.lodgedBasWarnings.map(lodgedWarningView),
     // T-0460 (RQ-0267, DL-1791): earlier decreases still waiting for their adjustment note.
@@ -227,6 +300,8 @@ function preparationView(p: SingleSupplyBasPreparation) {
       // T-0460 review 1 m3, m1 (DL-1817): the customer, and the record that claims it now.
       party_name: m.partyName,
       claimed_now_in: m.claimedNowIn,
+      // T-0464 re-review 5 v1 (DL-1847): carried in by LedgerForce, or claimed by hand.
+      carry: m.carry,
     })),
     waiting_for_notes_total: totalsView(p.waitingForNotesTotal),
     waiting_notice: p.waitingNotice,
@@ -287,7 +362,40 @@ export class BasController {
       to,
       ...(asAt === undefined ? {} : { asAt }),
     }).catch(refusal);
-    return preparationView(p);
+    // T-0464: what a lodgement statement can list, for a lodged BAS.
+    const statementCandidates = p.lodgement
+      ? await lodgedBasStatementCandidates(trx, { companyId, lodgementId: p.lodgement.lodgementId })
+      : [];
+    // Re-review 2: the earlier lodged BASs a statement can correct.
+    const correctionSources = p.lodgement
+      ? await lodgedBasCorrectionSources(trx, { companyId, lodgementId: p.lodgement.lodgementId })
+      : [];
+    return {
+      ...preparationView(p),
+      correction_sources: correctionSources.map((c) => ({
+        lodgement_id: c.lodgementId,
+        from: c.from,
+        to: c.to,
+        claimed: c.claimed.map((d) => ({
+          source_type: d.sourceType,
+          source_id: d.sourceId,
+          decrease_tax: d.decreaseTax,
+        })),
+      })),
+      statement_candidates: statementCandidates.map((m) => ({
+        source_type: m.sourceType,
+        source_id: m.sourceId,
+        contract_id: m.contractId,
+        reference: m.reference,
+        entry_id: m.entryId,
+        entry_date: m.entryDate,
+        decrease_net: m.decreaseNet,
+        decrease_tax: m.decreaseTax,
+        own_period: m.ownPeriod,
+        adjustment_note_no: m.adjustmentNoteNo,
+        shares_reference_and_date: m.sharesReferenceAndDate,
+      })),
+    };
   }
 
   @Post('lodgements')
@@ -382,6 +490,152 @@ export class BasController {
         claimed: [
           ...new Map(claimed.map((c) => [`${c.sourceType}:${c.sourceId}`, c])).values(),
         ].map((c) => ({ source_type: c.sourceType, source_id: c.sourceId })),
+      },
+    });
+    return { ...snapshotView(s), replayed: false };
+  }
+
+  @Post('lodgements/:id/statements')
+  @HttpCode(201)
+  @RequirePermission('tax.bas.prepare')
+  async statement(
+    @Res({ passthrough: true }) res: Response,
+    @Headers('idempotency-key') key: string | undefined,
+    @Param('id') idIn: unknown,
+    @Body() body: unknown,
+  ) {
+    requireKey(key);
+    const b = bodyOf(body);
+    const companyId = uuid(b['company_id'], 'company_id');
+    const lodgementId = uuid(idIn, 'id');
+    const kind = b['kind'];
+    if (kind !== 'entered' && kind !== 'revision' && kind !== 'correction')
+      bad('kind must be entered, revision or correction', 'INVALID_STATEMENT');
+    const reason = b['reason'];
+    if (typeof reason !== 'string') bad('reason must be text', 'INVALID_STATEMENT');
+    const optionalDay = (name: string) =>
+      b[name] === undefined || b[name] === null
+        ? undefined
+        : dateOf(b[name], name, 'INVALID_STATEMENT');
+    const lodgedOn = optionalDay('lodged_on');
+    const revisedOn = optionalDay('revised_on');
+    const labelsIn = b['labels'];
+    let labels: Record<string, string> | undefined;
+    if (labelsIn !== undefined && labelsIn !== null) {
+      if (typeof labelsIn !== 'object' || Array.isArray(labelsIn))
+        bad('labels must be an object of label amounts', 'INVALID_STATEMENT');
+      labels = {};
+      for (const [k, v] of Object.entries(labelsIn as Record<string, unknown>)) {
+        if (typeof v !== 'string')
+          bad('label amounts must be decimal strings', 'INVALID_STATEMENT');
+        labels[k] = v as string;
+      }
+    }
+    const decreasesOf = (name: string, list: unknown) => {
+      if (!Array.isArray(list)) bad(`${name} must be a list`, 'INVALID_STATEMENT');
+      return (list as unknown[]).map((x) => {
+        const o = typeof x === 'object' && x !== null ? (x as Record<string, unknown>) : {};
+        const sourceType = o['source_type'];
+        if (typeof sourceType !== 'string' || !SOURCE_TYPES.includes(sourceType)) {
+          bad(`source_type must be one of ${SOURCE_TYPES.join(', ')}`, 'INVALID_STATEMENT');
+        }
+        return { sourceType: sourceType as string, sourceId: uuid(o['source_id'], 'source_id') };
+      });
+    };
+    const claimed = decreasesOf('claimed', b['claimed']);
+    // Review 1 M3: the decreases the preparer answered for (optional; none by default).
+    const checked =
+      b['checked'] === undefined || b['checked'] === null
+        ? []
+        : decreasesOf('checked', b['checked']);
+    // Review 1 M6: a revision is confirmed as lodged with the ATO; the ATO reference is optional.
+    const lodgedWithAto = b['lodged_with_ato'];
+    if (lodgedWithAto !== undefined && lodgedWithAto !== null && typeof lodgedWithAto !== 'boolean')
+      bad('lodged_with_ato must be true or false', 'INVALID_STATEMENT');
+    const atoReference = b['ato_reference'];
+    if (atoReference !== undefined && atoReference !== null && typeof atoReference !== 'string')
+      bad('ato_reference must be text', 'INVALID_STATEMENT');
+    // Re-review 2 R4: a revision confirmed as the latest the ATO holds.
+    const latestConfirmed = b['latest_confirmed'];
+    if (
+      latestConfirmed !== undefined &&
+      latestConfirmed !== null &&
+      typeof latestConfirmed !== 'boolean'
+    )
+      bad('latest_confirmed must be true or false', 'INVALID_STATEMENT');
+    // Re-review 2 R1/R2: corrections of earlier lodged BASs this BAS reported.
+    const correctionsIn = b['corrections'];
+    let corrections: CorrectionInput[] | undefined;
+    if (correctionsIn !== undefined && correctionsIn !== null) {
+      if (!Array.isArray(correctionsIn) || correctionsIn.length > 50)
+        bad('corrections must be a list of at most 50', 'INVALID_STATEMENT');
+      corrections = (correctionsIn as unknown[]).map((x): CorrectionInput => {
+        const o = typeof x === 'object' && x !== null ? (x as Record<string, unknown>) : {};
+        const sourceLodgementId = uuid(o['source_lodgement_id'], 'source_lodgement_id');
+        if (typeof o['amount'] !== 'string')
+          bad('a correction amount is a decimal string', 'INVALID_STATEMENT');
+        const amount = o['amount'] as string;
+        if (o['kind'] === 'labels') return { kind: 'labels', sourceLodgementId, amount };
+        if (o['kind'] !== 'double_claim')
+          bad('a correction kind is labels or double_claim', 'INVALID_STATEMENT');
+        const sourceType = o['source_type'];
+        if (typeof sourceType !== 'string' || !SOURCE_TYPES.includes(sourceType))
+          bad(`source_type must be one of ${SOURCE_TYPES.join(', ')}`, 'INVALID_STATEMENT');
+        return {
+          kind: 'double_claim',
+          sourceLodgementId,
+          sourceType: sourceType as string,
+          sourceId: uuid(o['source_id'], 'source_id'),
+          amount,
+        };
+      });
+    }
+    const trx = this.tx.get();
+    await companyOf(trx, companyId);
+    const s = await recordLodgedBasStatement(trx, {
+      companyId,
+      lodgementId,
+      kind: kind as 'entered' | 'revision' | 'correction',
+      reason: reason as string,
+      ...(lodgedOn === undefined ? {} : { lodgedOn }),
+      ...(revisedOn === undefined ? {} : { revisedOn }),
+      ...(labels === undefined ? {} : { labels }),
+      claimed,
+      checked,
+      ...(typeof lodgedWithAto === 'boolean' ? { lodgedWithAto } : {}),
+      ...(typeof atoReference === 'string' && atoReference !== '' ? { atoReference } : {}),
+      ...(typeof latestConfirmed === 'boolean' ? { latestConfirmed } : {}),
+      ...(corrections === undefined ? {} : { corrections }),
+      recordedBy: this.authz.userId(),
+    }).catch(refusal);
+    if (s.replayed) {
+      res.status(200);
+      return { ...snapshotView(s), replayed: true };
+    }
+    this.audit.describe({
+      entityType: 'bas_lodgement_statement',
+      entityId: s.snapshotId,
+      after: {
+        lodgement_id: s.lodgementId,
+        version: s.version,
+        kind: s.origin,
+        lodged_on: s.lodgedOn,
+        revised_on: s.revisedOn,
+        reason: s.reason,
+        claimed: s.decreases
+          .filter((d) => d.treatment !== 'excluded')
+          .map((d) => ({ source_type: d.sourceType, source_id: d.sourceId })),
+        // Review 1 M5/M3/M6: the labels as lodged, the answers, the ATO confirmation.
+        labels: s.labels,
+        label_form: s.labelForm,
+        checked: s.decreases
+          .filter((d) => d.checked)
+          .map((d) => ({ source_type: d.sourceType, source_id: d.sourceId })),
+        lodged_with_ato: s.lodgedWithAto,
+        ato_reference: s.atoReference,
+        // Re-review 2: the corrections of earlier BASs and the latest-revision confirmation.
+        latest_confirmed: s.latestConfirmed,
+        corrections: s.corrections.map(correctionView),
       },
     });
     return { ...snapshotView(s), replayed: false };

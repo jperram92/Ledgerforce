@@ -1,6 +1,7 @@
--- 0123 — Connecting Salesforce from the product (T-0518, ADR-0151 Proposed, DL-1828 to DL-1830,
--- RQ-0271). Owner: packages/connectors/salesforce. Additive only; the number is provisional (other
--- branches may take 0123 first) and is renumbered at merge.
+-- 0124 — Connecting Salesforce from the product (T-0518, ADR-0151 Accepted, DL-1828 to DL-1830,
+-- RQ-0271). Owner: packages/connectors/salesforce. Additive only; renumbered from 0123 at the merge of
+-- T-0464 (0123 taken). 0124 here, because the loader refuses gaps (migrate.ts); the coordinator
+-- planned 0125 (T-0516 takes 0124) and settles the number at the merge.
 --
 -- * app.salesforce_key_pair: a key pair LedgerForce made for a company (decision 1, 2). The
 --   private key is sealed (envelope encryption, ADR-0018, AAD-bound to tenant, company, this row

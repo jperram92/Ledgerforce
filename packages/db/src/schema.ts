@@ -707,6 +707,69 @@ export interface BasLodgementSnapshotDecreaseTable {
   decrease_tax: string;
 }
 
+/** A version of a lodged BAS record (migration ar_bas_lodgement_statement, T-0464, ADR-0140 A10); immutable. */
+export interface BasLodgementStatementTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  lodgement_id: string;
+  version: number;
+  kind: 'entered' | 'revision' | 'correction' | 'at_lodgement' | 'preparer_confirmed';
+  lodged_on: string;
+  revised_on: string | null;
+  reason: string | null;
+  label_count: Generated<number>;
+  decrease_count: Generated<number>;
+  /** Review 1 B1: 'presented' for statements, 'raw' for the recording kinds. */
+  label_form: Generated<'raw' | 'presented'>;
+  lodged_with_ato: Generated<boolean>;
+  ato_reference: string | null;
+  /** Re-review 2 R4: the preparer checked this revision is the latest the ATO holds. */
+  latest_confirmed: Generated<boolean>;
+  /** Re-review 2: the included corrections this statement declares. */
+  correction_count: Generated<number>;
+  recorded_by: string | null;
+  created_at: Timestamp;
+}
+
+/**
+ * GST of an earlier lodged BAS a later BAS record version paid back or corrected (migration ar_bas_lodgement_statement,
+ * T-0464 re-review 2, ADR-0140 A13); immutable.
+ */
+export interface BasLodgementIncludedCorrectionTable {
+  tenant_id: TenantId;
+  company_id: string;
+  lodgement_id: string;
+  record_id: string;
+  source_lodgement_id: string;
+  item_key: string;
+  amount: string | null;
+}
+
+/** Labels of a lodgement statement (migration ar_bas_lodgement_statement); immutable. */
+export interface BasLodgementStatementLabelTable {
+  tenant_id: TenantId;
+  statement_id: string;
+  label: string;
+  amount: string;
+}
+
+/** Decreases of a lodgement statement (migration ar_bas_lodgement_statement); immutable. */
+export interface BasLodgementStatementDecreaseTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  statement_id: string;
+  treatment: 'excluded' | 'claimed_in_period' | 'carried_in';
+  source_type: string;
+  source_id: string;
+  entry_id: string;
+  decrease_net: string;
+  decrease_tax: string;
+  /** Review 1 M3: the preparer answered for this decrease. */
+  checked: Generated<boolean>;
+}
+
 /** Adjustment note issued for a decreasing adjustment (migration 0104, T-0293, ADR-0140); immutable. */
 export interface AdjustmentNoteTable {
   id: Generated<string>;
@@ -1862,7 +1925,7 @@ export interface SalesforceConnectionTable {
   status: Generated<'active' | 'superseded' | 'disabled'>;
   created_by: ColumnType<string | null, string | null | undefined, never>;
   created_at: Timestamp;
-  /** Migration 0123 (T-0518, ADR-0151): set once from the token response, never changed. */
+  /** Migration 0124 (T-0518, ADR-0151): set once from the token response, never changed. */
   org_id: ColumnType<string | null, string | null | undefined, string | null>;
   is_sandbox: ColumnType<boolean | null, boolean | null | undefined, never>;
   key_pair_id: ColumnType<string | null, string | null | undefined, never>;
@@ -1876,7 +1939,7 @@ export interface SalesforceConnectionTable {
     Date | string | null | undefined,
     Date | string | null
   >;
-  /** Migration 0123: the certificate-expiring Sync issue was raised (once per connection). */
+  /** Migration 0124: the certificate-expiring Sync issue was raised (once per connection). */
   expiry_notified_at: ColumnType<
     Date | null,
     Date | string | null | undefined,
@@ -1885,7 +1948,7 @@ export interface SalesforceConnectionTable {
 }
 
 /**
- * Key pairs LedgerForce made for the Salesforce connection (migration 0123, T-0518, ADR-0151).
+ * Key pairs LedgerForce made for the Salesforce connection (migration 0124, T-0518, ADR-0151).
  * The private key is sealed and never returned; lf_app may update status, connection_id and
  * used_at only, and a used or discarded row never changes (trigger).
  */
@@ -2011,6 +2074,10 @@ export interface Database {
   'app.bas_lodgement_snapshot': BasLodgementSnapshotTable;
   'app.bas_lodgement_snapshot_label': BasLodgementSnapshotLabelTable;
   'app.bas_lodgement_snapshot_decrease': BasLodgementSnapshotDecreaseTable;
+  'app.bas_lodgement_statement': BasLodgementStatementTable;
+  'app.bas_lodgement_statement_label': BasLodgementStatementLabelTable;
+  'app.bas_lodgement_statement_decrease': BasLodgementStatementDecreaseTable;
+  'app.bas_lodgement_included_correction': BasLodgementIncludedCorrectionTable;
   'app.single_supply_receipt_reversal': SingleSupplyReceiptReversalTable;
   'app.single_supply_attribution_renewal': SingleSupplyAttributionRenewalTable;
   'app.single_supply_variation': SingleSupplyVariationTable;

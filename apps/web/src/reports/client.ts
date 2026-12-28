@@ -210,6 +210,10 @@ export interface BasPreparation {
   confirmation_candidates?: ConfirmationCandidate[];
   /** T-0457: late, backdated, missing and unconfirmed lodgements; attribution differences. */
   lodged_bas_warnings?: LodgedBasWarning[];
+  /** T-0464: what a statement for this lodged BAS can list. */
+  statement_candidates?: StatementCandidate[];
+  /** T-0464 re-review 2: the earlier lodged BASs a statement can correct, latest first. */
+  correction_sources?: CorrectionSource[];
   /** T-0460 (DL-1791): earlier decreases still waiting for their note. Optional for older servers. */
   waiting_for_notes?: WaitingDecrease[];
   waiting_for_notes_total?: DecreaseTotals;
@@ -232,7 +236,31 @@ export interface WaitingDecrease extends MissingAdjustmentNote {
   party_name?: string;
   /** The lodgement record that claims it now, recorded after this BAS was lodged (review 1 m1). */
   claimed_now_in?: { from: string; to: string } | null;
+  /** T-0464 re-review 5 v1: carried in by LedgerForce once the note is held, or claimed by hand. */
+  carry?: 'automatic' | 'by_hand';
 }
+
+/** T-0464 re-review 2: an earlier lodged BAS, with the decreases its record claims. */
+export interface CorrectionSource {
+  lodgement_id: string;
+  from: string;
+  to: string;
+  claimed: { source_type: string; source_id: string; decrease_tax: string }[];
+}
+
+/**
+ * T-0464 re-review 2 (ADR-0140 A13): GST of an earlier lodged BAS this BAS reported: a difference
+ * of its labels (signed: positive is more GST on this BAS) or a double claim paid back.
+ */
+export type StatementCorrection =
+  | { kind: 'labels'; source_lodgement_id: string; amount: string }
+  | {
+      kind: 'double_claim';
+      source_lodgement_id: string;
+      source_type: string;
+      source_id: string;
+      amount: string;
+    };
 
 export interface SnapshotDecrease {
   source_type: MissingAdjustmentNote['source_type'];
@@ -241,19 +269,96 @@ export interface SnapshotDecrease {
   treatment: 'excluded' | 'claimed_in_period' | 'carried_in';
   decrease_net: string;
   decrease_tax: string;
+  /** T-0464 review 1 M3: answered by the preparer. */
+  checked?: boolean;
 }
 
-/** What a lodged BAS reported (T-0457, migration 0116). */
+/** One version of a lodged BAS record (T-0464, ADR-0140 A10). */
+export interface LodgedBasRecordVersion {
+  version: number;
+  origin: LodgedBasSnapshot['origin'];
+  lodged_on: string;
+  revised_on: string | null;
+  reason: string | null;
+  recorded_by: string | null;
+  recorded_at: string;
+  recorded_on: string;
+  superseded: boolean;
+  /** T-0464 review 1 M5: the labels this version stored, as presented on the BAS, or null. */
+  presented_labels?: Record<string, string> | null;
+  label_form?: 'raw' | 'presented' | null;
+  lodged_with_ato?: boolean;
+  ato_reference?: string | null;
+  latest_confirmed?: boolean;
+}
+
+/** What a lodged BAS reported (T-0457; T-0464 adds entered records, revisions and corrections). */
 export interface LodgedBasSnapshot {
   snapshot_id: string;
   lodgement_id: string;
-  origin: 'at_lodgement' | 'preparer_confirmed';
+  origin: 'at_lodgement' | 'preparer_confirmed' | 'entered' | 'revision' | 'correction';
   labels: Record<string, string> | null;
   decreases: SnapshotDecrease[];
   recorded_by: string | null;
   recorded_at: string;
   /** The day it was recorded (company time zone); absent from older responses. */
   recorded_on?: string;
+  /** T-0464: the version of the record (0 = stored with the lodgement or confirmation). */
+  version?: number;
+  lodged_on?: string;
+  revised_on?: string | null;
+  reason?: string | null;
+  /** Every version, oldest first; all but the last are superseded. */
+  history?: LodgedBasRecordVersion[];
+  /** T-0464 review 1 B1: raw (LedgerForce's preparation) or presented (entered by the preparer). */
+  label_form?: 'raw' | 'presented' | null;
+  presented_labels?: Record<string, string> | null;
+  lodged_with_ato?: boolean;
+  ato_reference?: string | null;
+  /** T-0464 re-review 2: corrections of earlier BASs; a revision confirmed as the latest. */
+  corrections?: (
+    | StatementCorrection
+    | { kind: 'entry' | 'allocation'; source_lodgement_id: string; source_id: string }
+  )[];
+  latest_confirmed?: boolean;
+}
+
+/** T-0464: a decrease a statement for a lodged BAS can list. */
+export interface StatementCandidate {
+  source_type: MissingAdjustmentNote['source_type'];
+  source_id: string;
+  contract_id: string;
+  reference: string;
+  entry_id: string;
+  entry_date: string;
+  decrease_net: string;
+  decrease_tax: string;
+  /** Dated in the BAS's own period, or earlier (carried in). */
+  own_period: boolean;
+  /** T-0488 DL-1755: its adjustment note number, and whether another decrease shares reference and date. */
+  adjustment_note_no?: string | null;
+  shares_reference_and_date?: boolean;
+}
+
+/** T-0464: `POST /tax/bas/lodgements/:id/statements`. */
+export interface RecordStatement {
+  company_id: string;
+  kind: 'entered' | 'revision' | 'correction';
+  reason: string;
+  lodged_on?: string;
+  revised_on?: string;
+  /** As presented on the BAS (the 14 labels of the page); only the labels filled in. */
+  labels?: Record<string, string>;
+  claimed: { source_type: string; source_id: string }[];
+  /** T-0464 review 1 M3: the decreases the preparer checked against the BAS as lodged. */
+  checked?: { source_type: string; source_id: string }[];
+  /** Revision: confirmed as lodged with the ATO (required), and its ATO reference. */
+  lodged_with_ato?: boolean;
+  ato_reference?: string;
+  /** Re-review 2 R4, revision only: the latest revision the ATO holds. */
+  latest_confirmed?: boolean;
+  /** Re-review 2 R1/R2: corrections of earlier BASs this BAS reported. */
+  corrections?: StatementCorrection[];
 }
 
 export interface ConfirmationCandidate extends MissingAdjustmentNote {
@@ -271,7 +376,16 @@ export interface LodgedBasWarning extends DecreaseTotals {
     | 'CARRY_ASSUMED_BY_UNCONFIRMED'
     | 'LATER_PERIOD_NOT_RECORDED'
     | 'PERIOD_OVERLAPS_LODGEMENT'
-    | 'STORED_CLAIM_AFTER_LODGEMENT_DAY';
+    | 'STORED_CLAIM_AFTER_LODGEMENT_DAY'
+    // T-0464 review 1 (ADR-0140 A11).
+    | 'CLAIMED_IN_ANOTHER_BAS'
+    | 'DECREASE_CLAIMED_TWICE'
+    | 'STATEMENT_LABELS_DIFFER'
+    | 'REVISIONS_OUT_OF_ORDER'
+    // T-0464 re-review 3 (ADR-0140 A13), headings re-review 4 u2.
+    | 'DECREASE_CLAIM_COUNT'
+    | 'LABEL_CORRECTION_UNCHECKED'
+    | 'STATEMENT_LABELS_INCOMPLETE';
   message: string;
   from: string | null;
   to: string | null;
@@ -342,6 +456,12 @@ export interface ReportsClient {
   confirmLodgement(
     lodgementId: string,
     body: ConfirmLodgement,
+    idempotencyKey: string,
+  ): Promise<LodgedBasSnapshot>;
+  /** T-0464: a new version of a lodged BAS record. */
+  recordStatement(
+    lodgementId: string,
+    body: RecordStatement,
     idempotencyKey: string,
   ): Promise<LodgedBasSnapshot>;
 }
@@ -440,5 +560,7 @@ export function createReportsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Rep
     recordLodgement: (body, key) => post('/tax/bas/lodgements', body, key),
     confirmLodgement: (lodgementId, body, key) =>
       post(`/tax/bas/lodgements/${encodeURIComponent(lodgementId)}/confirmation`, body, key),
+    recordStatement: (lodgementId, body, key) =>
+      post(`/tax/bas/lodgements/${encodeURIComponent(lodgementId)}/statements`, body, key),
   };
 }
