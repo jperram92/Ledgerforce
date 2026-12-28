@@ -82,6 +82,9 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
 5a. **"Nothing moved yet" has one definition, in one function, under one lock** (coordinator, 2026-12-27).
    - `salesforceDataMoved(trx, companyId)` returns the first evidence found, or null. It looks at
      exactly these, for the company:
+     0. an import or poll that has started (coordinator, 2026-12-28): any `app.salesforce_sync_object`
+        row with `watermark`, `last_polled_at` or `deletes_checked_until` set, or `catch_up` true
+        (T-0519's column);
      1. `app.salesforce_inbound_change`, any row (an inbound record was received and handled);
      2. `app.salesforce_event_inbox`, any row (a Pub/Sub event's effects committed);
      3. `app.salesforce_billing_source`, any row (a billing mirror was imported);
@@ -92,20 +95,23 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
         (any non-null).
      A reconciliation run that changed nothing (`app.salesforce_reconciliation_run`) is not
      evidence; its cursor is reset (5b).
-   - The lock is a per-company Salesforce org fence, built like the BAS recording fence
-     (`packages/db/src/salesforce-org-fence.ts`, transaction advisory lock):
-     - every transaction that commits data from or to Salesforce takes it shared, through
-       `holdSalesforceOrgFence(trx, companyId, orgId)`. It then checks that the active connection's
-       `org_id` is still the org its token came from (`getAccessToken` returns `orgId`), and
-       otherwise throws `SalesforceOrgChanged`, so the transaction rolls back. These are: the Pub/Sub
-       apply transaction, the polling apply transaction, the billing-source import, the write-back
-       and the nightly reconciliation's writes;
-     - "check and connect" takes the fence exclusively before `salesforceDataMoved`. An import that
-       has just started either commits first, and is then seen as evidence, or waits and is then
-       refused because the org changed. It never lands the old org's data in a company now
-       connected to another org.
-   - Proven with two sessions: an import holding the fence makes the org change wait and then be
-     refused; an org change committed first makes the import roll back.
+   - The lock is T-0519's per-company inbound lock, one definition (`lockInbound(trx, companyId)`,
+     `packages/connectors/salesforce/src/inbound/apply.ts`, ADR-0152 decision 3; superseding the
+     separate org fence drafted here on 2026-12-27):
+     - every apply transaction (import step, poll, resync, nightly replay) holds it. After taking
+       it, it checks with `assertActiveOrg(trx, companyId, orgId)` that the active connection's
+       `org_id` is still the org its token came from (the token helper returns `orgId`), and
+       otherwise throws `SalesforceOrgChanged`, so the transaction rolls back. A page fetched outside
+       any transaction before an org change is therefore never applied after it;
+     - the write-back holds the connection row lock through `getAccessToken` in its transaction
+       until T-0525. An org change supersedes that row, so the two wait for each other, and a
+       committed write-back is evidence (item 4);
+     - "check and connect" takes `lockInbound` and the active row lock before `salesforceDataMoved`.
+       An import that has just started either commits first, and is then seen as evidence, or waits
+       and is then refused because the org changed. It never lands the old org's data in a company
+       now connected to another org.
+   - Proven with two sessions: an import holding the inbound lock makes the org change wait and
+     then be refused; an org change committed first makes the import roll back.
 5b. **What an allowed org change resets** (registry `ORG_KEYED_STATE` in
     `packages/connectors/salesforce/src/org-state.ts`):
 
@@ -113,7 +119,7 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
     |---|---|---|
     | `salesforce_replay_cursor` | reset | `replay_id`, `committed_at` NULL (subscribe from LATEST; the polling full read covers history) |
     | `salesforce_resync_request` | reset | open requests resolved (`resolved_at` now); they name the old org's records |
-    | `salesforce_sync_object` | reset | `watermark`, `next_poll_at`, `last_polled_at`, `last_poll_source`, `last_poll_records`, `last_poll_error` NULL; the 0050 guard (watermark never backward) gets one exception, a reset to NULL inside `resetOrgKeyedState`, marked by a transaction-local setting the guard checks together with an exclusive fence holder |
+    | `salesforce_sync_object` | reset | `watermark`, `next_poll_at`, `last_polled_at`, `last_poll_source`, `last_poll_records`, `last_poll_error`, `deletes_checked_until` NULL, `catch_up` false. The 0050 guard (watermark never backward) gets one exception: a reset to NULL by `resetOrgKeyedState`, under `lockInbound`. Only reachable while nothing moved (5a), so in practice the rows hold no watermark |
     | `salesforce_reconciliation` | reset | `next_run_at`, `writeback_checked_until`, `last_started_at` NULL |
     | `salesforce_inbound_change`, `salesforce_event_inbox`, `salesforce_billing_source`, `salesforce_billing_source_line`, `salesforce_writeback_reconciled`, `salesforce_reconciliation_run` | evidence or history | never reset; the first five block an org change (5a) |
     | `salesforce_billing_settings`, `salesforce_profile_mapping` | configuration | kept; the screen asks to check the won stages and Account types against the new org |
@@ -122,7 +128,9 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
 
     A database test lists every table in `app` whose name starts with `salesforce_`, and every
     column named `salesforce_%`, and fails for any that the registry does not classify. A table
-    added later therefore fails until someone decides whether it is reset. A second test checks
+    added later therefore fails until someone decides whether it is reset. The reset runs under
+    `lockInbound` (coordinator, 2026-12-28). The first release polls only (ADR-0152), so the replay
+    cursor and inbox rows exist only once T-0524 adds the stream; they are classified now. A second test checks
     that after an allowed change every reset column above is NULL.
 
 6. **Replace and expiry without downtime.**
@@ -149,15 +157,40 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
      - `salesforce.connection.disconnected`.
    - T-0519 also sweeps active connections when it starts (`app.platform_active_tenant_ids`), so a
      lost event loses nothing.
-8. **Disconnect.**
-   - `disableConnection` takes the connection row lock (`FOR UPDATE`, as `getAccessToken` does),
-     sets `disabled`, `disabled_at` and `disabled_by`, and clears the cached token, in one
-     transaction with the event and the audit entry.
-   - A write-back or import holding the row lock finishes first. One that already has a token in
-     memory may finish its current request. After the disconnect commits, `getAccessToken` finds no
-     active row, so nothing uses the cached token again.
-   - Imported records and cursors are kept.
-   - Proven with two sessions (a token call holding the lock, then a disconnect).
+8. **Token helper with no open transaction during the exchange, and disconnect** (coordinator,
+   2026-12-28; ADR-0152 decision 4; supersedes the row-lock-only design drafted here).
+   - `obtainAccessToken(db, kms, tenantId, connectionId, opts)`, used by T-0519. It works in three
+     steps:
+     1. Claim, in a short transaction. It locks the active row. A cached token younger than 15
+        minutes is opened and returned. Otherwise, when there is no claim, or the claim is older
+        than the claim limit (30 s, so a crash frees it), it writes
+        `refresh_claim_id` (random) and `refresh_claimed_at` and commits. When another live claim
+        exists, it waits briefly and starts again, so two workers make one exchange.
+     2. Exchange, outside any transaction. It opens the sealed key in memory, signs, and calls the
+        token endpoint.
+     3. Store, in a short transaction. It locks the row again. Only when the row is still `active`
+        and still holds this claim does it seal and store the token, set `org_id` if it is unset,
+        and clear the claim. Otherwise the token is discarded and the caller gets
+        `SalesforceConnectionNotFound`. A disconnect or a replaced key between steps 1 and 3
+        therefore wins.
+   - `getAccessToken(trx, …)` stays for the write-back until T-0525.
+   - `disableConnection` locks the row, sets `disabled`, `disabled_at` and `disabled_by`, clears the
+     cached token and the claim, and writes the event and the audit entry, all in one transaction.
+     After it commits, no helper returns the cached token and no claim can store one. An apply
+     transaction then fails `assertActiveOrg`. Imported records and cursors are kept.
+   - Proven with two sessions:
+     - two helpers at once make one exchange;
+     - a crashed claim is taken over after the limit;
+     - a disconnect, or a new key, between the claim and the store wins;
+     - an apply transaction after a disconnect is refused.
+8a. **`invoice_from`** (coordinator, 2026-12-28; the rule and the drafting are T-0519's, ADR-0152
+    decision 5).
+    - Column `app.salesforce_billing_settings.invoice_from date`, the name agreed with ADR-0152.
+    - `PUT /setup/salesforce/billing` requires it. `GET` offers a default: the day of the first
+      connection in the report time zone (`app.sod_settings.report_timezone`, default Australia/Sydney).
+    - It must be a real date, not before the first tax settings row, and not after today plus one
+      year.
+    - A change is audited (before and after).
 9. **Routes** (thin, `apps/api/src/setup/salesforce-connection.controller.ts`). Every POST/PUT needs
    an Idempotency-Key and is audited.
 
@@ -169,7 +202,7 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
    | `POST /setup/salesforce/connection` `{key_pair_id, consumer_key, username, environment}` | `settings.setup.manage` | 300 s | Check and connect. 201, or 200 replayed for the same key pair, username, consumer key and environment. Auth refusals 422 with code and plain words; `ORG_CHANGE_REFUSED` 409. |
    | `POST /setup/salesforce/connection/check` | `settings.setup.manage` | no | Test connection; updates the check columns and the token cache. |
    | `POST /setup/salesforce/connection/disconnect` | `settings.setup.manage` | 300 s | Disconnect. |
-   | `GET` / `PUT /setup/salesforce/billing` `{invoice_trigger, won_stages}` | read / `settings.setup.manage` | no | `setSalesforceBillingSettings`. Completes step 5 with an active connection. |
+   | `GET` / `PUT /setup/salesforce/billing` `{invoice_trigger, won_stages, invoice_from}` | read / `settings.setup.manage` | no | `setSalesforceBillingSettings`. Completes step 5 with an active connection. |
 
    - Without a key service the routes answer 503 `kms_not_configured` (ADR-0030).
    - Another tenant's company or key pair answers 404 (RLS).
@@ -189,7 +222,7 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
       - created_by, created_at, used_at, `connection_id`;
       - RLS ENABLE + FORCE; one pending row per company (partial unique index); lf_app may insert,
         select, and update only the status columns;
-    - on `app.salesforce_connection`, new columns `org_id` (CHECK `^00D[0-9A-Za-z]{12}([0-9A-Za-z]{3})?$`),
+    - on `app.salesforce_connection`, new columns `refresh_claim_id`, `refresh_claimed_at`, `org_id` (CHECK `^00D[0-9A-Za-z]{12}([0-9A-Za-z]{3})?$`),
       `is_sandbox`, `key_pair_id`, `last_checked_at`, `last_check_result`, `disabled_at`,
       `disabled_by`.
     - No CHECK is dropped: a pending key is a row in its own table, not a new connection status.
