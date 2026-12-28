@@ -97,6 +97,10 @@ describe('SS-PLAT-576 before the first company [T-0516]', () => {
     expect(group.textContent).toContain(
       'If sales or purchases of this quarter are only in your old system, choose the next quarter and lodge this one from the old system.',
     );
+    // Accounting re-review 2 n1: what was entered here before the first period goes into that BAS.
+    expect(group.textContent).toContain(
+      'When you lodge those from the old system, include any sale or purchase dated before the first period that you entered in LedgerForce.',
+    );
     await user.click(screen.getByRole('button', { name: 'Create the company' }));
     expect(screen.getByRole('alert').textContent).toContain('Choose the first BAS period.');
     expect(calls.some((c) => c.method === 'POST')).toBe(false);

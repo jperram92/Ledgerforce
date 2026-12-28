@@ -1,7 +1,7 @@
 ---
 adr: 0150
 title: "The Owner creates the first company in one transaction (chart, fiscal year, tax, profiles, number series); one company per tenant, backed by the database"
-status: Proposed
+status: Accepted
 date: 2026-12-27
 author: claude
 category: security
@@ -14,7 +14,9 @@ superseded_by: none
 
 ## Status
 
-Proposed 2026-12-27 (T-0516). The coordinator accepted the plan (DL-1827). Research: RQ-0270.
+Accepted 2026-12-28: the security review passed with fixes, read by the lead (DL-1845), and
+accounting re-review 3 passed (DL-1849); acceptance delegated to the building agent (DL-0691,
+DL-0263). Proposed 2026-12-27 (T-0516). The coordinator accepted the plan (DL-1827). Research: RQ-0270.
 Decisions: DL-1819 to DL-1822. Acceptance needs two things: an independent security review of the
 new write path, permission and limit, and an accounting review of the series, the tax-settings
 start, the chart and the wording.
@@ -100,8 +102,21 @@ Multi-company is Phase 2 (design §8.1), so the first release has exactly one co
      periods lodged elsewhere.
    - A row that starts later than today works until then:
      - wizard step 3 is complete;
-     - the BAS screen says when preparing starts;
+     - the BAS screen says when preparing starts, and that sales and purchases dated before that
+       day which were entered in LedgerForce go into the BAS lodged from the old system;
+     - the Tax settings page shows the row ("Set from <day>: …") and fills its form from it
+       (re-review 2 M3, DL-1849);
      - documents dated before it post as before.
+   - A save in Tax settings dated before the first settings date moves the start of LedgerForce's
+     BAS earlier and cannot be undone. The page says so and asks for a confirmation, and `PUT
+     /setup/tax` refuses it unless `confirm_earlier_start` is that same date
+     (`EARLIER_START_NEEDS_CONFIRMATION`, 422), so no caller slips past and a tick for one month
+     never confirms another; the page clears the tick when the month changes and after a save
+     (re-review 3 w1, DL-1849).
+   - Such a save is refused when no financial year of the company covers that day
+     (`EARLIER_START_NO_FINANCIAL_YEAR`, 422: "No financial year of this company covers <day>. Add
+     the financial year in Company settings first, or choose a later month."), because nothing
+     could be posted there (re-review 3 w2, DL-1849).
    - Every financial year the period touches is created, from the day before it starts (the opening
      balance date).
    - The BAS warning for a period that is not complete in LedgerForce is T-0528.

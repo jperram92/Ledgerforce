@@ -1,0 +1,4 @@
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+Counterexample: [[{__proto__:null,"claim":true,"payback":[false,true,false]},{__proto__:null,"claim":false,"payback":[true,false,false]},{__proto__:null,"claim":true,"payback":[false,true,true]}],true]
+Caused by: AssertionError: expected false to be true // Object.is equality
+      Tests  1 failed (1)

@@ -431,7 +431,7 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0462](T-0462.md) | Sign-in return path hardening from the T-0441 security review (planted lf_return_to cookie, dot segments, failed-callback cleanup, router search keys) | MVP | verifying | T-0441 | UC-01, UC-02 | 0 |
 | [T-0468](T-0468.md) | __Host- cookie names for lf_session, lf_oidc and lf_return_to on https deployments (sibling-subdomain cookie tossing) | MVP | todo | T-0462 | UC-01, UC-02 | 0 |
 | [T-0469](T-0469.md) | Invoice page Download PDF with an expired session saves the 401 JSON as the file (T-0441 security review I-6) | MVP | verifying | T-0462 | UC-01, UC-02 | 0 |
-| [T-0464](T-0464.md) | Lodged BAS: let the preparer enter the lodged labels and claimed decreases when they differ from the preparation | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
+| [T-0464](T-0464.md) | Lodged BAS: let the preparer enter the lodged labels and claimed decreases when they differ from the preparation | MVP | verifying | T-0457 | UC-04, UC-11 | 0 |
 | [T-0465](T-0465.md) | Lodged BAS: list changes to a lodged period after lodgement (snapshot vs current preparation) | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0461](T-0461.md) | Outbox prepare and rendition hardening from the T-0438 security review (read-only prepare, guarded insertInvoiceRendition, pool acquire timeout) | MVP | verifying | T-0438 | UC-01, UC-02 | 0 |
 | [T-0470](T-0470.md) | Invoice email holds a stored PDF whose printed remittance account is no longer in force (T-0461 security review L-3) | MVP | verifying | T-0461 | UC-01, UC-02 | 0 |
@@ -474,6 +474,16 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0523](T-0523.md) | verify.sh finishes well inside the 45-minute CI limit without running fewer checks | MVP | verifying | — | — | 0 |
 | [T-0526](T-0526.md) | Match a bank statement line to a journal that is already posted | MVP | todo | T-0516 | UC-08 | 0 |
 | [T-0527](T-0527.md) | Choose the next invoice number when moving from another system | MVP | todo | T-0516 | UC-01 | 0 |
-| [T-0528](T-0528.md) | BAS warns when the books start inside its period (opening balance date or first entry after its first day); release condition | MVP | todo | T-0516 | UC-04, UC-11 | 0 |
+| [T-0528](T-0528.md) | BAS warns when its period starts on or before the opening balance date (without one, before the first posted entry); release condition | MVP | todo | T-0516 | UC-04, UC-11 | 0 |
+| [T-0536](T-0536.md) | The next financial year is made or announced before the current one ends | MVP | todo | T-0516 | UC-11 | 0 |
 | [T-0529](T-0529.md) | Undo a posted mistake from the app: journal, customer receipt, supplier bill | MVP | todo | — | UC-10 | 0 |
 | [T-0530](T-0530.md) | Finished functions that nothing in the app uses: wire, card or record each as a known limit | MVP | todo | — | UC-01 | 0 |
+| [T-0531](T-0531.md) | Suppliers get their remittance advice by email when a payment batch is confirmed | MVP | todo | — | UC-06 | 0 |
+| [T-0532](T-0532.md) | Bank statements by CSV: choose the columns; and rules that suggest a match | MVP | todo | — | UC-08 | 0 |
+| [T-0533](T-0533.md) | Write off a bad debt, send a customer statement, reuse the coding of earlier bills | MVP | todo | — | UC-04 | 0 |
+| [T-0534](T-0534.md) | Deposits and prepayments: money taken before the invoice, and single-supply contracts | MVP | todo | — | UC-01 | 0 |
+| [T-0535](T-0535.md) | Supplier credit notes | MVP | todo | — | UC-05 | 0 |
+| [T-0537](T-0537.md) | Record a customer payment in the app | MVP | todo | — | UC-03 | 0 |
+| [T-0538](T-0538.md) | Pay suppliers from start to finish in the app | MVP | todo | T-0531 | UC-06 | 0 |
+| [T-0539](T-0539.md) | Actions without a page: reopen a locked period, pause reminders, system accounts, own API tokens | MVP | todo | — | UC-10 | 0 |
+| [T-0540](T-0540.md) | The BAS page lists customer payments not matched to an invoice | MVP | todo | T-0537 | UC-11 | 0 |

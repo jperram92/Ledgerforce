@@ -173,7 +173,7 @@ describe('T-0516 accounting review 1 M1: the first BAS period has not started', 
   };
   it('says when preparing starts and what to do with earlier periods; null otherwise', () => {
     expect(basNotStarted({ ...base, settings_first_from: '2027-01-01' })).toBe(
-      'LedgerForce prepares your BAS from 1 Jan 2027, the first BAS period chosen when the company was set up. Lodge any earlier BAS that is still due from your old system.',
+      'LedgerForce prepares your BAS from 1 Jan 2027, the first BAS period chosen when the company was set up. Lodge any earlier BAS that is still due from your old system. Include any sale or purchase dated before that day that you entered in LedgerForce.',
     );
     expect(basNotStarted({ ...base, settings_first_from: null })).toBeNull();
     expect(basNotStarted(base)).toBeNull();

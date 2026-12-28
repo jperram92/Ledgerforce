@@ -1,6 +1,6 @@
--- 0123 — One active company per tenant, held by the database; the record of how a company was
+-- 0124 — One active company per tenant, held by the database; the record of how a company was
 -- created (T-0516, ADR-0150 decisions 4 and 5, DL-1820, DL-1821, RQ-0270). Owner: packages/modules/setup.
--- Written as 0122 on its branch, renumbered 0123 after T-0499 took 0122 (coordinator, 2026-12-28); the coordinator gives it the next free number at merge.
+-- Written as 0122 on its branch, renumbered 0123 after T-0499 took 0122 and 0124 after T-0464 took 0123 (coordinator, 2026-12-28).
 --
 -- 1. app.tenant_company_limit (tenant_id PK, max_companies): how many active companies a tenant
 --    may hold. lf_app may only SELECT it (RLS ENABLE + FORCE, tenant_isolation), so the

@@ -316,7 +316,7 @@ test.describe('T-0516 the first BAS period has not started', () => {
       const f = await fakeApi(page, NOT_STARTED);
       await open(page, '/reports/bas', width);
       await expect(page.getByRole('status')).toHaveText(
-        'LedgerForce prepares your BAS from 1 Jan 2027, the first BAS period chosen when the company was set up. Lodge any earlier BAS that is still due from your old system.',
+        'LedgerForce prepares your BAS from 1 Jan 2027, the first BAS period chosen when the company was set up. Lodge any earlier BAS that is still due from your old system. Include any sale or purchase dated before that day that you entered in LedgerForce.',
       );
       await expect(page.getByRole('table', { name: 'BAS labels' })).toHaveCount(0);
       expect(f.calls).toEqual([DEFAULT_CALL]);

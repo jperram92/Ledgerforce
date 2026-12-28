@@ -408,6 +408,30 @@ answer, and each refusal names the date.
 > - `defaultBasPeriod` then names no period, and the screen says when preparing starts
 >   (`settingsFirstFrom`).
 
+> **Correction 2 (2026-12-28, T-0516 accounting re-review 2 M3, DL-1849).** The Tax settings page
+> was missing from the table above. `GET /setup/tax` returned only the row in force today, so for a
+> company whose first period is the next one the page said "Not set yet." with an empty form, and
+> saving it from an earlier month moved the start of the BAS back without any warning (M1 again).
+> Sweep of every reader of tax settings, asking whether it reads only the row in force *today*:
+>
+> | Reader | Reads | Answer for a row that starts later |
+> |---|---|---|
+> | `GET /setup/tax` and the Tax settings page | today | **Fixed (M3):** also `starts_later` and `first_from`; the page shows "Set from <day>: …", fills the form from that row, and a save before the first settings date must be confirmed (page and API, `EARLIER_START_NEEDS_CONFIRMATION`) |
+> | `PUT /setup/tax` | the save's own month and the whole history | Right; the confirmation above added |
+> | Wizard step 3 (`wizard-validators.ts`) | today, then any later row | Right (DL-1844 item 2) |
+> | `defaultBasPeriod` (`bas-default-period.ts`) | today, then the first later row | Right (DL-1844 item 2) |
+> | `prepareBas` / `basisForPeriod` (`bas-preparation.ts`) | the period's first day | Right: refused `NO_TAX_SETTINGS`, the screen names both causes |
+> | Credit-note coding (`credit-note-bas.ts`) | the event date | Right: net when none is in force |
+> | Single-supply contract and events (`ar/src/single-supply*.ts`) | the event date | Right: refused, "no GST basis is in force on <date>" |
+> | Waiting decreases, earlier-period warnings (`single-supply-bas.ts`) | the whole history | Right |
+> | `setTaxSettings` refusals (`tax-settings.ts`) | the whole history | Right |
+> | Release check T-0510 (`release-check-t0510.ts`) | the allocation date | Right |
+> | First-company creation (`first-company.ts`) | its own new row | Right |
+> | Web: BAS screen | `default-period` (above) | Right |
+> | Database functions of migration 0122 (T-0499: the one-basis check, `tax_basis_changed_on`, the basis stored with a recorded BAS) | the whole history, or the period's first day | Right (re-review 3) |
+>
+> No other web page reads tax settings. Only the first row was a "today" reader with a wrong answer.
+
 ### Finding 5: bounds of the first BAS period
 
 - Allowed: any BAS period of the chosen frequency (calendar quarters; annual means July to June, as
@@ -427,3 +451,5 @@ answer, and each refusal names the date.
 > - "Ends on or after the start of the current fiscal year" was not enough. A first period could
 >   start before the only year created, so it could not be posted into (M2). Every year the period
 >   touches is now created, from the day before it starts.
+> - Re-review 2 (DL-1849): the earlier start through Tax settings is now confirmed on the page and
+>   by the API ("This makes LedgerForce prepare your BAS from <day> … It cannot be undone").

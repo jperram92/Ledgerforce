@@ -8,7 +8,8 @@
  *     in-process, as auth/oidc.db.test.ts), with MFA: the invitation completes, a session starts.
  *  3. `GET /companies` is empty; `POST /companies` creates the company (monthly BAS, the first BAS
  *     period being this month: only this month and the next are offered, T-0516 accounting review 1
- *     M1). Last month is then added as the first period through Tax settings (`PUT /setup/tax`), the
+ *     M1). Last month is then added as the first period through Tax settings (`PUT /setup/tax`,
+ *     refused 422 until confirmed with confirm_earlier_start, re-review 2 M3), the
  *     product's way to start earlier once that month is complete in LedgerForce, so a period that
  *     has ended can be recorded today.
  *  4. A bank account (`POST /setup/bank-accounts`) and the billing settings (the invoice series
@@ -326,12 +327,15 @@ describe('SS-PLAT-577 a fresh install to a BAS with the right figures, through t
     const co = company.company_id;
     expect(company.first_bas_period).toMatchObject({ from: `${thisMonth}-01` });
     // Last month is complete in LedgerForce from its first day: the owner starts the BAS there.
-    await ok(200, 'PUT', '/setup/tax', {
+    // Earlier than the first settings date, so it needs the confirmation (re-review 2 M3).
+    const earlier = {
       company_id: co,
       effective_from: from,
       gst_basis: 'accrual',
       bas_frequency: 'monthly',
-    });
+    };
+    await ok(422, 'PUT', '/setup/tax', earlier);
+    await ok(200, 'PUT', '/setup/tax', { ...earlier, confirm_earlier_start: from });
 
     // 4. Bank account and billing settings.
     const bank = await ok<{ gl_accounts: { id: string; code: string }[] }>(
