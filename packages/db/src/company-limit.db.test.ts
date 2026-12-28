@@ -13,6 +13,8 @@ import { createTestDatabase, type TestDatabase } from './testing/index.ts';
 const A = '01900000-0000-7000-8000-00000000c1a1';
 const B = '01900000-0000-7000-8000-00000000c1b2';
 const C = '01900000-0000-7000-8000-00000000c1c3';
+const D = '01900000-0000-7000-8000-00000000c1f6'; // isolation levels (security review L-1)
+const E = '01900000-0000-7000-8000-00000000c1f7'; // a tenant with two companies before 0122 (I-3)
 let tdb: TestDatabase;
 let db: Kysely<Database>;
 let db2: Kysely<Database>;
@@ -39,6 +41,8 @@ beforeAll(async () => {
     [A, 'Alpha Pty Ltd'],
     [B, 'Beta Pty Ltd'],
     [C, 'Gamma Pty Ltd'],
+    [D, 'Delta Pty Ltd'],
+    [E, 'Epsilon Pty Ltd'],
   ] as const) {
     await inTenant(t, (trx) => trx.insertInto('app.tenant').values({ id: t, name }).execute());
   }
@@ -150,5 +154,76 @@ describe('SS-PLAT-575: one active company per tenant [T-0516]', () => {
     ).rejects.toMatchObject({ code: '42501' });
     const rows = await inTenant(A, (trx) => sql`SELECT 1 FROM app.company_creation`.execute(trx));
     expect(rows.rows).toHaveLength(0);
+  });
+
+  it('security review L-1: outside READ COMMITTED a company is neither added nor reactivated (fail closed)', async () => {
+    const at = (
+      level: 'repeatable read' | 'serializable',
+      fn: (trx: Transaction<Database>) => Promise<unknown>,
+    ) =>
+      db
+        .transaction()
+        .setIsolationLevel(level)
+        .execute(async (trx) => {
+          await sql`SELECT set_config('app.tenant_id', ${D}, true)`.execute(trx);
+          return fn(trx);
+        });
+    const insert = (trx: Transaction<Database>) =>
+      trx
+        .insertInto('app.company')
+        .values({ name: 'Delta Pty Ltd', base_currency: 'AUD' })
+        .execute();
+    for (const level of ['repeatable read', 'serializable'] as const)
+      await expect(at(level, insert)).rejects.toMatchObject({
+        code: '55000',
+        message: expect.stringContaining('COMPANY_LIMIT_ISOLATION') as unknown,
+      });
+    // Under READ COMMITTED it is added; archived, it cannot be reactivated under another level.
+    await addCompany(D, 'Delta Pty Ltd');
+    await inTenant(D, (trx) =>
+      trx.updateTable('app.company').set({ status: 'archived' }).execute(),
+    );
+    await expect(
+      at('repeatable read', (trx) =>
+        trx.updateTable('app.company').set({ status: 'active' }).execute(),
+      ),
+    ).rejects.toMatchObject({ code: '55000' });
+    // A change that adds no active company (a name) still works at any level.
+    await at('repeatable read', (trx) =>
+      trx.updateTable('app.company').set({ name: 'Delta Holdings Pty Ltd' }).execute(),
+    );
+  });
+
+  it('security review I-3: a tenant that already held two companies keeps them; status updates that add none still work', async () => {
+    // Two active companies written as they were before this migration (trigger not fired).
+    await tdb.admin.query('BEGIN');
+    await tdb.admin.query("SET LOCAL session_replication_role = 'replica'");
+    await tdb.admin.query(
+      `INSERT INTO app.company (tenant_id, name, base_currency) VALUES ($1, 'E1', 'AUD'), ($1, 'E2', 'AUD')`,
+      [E],
+    );
+    await tdb.admin.query('COMMIT');
+    // An update naming status, unchanged, and a name change both succeed.
+    await inTenant(E, (trx) =>
+      sql`UPDATE app.company SET status = status, name = name || ' Pty Ltd'`.execute(trx),
+    );
+    // A third is refused; so is reactivating an archived one while two others are active.
+    await expect(addCompany(E, 'E3')).rejects.toMatchObject({ code: '23514' });
+    await inTenant(E, (trx) =>
+      trx
+        .updateTable('app.company')
+        .set({ status: 'archived' })
+        .where('name', '=', 'E2 Pty Ltd')
+        .execute(),
+    );
+    await expect(
+      inTenant(E, (trx) =>
+        trx
+          .updateTable('app.company')
+          .set({ status: 'active' })
+          .where('name', '=', 'E2 Pty Ltd')
+          .execute(),
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
   });
 });

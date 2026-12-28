@@ -16,6 +16,7 @@
  * the backstop. The idempotency key and a SHA-256 of the answers are kept in app.company_creation:
  * the same key with the same answers replays, with other answers it is refused.
  */
+import { nameTextProblem } from '@ledgerforce/shared/guards';
 import { createHash } from 'node:crypto';
 import { BILL_NUMBER_SERIES, PAYMENT_BATCH_NUMBER_SERIES } from '@ledgerforce/ap';
 import {
@@ -177,6 +178,11 @@ function normalise(c: CreateFirstCompany): Normalised {
   const trading = typeof c.tradingName === 'string' ? c.tradingName.trim() : '';
   if (trading.length > 200)
     fail('INVALID_COMPANY', 'the trading name must be up to 200 characters');
+  // Security review I-1: one check for every place a company name is entered.
+  const legalProblem = nameTextProblem(legalName);
+  if (legalProblem) fail('INVALID_COMPANY', `the legal name ${legalProblem}`);
+  const tradingProblem = nameTextProblem(trading);
+  if (tradingProblem) fail('INVALID_COMPANY', `the trading name ${tradingProblem}`);
   const abn = typeof c.abn === 'string' ? c.abn.replace(/\s+/g, '') : '';
   if (!/^\d{11}$/.test(abn)) fail('INVALID_ABN', 'the ABN must be 11 digits');
   if (

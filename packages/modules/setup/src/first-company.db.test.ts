@@ -189,6 +189,28 @@ describe('SS-PLAT-574 createFirstCompany [T-0516]', () => {
     await refused({ firstBasPeriodFrom: '2026-04-01' }, 'INVALID_FIRST_BAS_PERIOD'); // last FY
     await refused({ firstBasPeriodFrom: '2026-11-01' }, 'INVALID_FIRST_BAS_PERIOD'); // not a quarter
     await refused({ legalName: '  ' }, 'INVALID_COMPANY');
+    // Security review I-1: control and text-direction characters are refused, with a plain reason.
+    await expect(
+      withTenant(db, tenant, (trx) =>
+        createFirstCompany(
+          trx,
+          answers(owner, { legalName: `Harbour ${String.fromCodePoint(0x202e)}oC` }),
+        ),
+      ),
+    ).rejects.toMatchObject({
+      code: 'INVALID_COMPANY',
+      message:
+        'the legal name may not contain control characters, line breaks or text-direction characters',
+    });
+    await expect(
+      withTenant(db, tenant, (trx) =>
+        createFirstCompany(trx, answers(owner, { tradingName: 'Harbour\nCo' })),
+      ),
+    ).rejects.toMatchObject({
+      code: 'INVALID_COMPANY',
+      message:
+        'the trading name may not contain control characters, line breaks or text-direction characters',
+    });
     await refused({ fiscalYearStartMonth: 13 }, 'INVALID_COMPANY');
     await refused({ gstBasis: 'both' as never }, 'INVALID_COMPANY');
     for (const t of [

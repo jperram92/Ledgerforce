@@ -189,6 +189,18 @@ describe('SS-PLAT-129: company details and fiscal years over HTTP (wizard step 1
       body: { ...base, legal_name: '  ', abn: VALID_ABN },
     });
     expect(noName.status).toBe(400);
+    // T-0516 security review I-1: the same name check as POST /companies.
+    const bidi = await call('PUT', '/setup/company', 'fa', {
+      body: {
+        ...base,
+        legal_name: `Bay Street ${String.fromCodePoint(0x202e)}oiduts`,
+        abn: VALID_ABN,
+      },
+    });
+    expect(bidi.status).toBe(400);
+    expect((await json(bidi))['message']).toBe(
+      'legal_name may not contain control characters, line breaks or text-direction characters',
+    );
     const noKey = await call('PUT', '/setup/company', 'fa', {
       key: null,
       body: { ...base, abn: VALID_ABN },
