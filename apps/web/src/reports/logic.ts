@@ -246,13 +246,44 @@ export interface BooksStart {
  * not in this BAS) and the next step only: lodge it from the old system, or enter the missing
  * documents with their tax codes.
  */
-export function booksStartText(b: BooksStart): string {
+export function booksStartText(b: BooksStart, basis?: string): string {
   const days = `${dayWords(b.missing_from)} to ${dayWords(b.missing_to)}`;
+  // Q2 (DL-1849 amendment): on the cash basis a BAS counts payments, so the missing days are the
+  // payments received and made in them (a receipt later for an old invoice is in its own period).
+  const cash = basis === 'cash';
+  const what = cash ? 'payments received and made' : 'sales and purchases';
   const fact =
     b.kind === 'opening_balance'
-      ? `Your books in LedgerForce start on ${dayWords(b.starts_on)}, so sales and purchases from ${days} are not in this BAS.`
-      : `The first entry in LedgerForce is dated ${dayWords(b.starts_on)}, so any sales and purchases from ${days} are not in this BAS.`;
-  return `${fact} Lodge this BAS from your old system, or enter those sales and purchases with their tax codes first.`;
+      ? `Your books in LedgerForce start on ${dayWords(b.starts_on)}, so ${what} from ${days} are not in this BAS.`
+      : `The first entry in LedgerForce is dated ${dayWords(b.starts_on)}, so any ${what} from ${days} are not in this BAS.`;
+  const enter = cash
+    ? 'enter those payments with their invoices and bills first'
+    : 'enter those sales and purchases with their tax codes first';
+  return `${fact} Lodge this BAS from your old system, or ${enter}.`;
+}
+
+/**
+ * T-0528 AC-3: the warning now and the one kept with a recorded BAS. When the books changed after
+ * the record (for example an opening balance reversed), the recorded one is still shown.
+ */
+export function booksStartNotes(
+  now: BooksStart | null | undefined,
+  recorded: BooksStart | null | undefined,
+  basis?: string,
+): { text: string; recorded: string | null } | null {
+  if (now)
+    return {
+      text: booksStartText(now, basis),
+      recorded: recorded
+        ? 'This warning was kept with the BAS when it was recorded as lodged.'
+        : null,
+    };
+  if (recorded)
+    return {
+      text: `When this BAS was recorded: ${booksStartText(recorded, basis)}`,
+      recorded: null,
+    };
+  return null;
 }
 
 /**

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0528",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-584",
+      "file": ".agent/evidence/T-0528/20261228-215019-SS-PLAT-584-bas-books-start-inside-period-1440.png",
+      "test": "web/bas-default-period.spec.ts › T-0528 the books start inside the BAS period › SS-PLAT-584 the BAS says which sales and purchases are missing and what to do @ 1440 [T-0528]",
+      "commit": "d0f347de0660-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:50:19.482Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-584",
+      "file": ".agent/evidence/T-0528/20261228-215025-SS-PLAT-584-bas-books-start-inside-period-390.png",
+      "test": "web/bas-default-period.spec.ts › T-0528 the books start inside the BAS period › SS-PLAT-584 the BAS says which sales and purchases are missing and what to do @ 390 [T-0528]",
+      "commit": "d0f347de0660-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:50:25.534Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-584",
+      "file": ".agent/evidence/T-0528/20261228-215032-SS-PLAT-584-bas-books-start-recorded-1440.png",
+      "test": "web/bas-default-period.spec.ts › T-0528 the books start inside the BAS period › SS-PLAT-584 the warning kept with a recorded BAS is shown although the books changed since [T-0528 AC-3]",
+      "commit": "d0f347de0660-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:50:32.129Z",
+      "result": "passed"
+    }
+  ]
+}

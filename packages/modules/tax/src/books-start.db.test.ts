@@ -1,10 +1,11 @@
 /**
- * SS-PLAT-584 (T-0528, from T-0516 accounting review 1 M1, DL-1844): the BAS says when the books
- * start inside its period, because the sales and purchases before that day are not in its figures.
- * - With a live opening balance: its conversion date (the first day entered in LedgerForce) after
- *   the period's first day and on or before its last day.
- * - Without one: in the company's first BAS period (its first tax-settings row), the first posted
- *   entry dated after the period's first day.
+ * SS-PLAT-584 (T-0528, from T-0516 accounting review 1 M1; rule of re-review 2 n2, DL-1849): the
+ * BAS says which days of its period are not in LedgerForce.
+ * - With a live opening balance: every period that starts on or before the opening balance date
+ *   (its last day and periods wholly before it included, the worst case). Missing: from the
+ *   period's first day to the balance date or the period's last day, whichever is earlier.
+ * - Only without one: every period that starts before the first posted entry (opening-balance
+ *   entries and their reversals left out). A company with no entry says nothing.
  * Otherwise nothing; another tenant's company reads as none.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -54,6 +55,7 @@ const opening = async (fx: LedgerFixture, company: string, conversionDate: strin
      VALUES ($1, $2, $3, $4, $5, $6)`,
     [fx.tenantId, company, conversionDate, balance, id, `ob-${id}`],
   );
+  return id;
 };
 
 beforeAll(async () => {
@@ -66,8 +68,11 @@ afterAll(async () => {
   await (f as LedgerFixture | undefined)?.close();
 });
 
-describe('SS-PLAT-584 the BAS says when the books start inside its period [T-0528]', () => {
-  it('opening balances from 1 December: October to December is missing 1 October to 30 November; January is whole', async () => {
+const NOV = { from: '2026-11-01', to: '2026-11-30' };
+const JUL = { from: '2026-07-01', to: '2026-09-30' };
+
+describe('SS-PLAT-584 the BAS says when its period starts on or before the books start [T-0528]', () => {
+  it('opening balances from 1 December: October to December is missing 1 October to 30 November; January is whole; another tenant sees none', async () => {
     const co = await f.addCompany('December Start Pty Ltd');
     await quarterly(f, co);
     await opening(f, co, '2026-12-01');
@@ -79,22 +84,43 @@ describe('SS-PLAT-584 the BAS says when the books start inside its period [T-052
       missingTo: '2026-11-30',
     });
     expect(await warning(f, co, JAN)).toBeNull();
-    // Another tenant cannot see it: none.
     expect(await warning(other, co, OCT)).toBeNull();
   });
 
-  it('opening balances on the first day of the period, or on its last day plus one: none', async () => {
+  it("the worst case: opening balance on the period's last day, or after it: the whole period is missing", async () => {
+    const co = await f.addCompany('Year End Start Pty Ltd');
+    await quarterly(f, co);
+    await opening(f, co, '2027-01-01'); // balance date 31 December
+    expect(await warning(f, co, OCT)).toEqual({
+      kind: 'opening_balance',
+      startsOn: '2027-01-01',
+      missingFrom: '2026-10-01',
+      missingTo: '2026-12-31',
+    });
+    // A monthly BAS wholly before the balance date: the whole month.
+    expect(await warning(f, co, NOV)).toEqual({
+      kind: 'opening_balance',
+      startsOn: '2027-01-01',
+      missingFrom: '2026-11-01',
+      missingTo: '2026-11-30',
+    });
+    expect(await warning(f, co, JAN)).toBeNull();
+  });
+
+  it('opening balance at 30 September: October to December is whole; with an opening balance the first entry does not count (31 December and 5 January: nothing missing)', async () => {
     const first = await f.addCompany('October Start Pty Ltd');
     await quarterly(f, first);
     await opening(f, first, '2026-10-01');
+    await entry(f, first, '2026-11-20');
     expect(await warning(f, first, OCT)).toBeNull();
-    const next = await f.addCompany('January Start Pty Ltd');
-    await quarterly(f, next);
-    await opening(f, next, '2027-01-01');
-    expect(await warning(f, next, OCT)).toBeNull();
+    const jan = await f.addCompany('January Books Pty Ltd');
+    await quarterly(f, jan);
+    await opening(f, jan, '2027-01-01');
+    await entry(f, jan, '2027-01-05');
+    expect(await warning(f, jan, JAN)).toBeNull();
   });
 
-  it('no opening balance: the first entry after the first day of the first BAS period; not in a later period', async () => {
+  it('no opening balance: every period that starts before the first posted entry; a period from its first day or later is whole; no entry, nothing said', async () => {
     const co = await f.addCompany('Late Entry Pty Ltd');
     await quarterly(f, co);
     await entry(f, co, '2026-10-20');
@@ -104,21 +130,44 @@ describe('SS-PLAT-584 the BAS says when the books start inside its period [T-052
       missingFrom: '2026-10-01',
       missingTo: '2026-10-19',
     });
+    expect(await warning(f, co, JUL)).toEqual({
+      kind: 'first_entry',
+      startsOn: '2026-10-20',
+      missingFrom: '2026-07-01',
+      missingTo: '2026-09-30',
+    });
     expect(await warning(f, co, JAN)).toBeNull();
-    // An entry on the first day: whole.
     const whole = await f.addCompany('First Day Pty Ltd');
     await quarterly(f, whole);
     await entry(f, whole, '2026-10-01');
     expect(await warning(f, whole, OCT)).toBeNull();
-    // A first entry in a later period than the first BAS period: that later BAS is not the first,
-    // so nothing is said there (the first BAS was nil).
-    const quiet = await f.addCompany('Quiet Quarter Pty Ltd');
-    await quarterly(f, quiet);
-    await entry(f, quiet, '2027-02-10');
-    expect(await warning(f, quiet, JAN)).toBeNull();
-    // No entry at all (a nil BAS): nothing to say.
     const none = await f.addCompany('Nothing Yet Pty Ltd');
     await quarterly(f, none);
     expect(await warning(f, none, OCT)).toBeNull();
+  });
+
+  it('a reversed opening balance is not live: the first entry counts, leaving out the opening-balance entry and its reversal', async () => {
+    const co = await f.addCompany('Reversed Opening Pty Ltd');
+    await quarterly(f, co);
+    // An opening balance at 30 November, reversed: it would otherwise warn for 1 October to
+    // 30 November.
+    const ob = await opening(f, co, '2026-12-01');
+    await f.inTenant((trx) =>
+      f.insertEntry(
+        trx,
+        [
+          { code: '3000', debit: '100.0000' },
+          { code: '1010', credit: '100.0000' },
+        ],
+        { company: co, entryDate: '2026-12-02', sourceType: 'ledger_reversal', reversalOf: ob },
+      ),
+    );
+    await entry(f, co, '2026-11-03');
+    expect(await warning(f, co, OCT)).toEqual({
+      kind: 'first_entry',
+      startsOn: '2026-11-03',
+      missingFrom: '2026-10-01',
+      missingTo: '2026-11-02',
+    });
   });
 });

@@ -195,6 +195,13 @@ export interface BasPreparation {
     missing_from: string;
     missing_to: string;
   } | null;
+  /** T-0528 AC-3: the warning kept with the recorded BAS; null when none was kept. */
+  books_start_recorded?: {
+    kind: 'opening_balance' | 'first_entry';
+    starts_on: string;
+    missing_from: string;
+    missing_to: string;
+  } | null;
   company_id: string;
   from: string;
   to: string;

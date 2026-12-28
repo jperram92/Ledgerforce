@@ -51,7 +51,7 @@ import {
   basDefaultNote,
   basNotStarted,
   basPeriod,
-  booksStartText,
+  booksStartNotes,
   dayWords,
   localToday,
   reportMessage,
@@ -1127,12 +1127,13 @@ function StoredNote({ snapshot, lodgedOn }: { snapshot: LodgedBasSnapshot; lodge
 }
 
 /** T-0528 (SS-PLAT-584): the books start inside this period; the fact and the next step. */
-function BooksStartWarning({ text }: { text: string }) {
+function BooksStartWarning({ text, recorded }: { text: string; recorded: string | null }) {
   const id = useId();
   return (
     <section className="admin-block bas-warning" aria-labelledby={id}>
       <h2 id={id}>Sales and purchases missing from this BAS</h2>
       <p>{text}</p>
+      {recorded ? <p className="admin-note">{recorded}</p> : null}
     </section>
   );
 }
@@ -1384,6 +1385,13 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
         {state ??
           (bas ? (
             <>
+              {/* T-0528: before the lodgement form, so it is read before recording. */}
+              {(() => {
+                const notes = booksStartNotes(bas.books_start, bas.books_start_recorded, bas.basis);
+                return notes ? (
+                  <BooksStartWarning text={notes.text} recorded={notes.recorded} />
+                ) : null;
+              })()}
               <div className="admin-block">
                 <ReportScope>
                   {co?.name}, {dayWords(bas.from)} to {dayWords(bas.to)}, {BASIS_WORDS[bas.basis]}.
@@ -1435,9 +1443,6 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   </>
                 )}
               </div>
-              {bas.books_start ? (
-                <BooksStartWarning text={booksStartText(bas.books_start)} />
-              ) : null}
               {(bas.lodged_bas_warnings ?? []).map((w, i) => (
                 <LodgedWarning
                   key={`${w.code}:${w.from ?? ''}:${String(i)}`}

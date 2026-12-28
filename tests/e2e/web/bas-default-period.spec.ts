@@ -356,6 +356,30 @@ test.describe('T-0528 the books start inside the BAS period', () => {
       await evidence('SS-PLAT-584', `bas-books-start-inside-period-${String(width)}`);
     });
   }
+  test('SS-PLAT-584 the warning kept with a recorded BAS is shown although the books changed since [T-0528 AC-3]', async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, FIRST_QUARTER, {
+      books_start: null,
+      books_start_recorded: {
+        kind: 'opening_balance',
+        starts_on: '2026-12-01',
+        missing_from: '2026-10-01',
+        missing_to: '2026-11-30',
+      },
+    });
+    await open(page, '/reports/bas', 1440);
+    await expect(
+      page.getByRole('region', { name: 'Sales and purchases missing from this BAS' }),
+    ).toContainText(
+      'When this BAS was recorded: Your books in LedgerForce start on 1 Dec 2026, so sales and purchases from 1 Oct 2026 to 30 Nov 2026 are not in this BAS.',
+    );
+    await assertPage(page, 1440);
+    expect(f.errors).toEqual([]);
+    await evidence('SS-PLAT-584', 'bas-books-start-recorded-1440');
+  });
+
   test('SS-PLAT-584 no warning when books_start is null [T-0528]', async ({ page }) => {
     const f = await fakeApi(page, FIRST_QUARTER, { books_start: null });
     await open(page, '/reports/bas', 1440);

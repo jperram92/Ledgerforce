@@ -19,6 +19,17 @@ const people: Record<string, { id: string; roles: string[] }> = {
   clerk: { id: randomUUID(), roles: ['ap_clerk'] },
 };
 
+const lodge = (body: Record<string, unknown>, who = 'accountant') =>
+  fetch(`${api.url}/tax/bas/lodgements`, {
+    method: 'POST',
+    headers: {
+      'sec-fetch-site': 'same-origin',
+      cookie: `lf_session=${cookies.get(who) ?? ''}`,
+      'content-type': 'application/json',
+      'idempotency-key': `k-${randomUUID()}`,
+    },
+    body: JSON.stringify(body),
+  });
 const get = (companyId: string, from: string, to: string, who = 'accountant') =>
   fetch(`${api.url}/tax/bas/single-supply?company_id=${companyId}&from=${from}&to=${to}`, {
     headers: { 'sec-fetch-site': 'same-origin', cookie: `lf_session=${cookies.get(who) ?? ''}` },
@@ -94,5 +105,70 @@ describe('SS-PLAT-584 GET /tax/bas/single-supply says when the books start insid
     const jan = await get(f.companyId, '2027-01-01', '2027-03-31');
     expect(jan.status).toBe(200);
     expect(((await jan.json()) as Record<string, unknown>)['books_start']).toBeNull();
+  });
+
+  it('AC-3: a BAS with the warning can still be recorded, and the warning is kept with the record (books_start_recorded), immutable', async () => {
+    // Another company: quarterly from 1 July, opening balances from 1 September.
+    const co = await f.addCompany('Recorded Warning Pty Ltd');
+    await f.inTenant((trx) =>
+      setTaxSettings(trx, {
+        companyId: co,
+        effectiveFrom: '2026-07-01',
+        gstBasis: 'accrual',
+        basFrequency: 'quarterly',
+      }),
+    );
+    const id = await f.inTenant((trx) =>
+      f.insertEntry(
+        trx,
+        [
+          { code: '1010', debit: '100.0000' },
+          { code: '3000', credit: '100.0000' },
+        ],
+        { company: co, entryDate: '2026-08-31', sourceType: 'ledger_opening_balance' },
+      ),
+    );
+    await f.admin.query(
+      `INSERT INTO app.opening_balance (tenant_id, company_id, conversion_date, balance_date, entry_id, idempotency_key)
+       VALUES ($1, $2, '2026-09-01', '2026-08-31', $3, 'ob-api-recorded')`,
+      [f.tenantId, co, id],
+    );
+    const r = await lodge({
+      company_id: co,
+      from: '2026-07-01',
+      to: '2026-09-30',
+      lodged_on: '2026-10-20',
+    });
+    expect(r.status, await r.clone().text()).toBe(201);
+    const jul = (await (await get(co, '2026-07-01', '2026-09-30')).json()) as Record<
+      string,
+      unknown
+    >;
+    const recorded = {
+      kind: 'opening_balance',
+      starts_on: '2026-09-01',
+      missing_from: '2026-07-01',
+      missing_to: '2026-08-31',
+    };
+    expect(jul['books_start']).toEqual(recorded);
+    expect(jul['books_start_recorded']).toEqual(recorded);
+    const rows = await f.admin.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM app.bas_lodgement_books_start WHERE company_id = $1',
+      [co],
+    );
+    expect(rows.rows[0]?.n).toBe(1);
+    // Immutable: the database refuses a change, also for the owner role.
+    await expect(
+      f.admin.query(
+        `UPDATE app.bas_lodgement_books_start SET missing_to = '2026-07-31' WHERE company_id = $1`,
+        [co],
+      ),
+    ).rejects.toThrow();
+    // A period not recorded has no recorded warning.
+    const oct = (await (await get(co, '2026-10-01', '2026-12-31')).json()) as Record<
+      string,
+      unknown
+    >;
+    expect(oct['books_start_recorded']).toBeNull();
   });
 });

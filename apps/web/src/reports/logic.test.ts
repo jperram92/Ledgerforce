@@ -4,6 +4,7 @@ import { AdminApiError } from '../admin/client.ts';
 import {
   basDefaultNote,
   basNotStarted,
+  booksStartNotes,
   booksStartText,
   basPeriod,
   csvAmount,
@@ -279,6 +280,46 @@ describe('SS-PLAT-584 the BAS says when the books start inside its period [T-052
       }),
     ).toBe(
       'The first entry in LedgerForce is dated 20 Oct 2026, so any sales and purchases from 1 Oct 2026 to 19 Oct 2026 are not in this BAS. Lodge this BAS from your old system, or enter those sales and purchases with their tax codes first.',
+    );
+  });
+});
+
+describe('SS-PLAT-584 the warning kept with a recorded BAS [T-0528 AC-3]', () => {
+  const W = {
+    kind: 'opening_balance' as const,
+    starts_on: '2026-09-01',
+    missing_from: '2026-07-01',
+    missing_to: '2026-08-31',
+  };
+  it('shows the warning now, and says it was kept with the record; or the recorded one alone; or nothing', () => {
+    expect(booksStartNotes(W, W)).toEqual({
+      text: booksStartText(W),
+      recorded: 'This warning was kept with the BAS when it was recorded as lodged.',
+    });
+    expect(booksStartNotes(null, W)).toEqual({
+      text: `When this BAS was recorded: ${booksStartText(W)}`,
+      recorded: null,
+    });
+    expect(booksStartNotes(W, null)).toEqual({ text: booksStartText(W), recorded: null });
+    expect(booksStartNotes(null, null)).toBeNull();
+    expect(booksStartNotes(undefined, undefined)).toBeNull();
+  });
+});
+
+describe('SS-PLAT-584 cash basis words [T-0528 Q2]', () => {
+  it('on the cash basis the missing days are payments received and made', () => {
+    expect(
+      booksStartText(
+        {
+          kind: 'opening_balance',
+          starts_on: '2026-12-01',
+          missing_from: '2026-10-01',
+          missing_to: '2026-11-30',
+        },
+        'cash',
+      ),
+    ).toBe(
+      'Your books in LedgerForce start on 1 Dec 2026, so payments received and made from 1 Oct 2026 to 30 Nov 2026 are not in this BAS. Lodge this BAS from your old system, or enter those payments with their invoices and bills first.',
     );
   });
 });
