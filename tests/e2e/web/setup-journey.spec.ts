@@ -1033,13 +1033,16 @@ for (const width of [1440, 390]) {
     await backToWizard(page);
     await complete(page, 4);
 
-    // Steps 5 and 6 happen in Salesforce: the wizard says so, and Check again reads it afresh.
+    // Step 5 links to the Salesforce connection screen (T-0518); Check again reads it afresh.
     await expect(stepItem(page, 5)).toContainText('Salesforce is not connected');
     await expect(stepItem(page, 5)).toContainText(
-      'Salesforce is connected from the LedgerForce package in your Salesforce org',
+      'upload it to your External Client App in Salesforce, then check and connect',
     );
+    await expect(
+      stepItem(page, 5).getByRole('link', { name: 'Salesforce connection' }),
+    ).toHaveAttribute('href', '/settings/salesforce');
     await shot('SS-PLAT-361', 'step-5-salesforce-not-connected', true);
-    // The Owner connects the org and chooses Opportunity in the LedgerForce package in Salesforce.
+    // The Owner connects the org and chooses what starts an invoice (faked here).
     f.salesforce.connected = true;
     f.salesforce.trigger = true;
     await stepItem(page, 5).getByRole('button', { name: 'Check again' }).click();

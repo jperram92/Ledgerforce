@@ -359,16 +359,17 @@ function Billing({
   b,
   client,
   companyId,
+  onNotice,
 }: {
   b: BillingSetup;
   client: SalesforceClient;
   companyId: string;
+  onNotice: (n: string) => void;
 }) {
   const queryClient = useQueryClient();
   const [trigger, setTrigger] = useState(b.invoice_trigger);
   const [stages, setStages] = useState(b.won_stages.join('\n'));
   const [from, setFrom] = useState(b.invoice_from ?? b.invoice_from_default ?? '');
-  const [saved, setSaved] = useState(false);
   const ids = { h: useId(), t: useId(), s: useId(), f: useId(), fn: useId() };
   const save = useMutation({
     mutationFn: () =>
@@ -377,8 +378,9 @@ function Billing({
         { invoice_trigger: trigger, won_stages: stagesOf(stages), invoice_from: from },
         newKey(),
       ),
-    onSuccess: async () => {
-      setSaved(true);
+    onSuccess: async (r) => {
+      // The form remounts with the saved values, so the notice is the page's.
+      onNotice(`Saved. Deals won from ${r.invoice_from ?? from} are invoiced.`);
       await queryClient.invalidateQueries({ queryKey: billingKey(companyId) });
     },
   });
@@ -391,7 +393,6 @@ function Billing({
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          setSaved(false);
           save.mutate();
         }}
       >
@@ -426,11 +427,6 @@ function Billing({
           </button>
         </div>
         {save.isError ? <Said error={save.error} /> : null}
-        {saved ? (
-          <p className="done" role="status">
-            Saved.
-          </p>
-        ) : null}
       </form>
     </section>
   );
@@ -509,6 +505,7 @@ export function SalesforceConnectionPage() {
               b={billing.data}
               client={client}
               companyId={companyId}
+              onNotice={setNotice}
             />
           </>
         ) : (
