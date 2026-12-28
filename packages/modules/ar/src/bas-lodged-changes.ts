@@ -383,7 +383,10 @@ export async function lodgedPeriodChanges(
     ).map((r) => [r.key, r]),
   );
 
-  const raw: Omit<LodgedPeriodChange, 'group' | 'needsAnswer' | 'answer'>[] = [];
+  const raw: Omit<
+    LodgedPeriodChange,
+    'group' | 'needsAnswer' | 'answer' | 'count' | 'includedIn'
+  >[] = [];
   for (const [kind, ids] of [
     ['entry', newEntries],
     ['allocation', newAllocations],

@@ -92,7 +92,6 @@ import {
   type BasFrequencySetting,
 } from './bas-coverage.ts';
 import {
-  includedLabelMoves,
   lodgedPeriodChanges,
   pendingIncludedChanges,
   recordedIncludedChanges,
