@@ -312,10 +312,12 @@ function Connect({
   const until = prepared?.not_after ?? v.pending_key_pair?.not_after;
   if (v.connection && !opened)
     return (
-      <div className="gl-actions">
-        <button type="button" className="secondary" onClick={() => setOpened(true)}>
-          Replace the certificate or connect another org
-        </button>
+      <div className="admin-block">
+        <div className="gl-actions">
+          <button type="button" className="secondary" onClick={() => setOpened(true)}>
+            Replace the certificate or connect another org
+          </button>
+        </div>
       </div>
     );
   return (
@@ -344,7 +346,7 @@ function Connect({
           </div>
           {prepare.isError && !isStepUp(prepare.error) ? <Said error={prepare.error} /> : null}
           {pendingId ? (
-            <p className="admin-note">
+            <p className="admin-note settings-wrap">
               Certificate ready (fingerprint {fingerprintText(fingerprint ?? null)}, valid until{' '}
               {until?.slice(0, 10)}).{' '}
               <a href={client.certificateUrl(pendingId)} download="ledgerforce-salesforce.crt">

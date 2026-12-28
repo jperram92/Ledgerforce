@@ -337,6 +337,9 @@ for (const width of [1440, 390]) {
     await region(page, 'Connect').getByRole('button', { name: 'Make a certificate' }).click();
     const ready = region(page, 'Connect');
     await expect(ready).toContainText('Certificate ready (fingerprint AB:AB:');
+    // The fingerprint wraps inside its line at any width (it overflowed at 390 px before).
+    const note = ready.locator('p').filter({ hasText: 'Certificate ready' });
+    expect(await note.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     const link = ready.getByRole('link', { name: 'Download the certificate' });
     await expect(link).toHaveAttribute(
       'href',
