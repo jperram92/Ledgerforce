@@ -29,3 +29,14 @@ export {
   type SyncObject,
 } from './poller.ts';
 export { runResync, type ResyncReport } from './resync.ts';
+export {
+  IMPORT_ORDER,
+  IMPORT_STEP_LEASE_SECONDS,
+  IMPORT_STEP_MAX_PAGES,
+  importProgress,
+  importRunning,
+  runImportStep,
+  type ImportObjectProgress,
+  type ImportProgress,
+  type ImportStepResult,
+} from './import.ts';

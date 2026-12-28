@@ -298,11 +298,26 @@ export async function pollObject(o: PollOptions): Promise<PollReport> {
   return report;
 }
 
-/** The scheduler: poll every object in `polling` mode that is due. */
-export async function runPollingCycle(
-  ctx: PollContext,
-): Promise<{ polled: PollReport[]; failed: { entity: string; error: string }[] }> {
+/**
+ * True while the company's first import (T-0519 part 4, `import.ts`) has started and not finished:
+ * ordinary polls and the nightly replay wait for it, so the import's reference order holds.
+ */
+async function waitingForImport(ctx: PollContext): Promise<boolean> {
+  const { rows } = await withTenant(ctx.db, ctx.tenantId, (trx) =>
+    sql<{ status: string }>`SELECT status FROM app.salesforce_import
+                             WHERE company_id = ${ctx.companyId}`.execute(trx),
+  );
+  return rows[0]?.status === 'running';
+}
+
+/** The scheduler: poll every object in `polling` mode that is due (not while importing). */
+export async function runPollingCycle(ctx: PollContext): Promise<{
+  polled: PollReport[];
+  failed: { entity: string; error: string }[];
+  waitingForImport: boolean;
+}> {
   const now = (ctx.now ?? (() => new Date()))();
+  if (await waitingForImport(ctx)) return { polled: [], failed: [], waitingForImport: true };
   const due = await withTenant(ctx.db, ctx.tenantId, (trx) =>
     sql<{ entity_name: string }>`
       SELECT entity_name FROM app.salesforce_sync_object
@@ -319,16 +334,18 @@ export async function runPollingCycle(
       failed.push({ entity, error: (e as Error).message });
     }
   }
-  return { polled, failed };
+  return { polled, failed, waitingForImport: false };
 }
 
 /**
  * Inbound replay of the nightly reconciliation: every mapped object (or `entities`), whatever its
  * mode, from its watermark. Throws an AggregateError after trying all objects if any failed.
+ * Reads nothing while the company's first import runs (it reads everything anyway).
  */
 export async function reconcileInbound(
   ctx: PollContext & { entities?: readonly string[] },
 ): Promise<PollReport[]> {
+  if (await waitingForImport(ctx)) return [];
   const reports: PollReport[] = [];
   const errors: Error[] = [];
   for (const entity of ctx.entities ?? INBOUND_FIELD_MAP.map((m) => m.entity)) {

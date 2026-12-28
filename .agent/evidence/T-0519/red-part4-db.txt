@@ -1,0 +1,96 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35311
+ ❯ |db| packages/connectors/salesforce/src/polling/sf-import.db.test.ts (5 tests | 5 failed) 4619ms
+     × SS-PLAT-581: reference order, one page per step, counts from the processed changes; polls and the nightly replay wait until it is done 1030ms
+     × SS-PLAT-581: two workers: while one step runs, the other is told the company is busy; a dead holder’s lease expires and the next step goes on 920ms
+     × SS-PLAT-581: a crash at any request of any step: the end state is the same, every record applied once, nothing lost 964ms
+     × SS-PLAT-581: a restore with an old watermark reads everything again and applies nothing twice 908ms
+     × SS-PLAT-581: the import of one company does not hold another company of the tenant 795ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/polling/sf-import.db.test.ts > SS-PLAT-581: the first import reads every object in order, in bounded steps, once > SS-PLAT-581: reference order, one page per step, counts from the processed changes; polls and the nightly replay wait until it is done
+AssertionError: expected undefined to deeply equal [ 'Account', 'Contact', …(5) ]
+
+- Expected:
+[
+  "Account",
+  "Contact",
+  "Product2",
+  "Opportunity",
+  "Order",
+  "OpportunityLineItem",
+  "OrderItem",
+]
+
++ Received:
+undefined
+
+ ❯ packages/connectors/salesforce/src/polling/sf-import.db.test.ts:187:26
+    185|   it('SS-PLAT-581: reference order, one page per step, counts from the…
+    186|     const s = await setup();
+    187|     expect(IMPORT_ORDER).toEqual([
+       |                          ^
+    188|       'Account',
+    189|       'Contact',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/polling/sf-import.db.test.ts > SS-PLAT-581: the first import reads every object in order, in bounded steps, once > SS-PLAT-581: two workers: while one step runs, the other is told the company is busy; a dead holder’s lease expires and the next step goes on
+TypeError: runImportStep is not a function
+ ❯ packages/connectors/salesforce/src/polling/sf-import.db.test.ts:260:15
+    258|     const gate = new Promise<void>((r) => (release = r));
+    259|     const s = await setup({ gate });
+    260|     const a = runImportStep({ ...s.ctx(), maxPages: 1 });
+       |               ^
+    261|     // Wait (by database reads, no timer) until A holds the step lease…
+    262|     // waits at the gate.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/polling/sf-import.db.test.ts > SS-PLAT-581: the first import reads every object in order, in bounded steps, once > SS-PLAT-581: a crash at any request of any step: the end state is the same, every record applied once, nothing lost
+TypeError: runImportStep is not a function
+ ❯ importAll packages/connectors/salesforce/src/polling/sf-import.db.test.ts:171:21
+    169|   const objects: string[] = [];
+    170|   for (let i = 0; i < 40; i += 1) {
+    171|     const r = await runImportStep({ ...s.ctx(), maxPages: opts.maxPage…
+       |                     ^
+    172|       (e: unknown) => {
+    173|         if (!opts.tolerateErrors) throw e;
+ ❯ packages/connectors/salesforce/src/polling/sf-import.db.test.ts:295:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/polling/sf-import.db.test.ts > SS-PLAT-581: the first import reads every object in order, in bounded steps, once > SS-PLAT-581: a restore with an old watermark reads everything again and applies nothing twice
+TypeError: runImportStep is not a function
+ ❯ importAll packages/connectors/salesforce/src/polling/sf-import.db.test.ts:171:21
+    169|   const objects: string[] = [];
+    170|   for (let i = 0; i < 40; i += 1) {
+    171|     const r = await runImportStep({ ...s.ctx(), maxPages: opts.maxPage…
+       |                     ^
+    172|       (e: unknown) => {
+    173|         if (!opts.tolerateErrors) throw e;
+ ❯ packages/connectors/salesforce/src/polling/sf-import.db.test.ts:315:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/polling/sf-import.db.test.ts > SS-PLAT-581: the first import reads every object in order, in bounded steps, once > SS-PLAT-581: the import of one company does not hold another company of the tenant
+TypeError: runImportStep is not a function
+ ❯ packages/connectors/salesforce/src/polling/sf-import.db.test.ts:335:11
+    333|   it('SS-PLAT-581: the import of one company does not hold another com…
+    334|     const s = await setup();
+    335|     await runImportStep({ ...s.ctx(), maxPages: 1 });
+       |           ^
+    336|     const other = await withTenant(s.f.db, s.tenant, (trx) =>
+    337|       importProgress(trx, s.f.otherCompanyId),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  02:16:36
+   Duration  6.86s (transform 868ms, setup 0ms, import 1.22s, tests 4.62s, environment 0ms)
+
