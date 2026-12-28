@@ -2721,7 +2721,7 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
 - **Given** a recorded decision · **When** the contact changes before the email is sent · **Then** nothing is sent, the email stays held, and the Sync issue names the new masked recipient. ~~A person's retry sends it there~~ (superseded by DL-1835: a retry only checks again). A further change asks again.
 - Security review 1 (DL-1835):
   - **M-1.** **Given** an approved decision · **When** the email goes out through the payment link request and the event after it (a), through a new PDF after a bank account change (b), or the decision had no Billing To contact (c, digest of no recipients) · **Then** every event carries the approved recipients, and a change in between asks again and sends nothing. (d) Recipients confirmed on the page, then the payment link: the email goes to the confirmed recipients, once.
-  - **L-1.** After a review, the older held request (even retried) and a reviewed request without recipients are refused with SUPERSEDED_BY_REVIEW, naming the PDF page.
+  - ~~**L-1.** After a review, the older held request (even retried) and a reviewed request without recipients are refused with SUPERSEDED_BY_REVIEW, naming the PDF page.~~ Superseded by DL-1843: they wait as RECIPIENT_CHANGED ("not yet approved") and the PDF page sends them after a confirmation.
   - **L-2, L-3, L-4.**
     - Recipients are shown in full only with `ar.invoice.pdf_review` and step-up.
     - The invoice page shows "Held invoice email" (the versions list says `email_recipients_changed`), also after the issue was ignored.
@@ -2729,5 +2729,9 @@ Additional evidence at repair commit 653bb06; earlier records retained. This is 
     - The Accountant (sync.issues.manage) gets 403; a stale sign-in gets 401 `step_up_required`.
   - **L-5.** The issue message starts with the check reference and says "and N more".
   - **L-6.** Tests cover a Cc in the digest, list order, RECIPIENT_CHANGED alone holding the email, and a resolved failure ending the pending state (`mutations-secreview.txt`).
+- Security review 2 (DL-1843):
+  - **M-2.** **Given** a reissue review that took no email over · **When** the first email was still queued (N4), or failed for want of a contact and the contact is added and its issue retried (N3) · **Then** nothing is sent; it fails RECIPIENT_CHANGED "not yet approved" (masked); the invoice counts as held (no reminder); the PDF page shows it and the confirmation sends it once; a later retry sends nothing more.
+  - **L-a.** Retrying the older held issue after a recipient change keeps the confirmation on the page. **L-b.** A review's PDF request and a stored email event of T-0487 shape (no digest) store the PDF and wait for confirmation. **L-c.** A NO_RECIPIENT failure after a reissue review is shown on the page (add a contact); once a contact exists it asks without a retry. **L-d.** Two confirmations at once: the second waits on the per-invoice lock and is refused; none after delivery; only this company's failures; a key used for another invoice is refused.
+  - **Property (fast-check).** For any order of review, contact change, retry, ignore, new PDF, payment link and confirmation: an email never delivered is queued or offered on the invoice page; after a review it goes only to approved recipients; never twice.
 - R-2: removing the per-invoice `lf.invoice_email` lock, or offering the link in the plain email when nothing is owed, makes a test fail (`mutations-r2.txt`). Tested at 1440 and 390 with axe.
 

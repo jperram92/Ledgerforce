@@ -9371,3 +9371,70 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - additive API fields and endpoints;
   - no migration, no ledger change, goldens none.
 - ADR: none (additive to the T-0487 endpoints, ADR-0143 unchanged) · Status: accepted (independent security re-review pending)
+
+### DL-1843 — Invoice email after a PDF review: without approved recipients it waits on the PDF page and is never refused for good (corrects DL-1835; T-0508 security review 2)
+- **Date:** 2026-12-28 · **By:** claude (builder E), on the coordinator's decisions · **Task:** T-0508 · Category: security
+- **Corrects DL-1835:**
+  - Its **L-1** ("an email event without approved recipients is never sent: SUPERSEDED_BY_REVIEW,
+    permanent") blocked some first emails for good (M-2). It is superseded here.
+  - Its **Keyed hash** residual risk is extended: readers of the audit log (`audit_log.read`) also
+    see the digest (decision and confirmation audit, `email_recipients_sha256`). It sits next to
+    no address there; same Info level and the same later remedy.
+  - The rest of DL-1835 stands.
+- **Decision:**
+  - **M-2.**
+    - Applies to an invoice email event that carries no approved recipients, for an invoice whose
+      PDF a person reviewed and decided to issue again. Examples: the first email still queued or
+      failed during the review; the older held request retried; an event queued by T-0487 code.
+    - The event fails `RECIPIENT_CHANGED`, worded "not yet approved" (permanent, a Sync issue, the
+      address masked, the check reference first).
+    - The PDF page's held-email panel then shows the address in full to a person with the review
+      permission, and sends after their confirmation.
+    - The delivery key `invoice:<id>` still prevents a second email.
+    - `SUPERSEDED_BY_REVIEW` and its class are removed: nothing needs them, because the older
+      request now waits the same way.
+  - **Held.** While it waits the invoice counts as held, so no reminder goes out for an invoice the
+    customer never received. That covers a `RECIPIENT_CHANGED` failure (as before) and, new, a
+    `NO_RECIPIENT` failure after a reissue review.
+  - **L-a.** Retrying the older issue gives the same wait, so the panel stays.
+  - **L-b.**
+    - A review's PDF request queued by T-0487 code without a digest: the PDF job stores the PDF and
+      publishes the email event without the review id, and the email handler holds it as above.
+    - The route builder still refuses a reviewed event without recipients.
+    - A stored email event of T-0487 shape waits the same way.
+    - Correction to the report: migration 0119 is on `main` (PR #20), but nothing is released, so
+      no customer has such events. The fix covers them anyway, with a test for each shape.
+  - **L-c.**
+    - A `NO_RECIPIENT` failure after a reissue review is shown in the panel too. With no contact,
+      it says to add one on the customer's page and come back. Once a contact exists it asks for
+      the confirmation, without a retry of the issue.
+    - `EmailError` now records its code (`errorCode`) for the outbox.
+    - The panel intro names both causes: contacts changed, or nobody approved them yet.
+  - **L-d.** Tests for the four confirmation rules: one at a time under the per-invoice lock (the
+    second waits, then is refused); never after delivery; only this company's failures; a key used
+    for another invoice is refused. Mutations: `.agent/evidence/T-0508/mutations-secreview2.txt`.
+  - **Invariant, property test (fast-check, 100 random orders per run):**
+    - Steps: review, contact change, contact removed or added, retry, ignore, new PDF (another
+      remittance account), payment link (Stripe accepted or not), confirmation, delivery of any
+      queued event.
+    - Checked: an invoice email never delivered is queued, or the invoice page offers it (the
+      review form before a review, the panel after); after a review it goes only to recipients a
+      person approved (review or confirmation); never twice; held while it waits.
+    - At c04d4f96 the property fails within two runs: review before the first delivery, nothing
+      offered.
+  - **Dev tooling:** `fast-check` (already the repo's pinned 4.10.2) added to the worker's
+    devDependencies for the property test.
+- **Tests changed on purpose (not weakened):** the L-1 test now expects the wait
+  (`RECIPIENT_CHANGED`, "not yet approved", no address) instead of the permanent refusal, for both
+  the older request and the request without recipients.
+- **Why:** T-0508 security re-review 2 (FAIL, 1 Medium new, 4 Low;
+  `.agent/evidence/T-0508/security-review-2.md`). A review could block the invoice's first email
+  for good, with no way out in the app, while reminders went out.
+- **Alternatives:**
+  - Send an event without recipients to today's contacts when the review took no email over.
+    Rejected: nobody approved them after the review, which is the rule DL-1801 set.
+  - A resend function (`ar.invoice.send`). Rejected for this fix: the panel already confirms and
+    sends with step-up, and one way is easier to keep safe.
+- **Consequence:** no migration, no ledger change, goldens none. The API is unchanged; the panel
+  covers more cases.
+- ADR: none · Status: accepted (independent security re-review 3 pending)

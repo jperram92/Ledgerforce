@@ -71,6 +71,7 @@ import { createOutboxHarness, type OutboxHarness } from '@ledgerforce/outbox/tes
 import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
 import type { Transaction } from 'kysely';
 import type { PgBoss } from 'pg-boss';
+import fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { invoicePdfHandler, type InvoiceEventOutbox } from './invoice-pdf-job.ts';
 
@@ -1795,4 +1796,241 @@ describe('SS-PLAT-571 a review never blocks the first email: without approved re
     );
     expect(outbox.events.filter((e) => e.topic === INVOICE_PDF_STORED)).toHaveLength(1);
   }, 60_000);
+});
+
+/**
+ * T-0508 security review 2 (DL-1843): one invariant for any order of review, contact change, retry,
+ * ignore, new PDF, payment link and confirmation. An invoice email that was never delivered is
+ * queued, or shown on the invoice page with a way to send it (the review form before a review, the
+ * held-email panel after it); after a review it is never sent to recipients nobody approved, and it
+ * is never sent twice. The worker is played by hand: every queued event is delivered when the step
+ * says so, a failure becomes a Sync issue, and a retried issue queues its event again.
+ */
+describe('SS-PLAT-571 property: a held invoice email is never lost, never sent unapproved after a review, never sent twice [T-0508 security review 2, DL-1843]', () => {
+  type Step =
+    | { k: 'deliver'; i: number }
+    | { k: 'review' }
+    | { k: 'contact'; email: string }
+    | { k: 'roles'; on: boolean }
+    | { k: 'retry'; i: number }
+    | { k: 'ignore'; i: number }
+    | { k: 'newPdf' }
+    | { k: 'confirm' };
+  const step: fc.Arbitrary<Step> = fc.oneof(
+    fc.record({ k: fc.constant('deliver' as const), i: fc.nat(5) }),
+    fc.record({ k: fc.constant('deliver' as const), i: fc.nat(5) }),
+    fc.constant({ k: 'review' as const }),
+    fc.record({
+      k: fc.constant('contact' as const),
+      email: fc.constantFrom(
+        'ap@acme.example',
+        'new.accounts@acme.example',
+        'mallory@other.example',
+      ),
+    }),
+    fc.record({ k: fc.constant('roles' as const), on: fc.boolean() }),
+    fc.record({ k: fc.constant('retry' as const), i: fc.nat(5) }),
+    fc.record({ k: fc.constant('ignore' as const), i: fc.nat(5) }),
+    fc.constant({ k: 'newPdf' as const }),
+    fc.constant({ k: 'confirm' as const }),
+  );
+  const noLink = { lookup: async () => ({ kind: 'missing' as const }) };
+
+  it('SS-PLAT-571 property over random orders of the steps (fast-check)', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(step, { minLength: 1, maxLength: 8 }),
+        fc.boolean(),
+        async (steps, stripe) => {
+          const { x, reviewer, aud, aud2 } = await legacyScenario();
+          let designated = aud;
+          if (stripe) {
+            await base.f.admin.query(
+              `UPDATE app.ar_settings
+                  SET accepted_payment_methods = ARRAY['bank_transfer', 'stripe']
+                WHERE company_id = $1`,
+              [x.f.companyId],
+            );
+          }
+          const sender = new CapturingSender();
+          const outbox = recordingOutbox();
+          const pending: string[] = [await event(x, INVOICE_PDF_STORED)];
+          const topics = new Map<string, string>([[pending[0] ?? '', INVOICE_PDF_STORED]]);
+          const issues: { eventId: string; issueId: string; status: string }[] = [];
+          const approved = new Set<string>();
+          let reviewed = false;
+          const handlerFor = (topic: string): OutboxHandler | null =>
+            topic === INVOICE_PDF_STORED
+              ? storedInvoiceEmailHandler({ sender, kms, outbox, paymentLinkStore: noLink })
+              : topic === INVOICE_PDF_REQUESTED
+                ? invoicePdfHandler({ renderer, outbox, kms })
+                : topic === INVOICE_PAYMENT_LINK_REQUESTED
+                  ? stripePaymentLinkPrepareHandler({ client: null, outbox })
+                  : null;
+          /** Events a committed step published join the queue. */
+          const take = (from: number) => {
+            for (const e of outbox.events.slice(from)) {
+              topics.set(e.id, e.topic);
+              pending.push(e.id);
+            }
+          };
+          const deliverOne = async (eventId: string) => {
+            const handler = handlerFor(topics.get(eventId) ?? '');
+            if (!handler) return;
+            const before = outbox.events.length;
+            const sentBefore = sender.sent.length;
+            const error = await run(x, handler, eventId).then(
+              () => null,
+              (e: unknown) => e,
+            );
+            if (error === null) {
+              take(before);
+            } else {
+              // Rolled back: what it published never existed.
+              outbox.events.length = before;
+              const failure = describeFailure(error);
+              const known = issues.find((i) => i.eventId === eventId && i.status !== 'resolved');
+              await inApp(x, (trx) =>
+                recordDeliveryFailure(trx, {
+                  eventId,
+                  handler: handler.name,
+                  attempt: 1,
+                  failure,
+                }),
+              );
+              if (known) {
+                await base.f.admin.query(
+                  `UPDATE app.sync_issue
+                      SET status = 'open', attempts = attempts + 1,
+                          dead_letter_job_id = gen_random_uuid(), error_name = $2, error_code = $3,
+                          retryable = $4, error_message = $5, last_failed_at = clock_timestamp()
+                    WHERE id = $1`,
+                  [
+                    known.issueId,
+                    failure.errorName,
+                    failure.errorCode,
+                    failure.retryable,
+                    failure.message,
+                  ],
+                );
+                known.status = 'open';
+              } else {
+                const { rows } = await base.f.admin.query<{ id: string }>(
+                  `INSERT INTO app.sync_issue
+                     (tenant_id, company_id, event_id, handler, connector, status, attempts,
+                      error_name, error_code, retryable, error_message, dead_letter_job_id,
+                      first_failed_at, last_failed_at)
+                   VALUES ($1, $2, $3, $4, $5, 'open', 1, $6, $7, $8, $9, gen_random_uuid(),
+                           clock_timestamp(), clock_timestamp())
+                   RETURNING id`,
+                  [
+                    x.f.tenantId,
+                    x.f.companyId,
+                    eventId,
+                    handler.name,
+                    handler.name.split('.')[0],
+                    failure.errorName,
+                    failure.errorCode,
+                    failure.retryable,
+                    failure.message,
+                  ],
+                );
+                issues.push({ eventId, issueId: rows[0]?.id ?? '', status: 'open' });
+              }
+            }
+            // Never twice; after a review, only to recipients a person approved.
+            expect(sender.sent.length).toBeLessThanOrEqual(1);
+            if (sender.sent.length > sentBefore && reviewed) {
+              const m = sender.sent[sender.sent.length - 1];
+              const digest = invoiceRecipientsDigest({ to: m?.to ?? [], cc: m?.cc ?? [] });
+              expect(approved.has(digest), `sent to ${JSON.stringify(m?.to)}`).toBe(true);
+            }
+          };
+          const actionable = () =>
+            issues.filter((i) => i.status === 'open' || i.status === 'ignored');
+          for (const st of steps) {
+            if (st.k === 'deliver') {
+              if (pending.length === 0) continue;
+              const [id] = pending.splice(st.i % pending.length, 1);
+              await deliverOne(id ?? '');
+            } else if (st.k === 'review') {
+              const v = await view(x).catch(() => null);
+              if (!v || v.pending) continue;
+              const before = outbox.events.length;
+              const ok = await decide(x, outbox, {
+                ...reissueDecision(reviewer, v.digest),
+                emailPromised: v.email.sends,
+                emailRecipientsDigest: v.email.recipientsDigest,
+              }).then(
+                () => true,
+                () => false,
+              );
+              if (!ok) {
+                outbox.events.length = before;
+                continue;
+              }
+              reviewed = true;
+              if (v.email.sends && v.email.recipientsDigest) approved.add(v.email.recipientsDigest);
+              // The review resolves the issues it names (ignored with a note).
+              for (const i of issues) {
+                const row = await issueOf(i.issueId);
+                if (row) i.status = row.status;
+              }
+              take(before);
+            } else if (st.k === 'contact') {
+              await changeBillingTo(x, st.email);
+            } else if (st.k === 'roles') {
+              await contactRoles(x, st.on);
+            } else if (st.k === 'retry' || st.k === 'ignore') {
+              const list = actionable().filter((i) => st.k === 'retry' || i.status === 'open');
+              const it = list[st.i % Math.max(list.length, 1)];
+              if (!it) continue;
+              await setIssueStatus(it.issueId, st.k === 'retry' ? 'retried' : 'ignored', reviewer);
+              it.status = st.k === 'retry' ? 'retried' : 'ignored';
+              if (st.k === 'retry') pending.push(it.eventId);
+            } else if (st.k === 'newPdf') {
+              // The other remittance account each time: the stored PDF becomes outdated.
+              designated = designated === aud ? aud2 : aud;
+              await designateRemittanceAccount(x, designated);
+            } else {
+              const shown = await heldChange(x);
+              if (!shown?.recipientsDigest) continue;
+              const before = outbox.events.length;
+              const ok = await confirm(x, outbox, reviewer, shown.recipientsDigest).then(
+                () => true,
+                () => false,
+              );
+              if (!ok) {
+                outbox.events.length = before;
+                continue;
+              }
+              approved.add(shown.recipientsDigest);
+              take(before);
+            }
+          }
+          // The worker drains its queue (bounded: each event is delivered at most a few times).
+          for (let n = 0; pending.length > 0 && n < 40; n += 1) {
+            await deliverOne(pending.shift() ?? '');
+          }
+          expect(pending).toEqual([]);
+          if (sender.sent.length === 0) {
+            // Never lost: the invoice page offers a way to send it.
+            const panel = await heldChange(x);
+            const reviewForm = await view(x).then(
+              (v) => !v.pending,
+              () => false,
+            );
+            expect(
+              panel !== null || reviewForm,
+              `held email not offered: reviewed=${String(reviewed)} issues=${JSON.stringify(
+                await Promise.all(issues.map((i) => issueOf(i.issueId))),
+              )}`,
+            ).toBe(true);
+            if (reviewed) expect(await heldNow(x)).toBe(true);
+          }
+        },
+      ),
+      { numRuns: 100, endOnFailure: true },
+    );
+  }, 600_000);
 });
