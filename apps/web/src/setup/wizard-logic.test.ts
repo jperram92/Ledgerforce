@@ -60,6 +60,11 @@ describe('T-0091 setup wizard logic', () => {
     expect(STEP_WHERE[3]).toMatchObject({ to: '/settings/tax', name: 'Tax settings' });
     expect(STEP_WHERE[4]).toMatchObject({ to: '/settings/bank-accounts', name: 'Bank accounts' });
     expect(STEP_WHERE[4]?.text).not.toMatch(/no LedgerForce screen/);
+    // T-0518: step 5 links to the Salesforce connection screen.
+    expect(STEP_WHERE[5]).toMatchObject({
+      to: '/settings/salesforce',
+      name: 'Salesforce connection',
+    });
     // T-0177: step 9 links to the opening balances screen.
     expect(STEP_WHERE[9]).toMatchObject({
       to: '/settings/setup/opening-balances',

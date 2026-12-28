@@ -28,3 +28,5 @@ export const SES_INBOUND = Symbol('SES_INBOUND');
 export const MAILBOX_OAUTH = Symbol('MAILBOX_OAUTH');
 /** Bills mailbox connection options (ADR-0111 rule 2): install switch and test hooks; may be null. */
 export const BILLS_MAILBOX = Symbol('BILLS_MAILBOX');
+/** Salesforce token endpoint client (T-0518, ADR-0151); tests inject the local fake endpoint. */
+export const SALESFORCE_TOKEN_HTTP = Symbol('SALESFORCE_TOKEN_HTTP');

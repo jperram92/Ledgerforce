@@ -29,6 +29,7 @@ type Screen =
   | '/accounting/chart'
   | '/settings/users'
   | '/settings/sync-issues'
+  | '/settings/salesforce'
   | '/settings/company'
   | '/settings/tax'
   | '/settings/bank-accounts'
@@ -71,8 +72,11 @@ export const STEP_WHERE: Record<number, Where> = {
     name: 'Bank accounts',
     text: 'Add your bank accounts, with the APCA user id and ABA user name batch payments need, on',
   },
+  // T-0518 (ADR-0151): LedgerForce makes the certificate and checks the connection.
   5: {
-    text: 'There is no LedgerForce screen for this yet: Salesforce is connected from the LedgerForce package in your Salesforce org.',
+    to: '/settings/salesforce',
+    name: 'Salesforce connection',
+    text: 'Make the certificate, upload it to your External Client App in Salesforce, then check and connect, and choose what starts an invoice, on',
   },
   6: {
     to: '/settings/sync-issues',

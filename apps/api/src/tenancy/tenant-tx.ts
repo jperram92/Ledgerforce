@@ -51,6 +51,18 @@ interface RequestScope {
    * returns the result of the repeated access checks.
    */
   commit?: ((audit: AuditDescription) => Promise<RunAccess>) | null;
+  /**
+   * Only on a mutating @OwnTransactions route (DL-1855): writes the request audit row in the
+   * given run transaction and marks the request audited.
+   */
+  recordAudit?: ((trx: Transaction<Database>, audit: AuditDescription) => Promise<void>) | null;
+  /**
+   * Called once a run that recorded the audit row has committed (security review 2 L1): only then
+   * does the request count as audited.
+   */
+  auditCommitted?: (() => void) | null;
+  /** Inside a run: whether this run recorded the audit row. */
+  runAudit?: { recorded: boolean };
 }
 
 const storage = new AsyncLocalStorage<RequestScope>();
@@ -80,12 +92,14 @@ export function runOutsideTenantTx<T>(
   authorize: (trx: Transaction<Database>) => Promise<RunAccess>,
   first: RunAccess,
   fn: () => Promise<T>,
+  extra: Pick<RequestScope, 'recordAudit' | 'auditCommitted'> = {},
 ): Promise<T> {
   const request: RequestScope = {
     trx: null,
     run: null,
     access: first.access,
     stepUpVerified: first.stepUpVerified,
+    ...extra,
   };
   request.run = async <R>(work: (trx: Transaction<Database>) => Promise<R>): Promise<R> => {
     if (storage.getStore()?.inRun) {
@@ -93,12 +107,16 @@ export function runOutsideTenantTx<T>(
         'TenantTx.run cannot be nested: use the trx of the run you are in (ADR-0108)',
       );
     }
-    return open(async (trx) => {
+    const runAudit = { recorded: false };
+    const result = await open(async (trx) => {
       const now = await authorize(trx);
       request.access = now.access;
       request.stepUpVerified = now.stepUpVerified;
-      return storage.run({ ...request, inRun: true }, () => work(trx));
+      return storage.run({ ...request, inRun: true, runAudit }, () => work(trx));
     });
+    // `open` resolved: the run committed, its audit row with it.
+    if (runAudit.recorded) request.auditCommitted?.();
+    return result;
   };
   return storage.run(request, fn);
 }
@@ -174,5 +192,22 @@ export class TenantTx {
 export class AuditTrail {
   describe(d: AuditDescription): void {
     scope().audit = d;
+  }
+
+  /**
+   * On a mutating @OwnTransactions route only (DL-1855): write the request audit row now, in
+   * `trx` — the run transaction that makes the change — so the row and the change commit
+   * together. The interceptor refuses to answer when such a route recorded none. Refused on
+   * every other route (their audit row is written by the interceptor from `describe`).
+   */
+  async record(trx: Transaction<Database>, d: AuditDescription): Promise<void> {
+    const s = scope();
+    if (!s.recordAudit || !s.runAudit) {
+      throw new Error(
+        'AuditTrail.record is only for mutating @OwnTransactions routes, inside TenantTx.run (DL-1855)',
+      );
+    }
+    await s.recordAudit(trx, d);
+    s.runAudit.recorded = true;
   }
 }

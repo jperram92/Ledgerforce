@@ -1,0 +1,10 @@
+# T-0518 RED, step 2 (before production code)
+## certificate writer (module missing)
+ FAIL  |unit| packages/connectors/salesforce/src/certificate-writer.test.ts [ packages/connectors/salesforce/src/certificate-writer.test.ts ]
+Error: Cannot find module './certificate-writer.ts' imported from /home/user/Ledgerforce/.claude/worktrees/agent-ae86f4972bb94dc45/packages/connectors/salesforce/src/certificate-writer.test.ts
+      Tests  no tests
+## expiry 60 days (constant still 30)
+     × is ok at 61 days, expiring_soon at 60 and 59 days, with the days left 10ms
+     × counts whole days left: 60 days and 23 hours is still 60 6ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 4 passed (6)

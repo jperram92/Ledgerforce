@@ -1944,6 +1944,53 @@ export interface SalesforceConnectionTable {
   status: Generated<'active' | 'superseded' | 'disabled'>;
   created_by: ColumnType<string | null, string | null | undefined, never>;
   created_at: Timestamp;
+  /** Migration 0124 (T-0518, ADR-0151): set once from the token response, never changed. */
+  org_id: ColumnType<string | null, string | null | undefined, string | null>;
+  is_sandbox: ColumnType<boolean | null, boolean | null | undefined, never>;
+  key_pair_id: ColumnType<string | null, string | null | undefined, never>;
+  last_checked_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+  last_check_result: string | null;
+  disabled_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+  disabled_by: string | null;
+  refresh_claim_id: string | null;
+  refresh_claimed_at: ColumnType<
+    Date | null,
+    Date | string | null | undefined,
+    Date | string | null
+  >;
+  /** Migration 0124: the certificate-expiring Sync issue was raised (once per connection). */
+  expiry_notified_at: ColumnType<
+    Date | null,
+    Date | string | null | undefined,
+    Date | string | null
+  >;
+}
+
+/**
+ * Key pairs LedgerForce made for the Salesforce connection (migration 0124, T-0518, ADR-0151).
+ * The private key is sealed and never returned; lf_app may update status, connection_id and
+ * used_at only, and a used or discarded row never changes (trigger).
+ */
+export interface SalesforceKeyPairTable {
+  id: string;
+  tenant_id: TenantId;
+  company_id: ColumnType<string, string, never>;
+  private_key_ct: ColumnType<Buffer, Buffer, never>;
+  private_key_iv: ColumnType<Buffer, Buffer, never>;
+  private_key_tag: ColumnType<Buffer, Buffer, never>;
+  private_key_dek_wrapped: ColumnType<Buffer, Buffer, never>;
+  private_key_kek_id: ColumnType<string, string, never>;
+  private_key_enc_version: ColumnType<number, number, never>;
+  certificate_pem: ColumnType<string, string, never>;
+  cert_sha256: ColumnType<string, string, never>;
+  cert_not_before: ColumnType<Date, Date | string, never>;
+  cert_not_after: ColumnType<Date, Date | string, never>;
+  status: ColumnType<'pending' | 'used' | 'discarded', 'pending' | undefined, 'used' | 'discarded'>;
+  connection_id: string | null;
+  idempotency_key: ColumnType<string | null, string | null | undefined, never>;
+  created_by: ColumnType<string | null, string | null | undefined, never>;
+  created_at: Timestamp;
+  used_at: ColumnType<Date | null, never, Date | string>;
 }
 
 export interface AuditLogTable {
@@ -2080,6 +2127,7 @@ export interface Database {
   'app.bank_statement': BankStatementTable;
   'app.bank_statement_line': BankStatementLineTable;
   'app.salesforce_connection': SalesforceConnectionTable;
+  'app.salesforce_key_pair': SalesforceKeyPairTable;
   /** INSERT only for lf_app — do not use RETURNING (needs SELECT). */
   'audit.audit_log': AuditLogTable;
 }
