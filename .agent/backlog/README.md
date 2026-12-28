@@ -476,3 +476,8 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0527](T-0527.md) | Choose the next invoice number when moving from another system | MVP | todo | T-0516 | UC-01 | 0 |
 | [T-0529](T-0529.md) | Undo a posted mistake from the app: journal, customer receipt, supplier bill | MVP | todo | — | UC-10 | 0 |
 | [T-0530](T-0530.md) | Finished functions that nothing in the app uses: wire, card or record each as a known limit | MVP | todo | — | UC-01 | 0 |
+| [T-0531](T-0531.md) | Suppliers get their remittance advice by email when a payment batch is confirmed | MVP | todo | — | UC-06 | 0 |
+| [T-0532](T-0532.md) | Bank statements by CSV: choose the columns; and rules that suggest a match | MVP | todo | — | UC-08 | 0 |
+| [T-0533](T-0533.md) | Write off a bad debt, send a customer statement, reuse the coding of earlier bills | MVP | todo | — | UC-04 | 0 |
+| [T-0534](T-0534.md) | Deposits and prepayments: money taken before the invoice, and single-supply contracts | MVP | todo | — | UC-01 | 0 |
+| [T-0535](T-0535.md) | Supplier credit notes | MVP | todo | — | UC-05 | 0 |

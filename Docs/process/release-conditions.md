@@ -33,6 +33,9 @@ keep the row and add the date and commit to its Source column.
 | [T-0520](../../.agent/backlog/T-0520.md) | Salesforce setup screens and the whole first-customer journey, tested from an empty install | Found 2026-12-27 (RQ-0270, DL-1827) |
 | [T-0529](../../.agent/backlog/T-0529.md) | Undo a posted mistake from the app: journal, customer receipt, supplier bill; today nothing in the app can | Found 2026-12-28 |
 | [T-0530](../../.agent/backlog/T-0530.md) | Finished functions nothing in the app uses: each wired, carded or listed as a known limit | Found 2026-12-28 |
+| [T-0531](../../.agent/backlog/T-0531.md) | Suppliers get their remittance advice by email; built, but the worker never sends it | UC-06; T-0530, DL-1848 |
+| [T-0532](../../.agent/backlog/T-0532.md) | CSV bank statements: choose the columns (today every CSV is refused); rules that suggest a match | UC-08; T-0530, DL-1848 |
+| [T-0534](../../.agent/backlog/T-0534.md) AC-1 | Check whether the GST of a receipt without an invoice can be missing from a BAS without a warning | T-0530, DL-1848 |
 
 ## Checks and actions that are not cards
 
@@ -59,6 +62,9 @@ keep the row and add the date and commit to its Source column.
 | Customers, products and invoices come only from Salesforce (card [T-0522](../../.agent/backlog/T-0522.md)) | Create them in Salesforce | RQ-0270, DL-1827 |
 | A bank statement line cannot be matched to a manual journal already posted (card [T-0526](../../.agent/backlog/T-0526.md)) | Make the entry from the statement line instead | T-0516 |
 | The next invoice number cannot be chosen, only the prefix (card [T-0527](../../.agent/backlog/T-0527.md)) | Use a new prefix | T-0516 |
+| No bad-debt write-off, customer statements or suggested bill coding (card [T-0533](../../.agent/backlog/T-0533.md)) | A manual journal with the accountant for a bad debt; the aged receivables report | T-0530, DL-1848 |
+| No deposits, prepayments or single-supply contracts (card [T-0534](../../.agent/backlog/T-0534.md)) | Send the invoice before taking the money | T-0530, DL-1848 |
+| No supplier credit notes (card [T-0535](../../.agent/backlog/T-0535.md)) | Undo the bill (T-0529) and enter it for the lower amount | T-0530, DL-1848 |
 
 ## Queries to run at release
 
