@@ -8,7 +8,7 @@ import { generateFiscalYear } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { recordBasLodgement, setTaxSettings } from '@ledgerforce/tax';
 import { sql } from 'kysely';
-import { issueAdjustmentNote } from '../adjustment-notes.ts';
+import { issueAdjustmentNote, type AdjustmentNoteSource } from '../adjustment-notes.ts';
 import { confirmLodgedBasDecreases, recordLodgedBas } from '../bas-lodged-snapshot.ts';
 import { recordLodgedBasStatement } from '../bas-lodged-statement.ts';
 import { createSingleSupplyContract, recordSingleSupplyReceipt } from '../single-supply.ts';
@@ -29,7 +29,7 @@ export interface History {
    * T-0464 re-review 4: the source type of the decreases the history claims and pays back
    * (`single_supply_variation` unless set; `single_supply_refund` on the cash basis).
    */
-  decreaseType?: string;
+  decreaseType?: AdjustmentNoteSource;
 }
 
 /** The source type the history's decreases are stored under. */

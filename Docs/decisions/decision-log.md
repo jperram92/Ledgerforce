@@ -9652,3 +9652,17 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Merge: the local working branch (f9b9665b, with T-0500's 0121) is merged in, and this migration is renumbered from 0121 to 0122 with `git mv`, as the coordinator instructed (it was never merged, and the content is unchanged by the move). The census test follows (file name, previous version 121). T-0464 takes 0123.
 - Why: the reviewers' findings; the coordinator merges after these without another review.
 - ADR: none (corrects DL-1837) · Status: accepted (gate 1 accounting, delegated, DL-0263)
+
+### DL-1848 — Finished functions the app does not use: what the first release needs and what it does not (T-0530)
+- Date: 2026-12-28 · By: claude · Task: T-0530 · Category: scope
+- Decision: measured against the first release's use cases (design §9.1). Release conditions: undoing a posted mistake (T-0529), remittance advices (T-0531, UC-06), CSV statement columns and match rules (T-0532, UC-08), and a check whether the GST of a receipt without an invoice can be missing from a BAS unnoticed (T-0534 AC-1). Known limits with a workaround: bad-debt write-off, customer statements, coding suggestions (T-0533); deposits, prepayments and single-supply contracts (T-0534); supplier credit notes, which do not exist at all (T-0535).
+- Why: a search from everything the API, worker and scripts can reach found module functions with green tests that nothing calls. The first release's goal is one real business invoicing, collecting, paying suppliers and closing a month. The conditions are what its use cases promise or what a first month cannot do without; the limits can wait and each has a workaround.
+- Alternatives: everything in the first release (adds weeks, the single-supply part most, for rare cases); nothing but the release notes (the page offers CSV and refuses every file, and UC-06 and UC-08 would not hold).
+- ADR: none (scope inside the design, delegated by DL-0691) · Status: accepted
+
+### DL-1851 — API actions without a page: customer payments and supplier payments are release conditions (T-0530, T-0534)
+- Date: 2026-12-28 · By: claude · Task: T-0530 · Category: scope
+- Decision: adds to DL-1848. Release conditions: recording a customer payment (T-0537, UC-03), paying suppliers from start to finish (T-0538, UC-06), and a list on the BAS page of customer payments not matched to an invoice (T-0540). Known limits: reopening a period, pausing reminders, system accounts, own API tokens (T-0539); deposits as such stay T-0534. A use case counts as done only when a browser test does all of it through the real API from an empty install; T-0520 does that for UC-01 to UC-03, T-0538 for UC-06.
+- Why: DL-1848's search counted an API route as "the app". The accounting check of T-0534 found that no page records a receipt; comparing every write route with the calls of the web app then found the supplier side. Scenarios were marked green on module and API tests. For unmatched payments the app cannot know whether GST is due (deposit, overpayment, security deposit), so it asks instead of posting.
+- Alternatives: leaving these to the API in the first release (a business owner cannot use it); posting GST on every unmatched receipt (wrong for overpayments and security deposits).
+- ADR: none (scope inside the design, delegated by DL-0691) · Status: accepted

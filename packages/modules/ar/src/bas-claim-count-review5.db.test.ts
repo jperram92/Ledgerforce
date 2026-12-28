@@ -13,7 +13,7 @@
  *   the note, pay back the last claim too", and the form offers that claim for payback. After it,
  *   the count is nought and the lodged total is the true total (nothing, with no note).
  */
-import Decimal from 'decimal.js';
+import { Decimal } from 'decimal.js';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
 import { lodgedBasCorrectionSources } from './bas-lodged-statement.ts';
@@ -198,9 +198,7 @@ describe('SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and 
       for (const p of [FEB, MAR, APR, MAY, JUN]) {
         for (const t of await texts(x, p)) expect(t).not.toContain(LAST);
         for (const w of find((await prepare(x, p)).lodgedBasWarnings, 'DECREASE_CLAIM_COUNT')) {
-          expect(w.message).toContain(
-            'In all, the GST is right while no adjustment note is held.',
-          );
+          expect(w.message).toContain('In all, the GST is right while no adjustment note is held.');
         }
       }
     },

@@ -11,7 +11,7 @@ keep the row and add the date and commit to its Source column.
 
 | Card | What | Source |
 |---|---|---|
-| [T-0464](../../.agent/backlog/T-0464.md) | Lodged BAS: let the preparer enter the lodged labels and claimed decreases when they differ from the preparation | DL-1666; S3 example added, DL-1676; built on feat/T-0464-entered-bas 2026-12-24 to 2026-12-28 (ADR-0140 A10, A11, A13 with re-reviews 2 to 4; DL-1739..DL-1741, DL-1783..DL-1785, DL-1807, DL-1808, DL-1836, DL-1840); accounting re-review 5 and cross-review pending, not yet done |
+| [T-0464](../../.agent/backlog/T-0464.md) | Lodged BAS: let the preparer enter the lodged labels and claimed decreases when they differ from the preparation | DL-1666; S3 example added, DL-1676; merged 2026-12-28 (fdde7d5b, migration 0123); accounting re-review 5 PASS, v1 to v3 read by the lead (DL-1847) |
 | [T-0465](../../.agent/backlog/T-0465.md) | Lodged BAS: list changes to a lodged period after lodgement (snapshot vs current preparation) | DL-1666 |
 | [T-0475](../../.agent/backlog/T-0475.md) | Lodged BAS snapshot: store the labels in lodged form (whole dollars, no negatives); G labels on error corrections; cash-basis notice | DL-1666, DL-1673 |
 | [T-0481](../../.agent/backlog/T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | T-0457 accounting review 3; marked in the card, DL-1676. Built and reviewed (re-review PASS), merged to the working branch 2026-12-24; full verify PASS on 265b8b0c, on `main` 2026-12-25 (PR #20) |
@@ -33,6 +33,11 @@ keep the row and add the date and commit to its Source column.
 | [T-0520](../../.agent/backlog/T-0520.md) | Salesforce setup screens and the whole first-customer journey, tested from an empty install | Found 2026-12-27 (RQ-0270, DL-1827) |
 | [T-0529](../../.agent/backlog/T-0529.md) | Undo a posted mistake from the app: journal, customer receipt, supplier bill; today nothing in the app can | Found 2026-12-28 |
 | [T-0530](../../.agent/backlog/T-0530.md) | Finished functions nothing in the app uses: each wired, carded or listed as a known limit | Found 2026-12-28 |
+| [T-0531](../../.agent/backlog/T-0531.md) | Suppliers get their remittance advice by email; built, but the worker never sends it | UC-06; T-0530, DL-1848 |
+| [T-0532](../../.agent/backlog/T-0532.md) | CSV bank statements: choose the columns (today every CSV is refused); rules that suggest a match | UC-08; T-0530, DL-1848 |
+| [T-0540](../../.agent/backlog/T-0540.md) | The BAS page lists customer payments not matched to an invoice; today their GST can be late or missing without a warning | Accounting check of T-0534 AC-1; DL-1851 |
+| [T-0537](../../.agent/backlog/T-0537.md) | Record a customer payment in the app; the API can, no page does | UC-03; DL-1851 |
+| [T-0538](../../.agent/backlog/T-0538.md) | Pay suppliers from start to finish: bank details, create and confirm a batch have no page | UC-06; DL-1851 |
 
 ## Checks and actions that are not cards
 
@@ -60,6 +65,11 @@ keep the row and add the date and commit to its Source column.
 | Customers, products and invoices come only from Salesforce (card [T-0522](../../.agent/backlog/T-0522.md)) | Create them in Salesforce | RQ-0270, DL-1827 |
 | A bank statement line cannot be matched to a manual journal already posted (card [T-0526](../../.agent/backlog/T-0526.md)) | Make the entry from the statement line instead | T-0516 |
 | The next invoice number cannot be chosen, only the prefix (card [T-0527](../../.agent/backlog/T-0527.md)) | Use a new prefix | T-0516 |
+| No bad-debt write-off, customer statements or suggested bill coding (card [T-0533](../../.agent/backlog/T-0533.md)) | A manual journal with the accountant for a bad debt; the aged receivables report | T-0530, DL-1848 |
+| No deposits, prepayments or single-supply contracts (card [T-0534](../../.agent/backlog/T-0534.md)) | Send the invoice before taking the money | T-0530, DL-1848 |
+| No supplier credit notes (card [T-0535](../../.agent/backlog/T-0535.md)) | Undo the bill (T-0529) and enter it for the lower amount | T-0530, DL-1848 |
+| No page to reopen a locked period, pause reminders for a customer, change system accounts or make API tokens (card [T-0539](../../.agent/backlog/T-0539.md)) | Lock a period only when its BAS is lodged; an operator can use the API | T-0530, DL-1851 |
+| A supplier paid without a bill is not checked for a bill entered later | Enter the bill before recording its payment; if the payment was entered from the bank statement, do not enter the bill as well | Accounting check of T-0534 AC-1 |
 
 ## Queries to run at release
 

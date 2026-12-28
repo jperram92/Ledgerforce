@@ -34,7 +34,7 @@
  * default 3; seed LF_BAS_NEXT_SEED).
  */
 import { Money } from '@ledgerforce/shared/money';
-import Decimal from 'decimal.js';
+import { Decimal } from 'decimal.js';
 import fc from 'fast-check';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
