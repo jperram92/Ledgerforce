@@ -121,6 +121,20 @@ export interface TokenGrant {
   instanceUrl: TrustedInstanceOrigin;
   issuedAt: Date | null;
   scope: string | null;
+  /**
+   * The org id from the identity URL in `id` (…/id/<org id>/<user id>), or null when it is
+   * missing or malformed (T-0518, ADR-0151 decision 5, RQ-0271).
+   */
+  orgId: string | null;
+}
+
+const IDENTITY_URL =
+  /^https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?\/id\/(00D[0-9A-Za-z]{12}(?:[0-9A-Za-z]{3})?)\/005[0-9A-Za-z]{12}(?:[0-9A-Za-z]{3})?$/;
+
+/** The org id of a token response's identity URL, or null. */
+export function orgIdOfIdentityUrl(id: unknown): string | null {
+  if (typeof id !== 'string' || id.length > 300) return null;
+  return IDENTITY_URL.exec(id)?.[2] ?? null;
 }
 
 export async function exchangeJwtAssertion(
@@ -165,5 +179,6 @@ export async function exchangeJwtAssertion(
     instanceUrl: origin,
     issuedAt: Number.isFinite(issued) && issued > 0 ? new Date(issued) : null,
     scope: typeof body?.scope === 'string' ? body.scope : null,
+    orgId: orgIdOfIdentityUrl(body?.id),
   };
 }

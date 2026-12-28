@@ -42,6 +42,10 @@ export interface FakeTokenEndpoint {
   override: { status: number; body: string } | null;
   /** Delay every answer (to make concurrent callers overlap). */
   delayMs: number;
+  /** T-0518: trust another certificate from now on (a key pair LedgerForce prepared). */
+  trust(certificatePem: string): void;
+  /** T-0518: the org id the success response names in `id` (default the documented one). */
+  orgId: string | null;
   close(): Promise<void>;
 }
 
@@ -58,7 +62,7 @@ const read = (req: IncomingMessage): Promise<string> =>
 export async function startFakeTokenEndpoint(
   opts: FakeEndpointOptions,
 ): Promise<FakeTokenEndpoint> {
-  const publicKey = new X509Certificate(opts.certificatePem).publicKey;
+  let publicKey = new X509Certificate(opts.certificatePem).publicKey;
   const now = opts.now ?? (() => new Date());
   const state: FakeTokenEndpoint = {
     http: () => Promise.reject(new Error('not started')),
@@ -66,6 +70,10 @@ export async function startFakeTokenEndpoint(
     issued: [],
     override: null,
     delayMs: 0,
+    trust: (pem: string) => {
+      publicKey = new X509Certificate(pem).publicKey;
+    },
+    orgId: null,
     close: () => Promise.resolve(),
   };
 
@@ -122,6 +130,9 @@ export async function startFakeTokenEndpoint(
         const token = `00DTEST000000000!${randomBytes(24).toString('base64url')}`;
         state.issued.push(token);
         body = { ...body, access_token: token, issued_at: String(now().getTime()) };
+        if (state.orgId !== null) {
+          body = { ...body, id: `${opts.audience}/id/${state.orgId}/005TEST00000000AAA` };
+        }
       }
       res.writeHead(doc.status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(body));

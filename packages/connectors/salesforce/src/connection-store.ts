@@ -68,7 +68,8 @@ export interface SalesforceConnectionView {
 }
 
 type Field = 'private_key' | 'access_token';
-const aadFor = (tenantId: string, companyId: string, id: string, field: Field) =>
+/** The AAD of a sealed connection field (also used by connection-setup.ts, T-0518). */
+export const aadFor = (tenantId: string, companyId: string, id: string, field: Field) =>
   `lf-field-v1|${tenantId}|${companyId}|app.salesforce_connection|${id}|${field}`;
 
 /** Save a JWT bearer connection; an existing active one for the company becomes superseded. */

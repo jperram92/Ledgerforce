@@ -1,0 +1,514 @@
+/**
+ * SS-PLAT-578, SS-PLAT-579 (T-0518, ADR-0151 Proposed, DL-1828 to DL-1830): connecting Salesforce
+ * from the product, against a real PostgreSQL as lf_app and the local fake token endpoint (it
+ * verifies RS256 with the certificate LedgerForce prepared); no Salesforce org is used.
+ *
+ * SS-PLAT-578 — LedgerForce makes the key pair: "prepare" stores the private key sealed and
+ *   returns only the certificate; a pending key pair is never a connection; "check and connect"
+ *   makes one token exchange, then writes the active connection, its org, the setup rows and the
+ *   event in one transaction; a refused exchange writes nothing.
+ * SS-PLAT-579 — one org per company once data has moved (one definition, salesforceDataMoved,
+ *   under T-0519's inbound lock); an allowed org change resets the org-keyed state (registry
+ *   checked against the catalog); the token helper claims, exchanges outside any transaction and
+ *   stores only while it still holds the claim; a disconnect wins.
+ */
+import { createDb, withTenant, type Database } from '@ledgerforce/db';
+import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
+import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { sql, type Kysely, type Transaction } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  assertActiveOrg,
+  connectSalesforce,
+  disableConnection,
+  INBOUND_SETUP_ENTITIES,
+  obtainAccessToken,
+  ORG_KEYED_STATE,
+  prepareKeyPair,
+  salesforceDataMoved,
+  SalesforceOrgChanged,
+  SalesforceSetupError,
+  type ConnectionEvent,
+} from './connection-setup.ts';
+import { SalesforceConnectionNotFound } from './connection-store.ts';
+import { lockInbound } from './inbound/apply.ts';
+import { SalesforceAuthError } from './token-client.ts';
+import { startFakeTokenEndpoint, type FakeTokenEndpoint } from './testing/fake-token-endpoint.ts';
+import { generateTestKeyPair, selfSignedCertificate } from './testing/keys.ts';
+
+const T = '01900000-0000-7000-8000-000000051801';
+const SANDBOX = 'https://test.salesforce.com';
+const ORG_A = '00DTEST00000000AAA';
+const ORG_B = '00DTEST00000001BBB';
+const USER = 'integration@harbour.example';
+// A consumer key is not secret, but is built at run time like any key-shaped value.
+const KEY = ['3MVG9', randomBytes(12).toString('hex')].join('');
+let tdb: TestDatabase;
+let db: Kysely<Database>;
+let su: Kysely<Database>;
+let fake: FakeTokenEndpoint;
+const kms = LocalKeyringKms.fromJson(
+  JSON.stringify({ active: 'k1', keys: { k1: randomBytes(32).toString('base64') } }),
+);
+const events: { topic: string; companyId: string; payload: Record<string, unknown> }[] = [];
+const publish = (_trx: Transaction<Database>, e: ConnectionEvent) => {
+  events.push({ topic: e.topic, companyId: e.companyId, payload: e.payload });
+  return Promise.resolve();
+};
+const inTenant = <R>(fn: (trx: Transaction<Database>) => Promise<R>) => withTenant(db, T, fn);
+let n = 0;
+
+async function company(): Promise<string> {
+  n += 1;
+  return inTenant(async (trx) => {
+    const r = await trx
+      .insertInto('app.company')
+      .values({ name: `Harbour ${String(n)} Pty Ltd`, base_currency: 'AUD' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return r.id;
+  });
+}
+
+const prepare = (co: string) => inTenant((trx) => prepareKeyPair(trx, kms, co, {}));
+
+async function connect(co: string, opts: { org?: string; consumerKey?: string } = {}) {
+  const kp = await prepare(co);
+  fake.trust(kp.certificatePem);
+  fake.orgId = opts.org ?? ORG_A;
+  return {
+    kp,
+    result: await connectSalesforce(db, kms, T, co, {
+      keyPairId: kp.keyPairId,
+      consumerKey: opts.consumerKey ?? KEY,
+      username: USER,
+      environment: 'sandbox',
+      http: fake.http,
+      events: { publish },
+    }),
+  };
+}
+
+const refusal = (p: Promise<unknown>) =>
+  p.then(
+    () => null,
+    (e: unknown) => e as { code?: string; message: string; name: string },
+  );
+
+beforeAll(async () => {
+  tdb = await createTestDatabase({ migrate: true });
+  db = createDb(tdb.url('lf_app'), 4);
+  su = createDb(tdb.url('superuser'), 1);
+  await su.insertInto('app.tenant').values({ id: T, name: 'Harbour & Co Pty Ltd' }).execute();
+  const seed = generateTestKeyPair();
+  const now = new Date();
+  fake = await startFakeTokenEndpoint({
+    certificatePem: selfSignedCertificate(seed, now, new Date(now.getTime() + 86_400_000)),
+    consumerKey: KEY,
+    audience: SANDBOX,
+    users: { [USER]: { preauthorized: true } },
+  });
+}, 120_000);
+
+afterAll(async () => {
+  await fake.close();
+  await su.destroy();
+  await db.destroy();
+  await tdb.close();
+});
+
+describe('SS-PLAT-578 LedgerForce makes the key pair; a pending key is never a connection [T-0518]', () => {
+  it('prepare stores the private key sealed and returns only the certificate; preparing again discards the earlier pending one', async () => {
+    const co = await company();
+    const a = await prepare(co);
+    expect(Object.keys(a).sort()).toEqual(
+      ['certificatePem', 'keyPairId', 'notAfter', 'notBefore', 'sha256Fingerprint'].sort(),
+    );
+    expect(a.certificatePem).toMatch(/^-----BEGIN CERTIFICATE-----\n/);
+    const raw = await su
+      .selectFrom('app.salesforce_key_pair')
+      .selectAll()
+      .where('id', '=', a.keyPairId)
+      .executeTakeFirstOrThrow();
+    const dump = JSON.stringify(raw, (_k, v: unknown) =>
+      Buffer.isBuffer(v) ? v.toString('latin1') : v,
+    );
+    expect(dump).not.toContain('PRIVATE KEY');
+    expect(raw.status).toBe('pending');
+    const b = await prepare(co);
+    const statuses = await su
+      .selectFrom('app.salesforce_key_pair')
+      .select(['id', 'status'])
+      .where('company_id', '=', co)
+      .orderBy('created_at')
+      .execute();
+    expect(statuses).toEqual([
+      { id: a.keyPairId, status: 'discarded' },
+      { id: b.keyPairId, status: 'pending' },
+    ]);
+    // Still no connection: the wizard and the worker see nothing.
+    expect(
+      await su
+        .selectFrom('app.salesforce_connection')
+        .where('company_id', '=', co)
+        .selectAll()
+        .execute(),
+    ).toEqual([]);
+  });
+
+  it('check and connect: one exchange, then the active connection with its org and sandbox flag, the key pair used, the setup rows and the event, in one transaction; no secret, username or consumer key in the event', async () => {
+    const co = await company();
+    const before = fake.requests.length;
+    const { kp, result } = await connect(co);
+    expect(fake.requests.length - before).toBe(1);
+    expect(result).toMatchObject({
+      orgId: ORG_A,
+      isSandbox: true,
+      event: 'activated',
+      orgChanged: false,
+    });
+    const row = await su
+      .selectFrom('app.salesforce_connection')
+      .select(['status', 'org_id', 'is_sandbox', 'key_pair_id', 'last_check_result', 'cert_sha256'])
+      .where('id', '=', result.connectionId)
+      .executeTakeFirstOrThrow();
+    expect(row).toEqual({
+      status: 'active',
+      org_id: ORG_A,
+      is_sandbox: true,
+      key_pair_id: kp.keyPairId,
+      last_check_result: 'ok',
+      cert_sha256: kp.sha256Fingerprint,
+    });
+    const used = await su
+      .selectFrom('app.salesforce_key_pair')
+      .select(['status', 'connection_id'])
+      .where('id', '=', kp.keyPairId)
+      .executeTakeFirstOrThrow();
+    expect(used).toEqual({ status: 'used', connection_id: result.connectionId });
+    const { rows: objects } = await sql<{
+      entity_name: string;
+      mode: string;
+      poll_interval_seconds: number;
+      overlap_seconds: number;
+      watermark: Date | null;
+    }>`
+      SELECT entity_name, mode, poll_interval_seconds, overlap_seconds, watermark
+        FROM app.salesforce_sync_object WHERE company_id = ${co} ORDER BY entity_name`.execute(su);
+    expect(objects.map((o) => o.entity_name)).toEqual([...INBOUND_SETUP_ENTITIES].sort());
+    for (const o of objects)
+      expect(o).toMatchObject({
+        mode: 'polling',
+        poll_interval_seconds: 900,
+        overlap_seconds: 300,
+        watermark: null,
+      });
+    const { rows: recon } = await sql<{ interval_seconds: number; next_run_at: Date | null }>`
+      SELECT interval_seconds, next_run_at FROM app.salesforce_reconciliation
+       WHERE company_id = ${co}`.execute(su);
+    expect(recon).toEqual([{ interval_seconds: 86400, next_run_at: null }]);
+    const e = events.filter((x) => x.companyId === co);
+    expect(e).toEqual([
+      {
+        topic: 'salesforce.connection.activated',
+        companyId: co,
+        payload: {
+          companyId: co,
+          connectionId: result.connectionId,
+          orgId: ORG_A,
+          isSandbox: true,
+          previousConnectionId: null,
+          orgChanged: false,
+        },
+      },
+    ]);
+    expect(JSON.stringify(e)).not.toContain(USER);
+    expect(JSON.stringify(e)).not.toContain(KEY);
+  });
+
+  it('a refused exchange writes nothing: no connection, the key pair stays pending, no event', async () => {
+    const co = await company();
+    const kp = await prepare(co);
+    fake.trust(kp.certificatePem);
+    const r = await refusal(
+      connectSalesforce(db, kms, T, co, {
+        keyPairId: kp.keyPairId,
+        consumerKey: ['3MVG9', randomBytes(12).toString('hex')].join(''),
+        username: USER,
+        environment: 'sandbox',
+        http: fake.http,
+        events: { publish },
+      }),
+    );
+    expect(r).toBeInstanceOf(SalesforceAuthError);
+    expect(r?.code).toBe('invalid_client');
+    expect(
+      await su
+        .selectFrom('app.salesforce_connection')
+        .where('company_id', '=', co)
+        .selectAll()
+        .execute(),
+    ).toEqual([]);
+    const k = await su
+      .selectFrom('app.salesforce_key_pair')
+      .select('status')
+      .where('id', '=', kp.keyPairId)
+      .executeTakeFirstOrThrow();
+    expect(k.status).toBe('pending');
+    expect(events.filter((x) => x.companyId === co)).toEqual([]);
+  });
+
+  it('a key pair of another company, or one already used, is refused', async () => {
+    const co = await company();
+    const other = await company();
+    const kp = await prepare(other);
+    const r = await refusal(
+      connectSalesforce(db, kms, T, co, {
+        keyPairId: kp.keyPairId,
+        consumerKey: KEY,
+        username: USER,
+        environment: 'sandbox',
+        http: fake.http,
+        events: { publish },
+      }),
+    );
+    expect(r).toBeInstanceOf(SalesforceSetupError);
+    expect(r?.code).toBe('KEY_PAIR_NOT_PENDING');
+  });
+});
+
+describe('SS-PLAT-579 one org per company once data has moved [T-0518]', () => {
+  it('a new key for the same org replaces the connection (orgChanged false); another org is allowed while nothing moved and resets the org-keyed state', async () => {
+    const co = await company();
+    const first = (await connect(co)).result;
+    const same = (await connect(co)).result;
+    expect(same).toMatchObject({
+      event: 'replaced',
+      orgChanged: false,
+      previousConnectionId: first.connectionId,
+    });
+    await sql`
+      UPDATE app.salesforce_sync_object SET next_poll_at = now(), last_poll_error = 'old org'
+       WHERE company_id = ${co}`.execute(su);
+    await sql`
+      UPDATE app.salesforce_reconciliation SET next_run_at = now(), last_started_at = now()
+       WHERE company_id = ${co}`.execute(su);
+    const moved = (await connect(co, { org: ORG_B })).result;
+    expect(moved).toMatchObject({ orgId: ORG_B, event: 'replaced', orgChanged: true });
+    const { rows: objects } = await sql<Record<string, unknown>>`
+      SELECT watermark, next_poll_at, last_polled_at, last_poll_source, last_poll_records,
+             last_poll_error, deletes_checked_until
+        FROM app.salesforce_sync_object WHERE company_id = ${co}`.execute(su);
+    expect(objects).toHaveLength(INBOUND_SETUP_ENTITIES.length);
+    for (const o of objects) for (const v of Object.values(o)) expect(v).toBeNull();
+    const { rows: recon } = await sql<Record<string, unknown>>`
+      SELECT next_run_at, writeback_checked_until, last_started_at
+        FROM app.salesforce_reconciliation WHERE company_id = ${co}`.execute(su);
+    expect(recon).toEqual([
+      { next_run_at: null, writeback_checked_until: null, last_started_at: null },
+    ]);
+    const statuses = await su
+      .selectFrom('app.salesforce_connection')
+      .select(['status', 'org_id'])
+      .where('company_id', '=', co)
+      .orderBy('created_at')
+      .execute();
+    expect(statuses).toEqual([
+      { status: 'superseded', org_id: ORG_A },
+      { status: 'superseded', org_id: ORG_A },
+      { status: 'active', org_id: ORG_B },
+    ]);
+  });
+
+  it('salesforceDataMoved: one definition, each kind of evidence named; an import that has started counts', async () => {
+    const co = await company();
+    await connect(co);
+    expect(await inTenant((trx) => salesforceDataMoved(trx, co))).toBeNull();
+    await sql`
+      UPDATE app.salesforce_sync_object SET last_polled_at = now()
+       WHERE company_id = ${co} AND entity_name = 'Account'`.execute(su);
+    expect(await inTenant((trx) => salesforceDataMoved(trx, co))).toMatch(/import/);
+    const co2 = await company();
+    await connect(co2);
+    await su
+      .insertInto('app.party')
+      .values({
+        tenant_id: T,
+        company_id: co2,
+        legal_name: 'Linked Pty Ltd',
+        status: 'active',
+        salesforce_account_id: '001TEST00000000AAA',
+      })
+      .execute();
+    expect(await inTenant((trx) => salesforceDataMoved(trx, co2))).toMatch(/customer/);
+  });
+
+  it('after data has moved, another org is refused in plain words (409 ORG_CHANGE_REFUSED); the key pair stays pending; nothing changes', async () => {
+    const co = await company();
+    const first = (await connect(co)).result;
+    await sql`
+      UPDATE app.salesforce_sync_object SET watermark = '2026-12-01T00:00:00Z'
+       WHERE company_id = ${co} AND entity_name = 'Account'`.execute(su);
+    const kp = await prepare(co);
+    fake.trust(kp.certificatePem);
+    fake.orgId = ORG_B;
+    const r = await refusal(
+      connectSalesforce(db, kms, T, co, {
+        keyPairId: kp.keyPairId,
+        consumerKey: KEY,
+        username: USER,
+        environment: 'sandbox',
+        http: fake.http,
+        events: { publish },
+      }),
+    );
+    expect(r?.code).toBe('ORG_CHANGE_REFUSED');
+    expect(r?.message).toContain('stays connected to the org it started with');
+    const active = await su
+      .selectFrom('app.salesforce_connection')
+      .select('id')
+      .where('company_id', '=', co)
+      .where('status', '=', 'active')
+      .execute();
+    expect(active).toEqual([{ id: first.connectionId }]);
+  });
+
+  it('two sessions: an apply transaction holding the inbound lock makes the org change wait; once committed, its data refuses the change', async () => {
+    const co = await company();
+    await connect(co);
+    const kp = await prepare(co);
+    fake.trust(kp.certificatePem);
+    fake.orgId = ORG_B;
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    let locked: () => void = () => {};
+    const isLocked = new Promise<void>((r) => (locked = r));
+    const apply = inTenant(async (trx) => {
+      await lockInbound(trx, co);
+      await assertActiveOrg(trx, co, ORG_A);
+      locked();
+      await held;
+      await sql`
+        UPDATE app.salesforce_sync_object SET watermark = '2026-12-02T00:00:00Z'
+         WHERE company_id = ${co} AND entity_name = 'Account'`.execute(trx);
+    });
+    await isLocked;
+    const change = refusal(
+      connectSalesforce(db, kms, T, co, {
+        keyPairId: kp.keyPairId,
+        consumerKey: KEY,
+        username: USER,
+        environment: 'sandbox',
+        http: fake.http,
+        events: { publish },
+      }),
+    );
+    const early = await Promise.race([
+      change,
+      new Promise((r) => setTimeout(() => r('pending'), 500)),
+    ]);
+    expect(early).toBe('pending');
+    release();
+    await apply;
+    expect((await change)?.code).toBe('ORG_CHANGE_REFUSED');
+  });
+
+  it('an apply transaction whose token came from the old org is refused after an org change', async () => {
+    const co = await company();
+    await connect(co);
+    await connect(co, { org: ORG_B });
+    const r = await refusal(inTenant((trx) => assertActiveOrg(trx, co, ORG_A)));
+    expect(r).toBeInstanceOf(SalesforceOrgChanged);
+  });
+
+  it('every salesforce_ table and salesforce_% column is classified in ORG_KEYED_STATE (a new one fails here until someone decides)', async () => {
+    const tables = await sql<{ t: string }>`
+      SELECT table_name AS t FROM information_schema.tables
+       WHERE table_schema = 'app' AND table_name LIKE 'salesforce\\_%' ORDER BY 1`.execute(su);
+    const columns = await sql<{ c: string }>`
+      SELECT table_name || '.' || column_name AS c FROM information_schema.columns
+       WHERE table_schema = 'app' AND column_name LIKE 'salesforce\\_%'
+         AND table_name NOT LIKE 'salesforce\\_%' ORDER BY 1`.execute(su);
+    const known = new Set(Object.keys(ORG_KEYED_STATE));
+    expect(tables.rows.map((r) => r.t).filter((t) => !known.has(t))).toEqual([]);
+    expect(columns.rows.map((r) => r.c).filter((c) => !known.has(c))).toEqual([]);
+  });
+});
+
+describe('SS-PLAT-579 the token helper: no open transaction during the exchange; a disconnect wins [T-0518]', () => {
+  it('two helpers at once make one exchange and both get the token', async () => {
+    const co = await company();
+    const { result } = await connect(co);
+    await su
+      .updateTable('app.salesforce_connection')
+      .set({ access_token_obtained_at: new Date('2020-01-01T00:00:00Z') })
+      .where('id', '=', result.connectionId)
+      .execute();
+    const before = fake.requests.length;
+    fake.delayMs = 300;
+    try {
+      const [a, b] = await Promise.all([
+        obtainAccessToken(db, kms, T, result.connectionId, { http: fake.http }),
+        obtainAccessToken(db, kms, T, result.connectionId, { http: fake.http }),
+      ]);
+      expect(a.accessToken).toBe(b.accessToken);
+      expect(a.orgId).toBe(ORG_A);
+    } finally {
+      fake.delayMs = 0;
+    }
+    expect(fake.requests.length - before).toBe(1);
+  });
+
+  it('a disconnect between the claim and the store wins: the token is discarded and the caller gets SalesforceConnectionNotFound; nothing is cached', async () => {
+    const co = await company();
+    const { result } = await connect(co);
+    await su
+      .updateTable('app.salesforce_connection')
+      .set({ access_token_obtained_at: new Date('2020-01-01T00:00:00Z') })
+      .where('id', '=', result.connectionId)
+      .execute();
+    fake.delayMs = 400;
+    try {
+      const pending = refusal(
+        obtainAccessToken(db, kms, T, result.connectionId, { http: fake.http }),
+      );
+      await new Promise((r) => setTimeout(r, 150));
+      await inTenant((trx) => disableConnection(trx, co, { events: { publish } }));
+      expect(await pending).toBeInstanceOf(SalesforceConnectionNotFound);
+    } finally {
+      fake.delayMs = 0;
+    }
+    const row = await su
+      .selectFrom('app.salesforce_connection')
+      .select(['status', 'access_token_ct', 'refresh_claim_id'])
+      .where('id', '=', result.connectionId)
+      .executeTakeFirstOrThrow();
+    expect(row).toEqual({ status: 'disabled', access_token_ct: null, refresh_claim_id: null });
+    expect(events.filter((x) => x.companyId === co).map((x) => x.topic)).toContain(
+      'salesforce.connection.disconnected',
+    );
+    expect(
+      await refusal(obtainAccessToken(db, kms, T, result.connectionId, { http: fake.http })),
+    ).toBeInstanceOf(SalesforceConnectionNotFound);
+  });
+
+  it('a crashed claim is taken over after the claim limit', async () => {
+    const co = await company();
+    const { result } = await connect(co);
+    await su
+      .updateTable('app.salesforce_connection')
+      .set({
+        access_token_obtained_at: new Date('2020-01-01T00:00:00Z'),
+        refresh_claim_id: randomUUID(),
+        refresh_claimed_at: new Date(Date.now() - 60_000),
+      })
+      .where('id', '=', result.connectionId)
+      .execute();
+    const t = await obtainAccessToken(db, kms, T, result.connectionId, {
+      http: fake.http,
+      claimMs: 30_000,
+    });
+    expect(t.accessToken.length).toBeGreaterThan(0);
+  });
+});

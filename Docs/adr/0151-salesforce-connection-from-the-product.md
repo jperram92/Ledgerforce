@@ -91,8 +91,9 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
      4. `app.outbox_inbox` rows of a handler `salesforce.*` for an `app.outbox_event` of the company
         (a write-back's effect committed), and `app.salesforce_writeback_reconciled` for them;
      5. links to the org's records: `app.party.salesforce_account_id`,
-        `app.party_contact.salesforce_contact_id` and `app.sales_invoice.salesforce_opportunity_id`
-        (any non-null).
+        `app.party_contact.salesforce_contact_id`, `app.sales_invoice.salesforce_opportunity_id`
+        and `app.product.salesforce_product2_id` (any non-null; the product column was found by the
+        registry test, 2026-12-28).
      A reconciliation run that changed nothing (`app.salesforce_reconciliation_run`) is not
      evidence; its cursor is reset (5b).
    - The lock is T-0519's per-company inbound lock, one definition (`lockInbound(trx, companyId)`,
@@ -124,7 +125,7 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
     | `salesforce_inbound_change`, `salesforce_event_inbox`, `salesforce_billing_source`, `salesforce_billing_source_line`, `salesforce_writeback_reconciled`, `salesforce_reconciliation_run` | evidence or history | never reset; the first five block an org change (5a) |
     | `salesforce_billing_settings`, `salesforce_profile_mapping` | configuration | kept; the screen asks to check the won stages and Account types against the new org |
     | `salesforce_connection`, `salesforce_key_pair` | the connection | superseded or used as in decision 2 |
-    | columns `party.salesforce_account_id`, `party_contact.salesforce_contact_id`, `sales_invoice.salesforce_opportunity_id` | evidence | never reset; block an org change |
+    | columns `party.salesforce_account_id`, `party_contact.salesforce_contact_id`, `sales_invoice.salesforce_opportunity_id`, `product.salesforce_product2_id` | evidence | never reset; block an org change |
 
     A database test lists every table in `app` whose name starts with `salesforce_`, and every
     column named `salesforce_%`, and fails for any that the registry does not classify. A table

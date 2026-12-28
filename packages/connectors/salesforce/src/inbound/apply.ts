@@ -127,11 +127,25 @@ export async function logDuplicate(
   return rows[0]?.id ?? null;
 }
 
+/**
+ * The company's inbound lock (T-0519, ADR-0152 decision 3): every transaction that applies
+ * Salesforce changes of a company — CDC batch, poll or import page, resync, nightly replay — holds
+ * it until it ends. The convergence rule reads the record's applied changes and then writes
+ * (staleBy); two workers interleaving those steps could apply an older snapshot over a newer one.
+ * Transaction-scoped and re-entrant; another company is not held up.
+ */
+export async function lockInbound(trx: Trx, companyId: string): Promise<void> {
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`lf.salesforce_inbound:${companyId.toLowerCase()}`}, 0))`.execute(
+    trx,
+  );
+}
+
 export async function applyInboundChange(
   trx: Trx,
   ctx: InboundContext,
   c: InboundChange,
 ): Promise<InboundResult> {
+  await lockInbound(trx, ctx.companyId);
   const { rows } = await sql<{ id: string }>`
     INSERT INTO app.salesforce_inbound_change
            (company_id, entity_name, record_id, commit_number, sequence_number, change_type,

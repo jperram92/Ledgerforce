@@ -9465,3 +9465,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - Disconnect takes the connection row lock and clears the cached token, so nothing uses it afterwards. This is proven with two sessions.
 - Why: coordinator changes 2 to 4. Test customers from a sandbox would stay in the books, and two orgs feeding one ledger would mix records.
 - ADR: ADR-0151 decisions 5, 8, 10 · Status: proposed (with ADR-0151)
+- Update 2026-12-28 (coordinator, after ADR-0152; no new DL id was reserved, so recorded here):
+  - "Nothing moved yet" also counts an import or poll that has started: a sync_object row with `watermark`, `last_polled_at` or `deletes_checked_until` set. It also counts `product.salesforce_product2_id`, which the registry test found.
+  - The lock is T-0519's `lockInbound`; every apply transaction checks `assertActiveOrg`. The separate org fence is dropped.
+  - The reset also clears `deletes_checked_until`.
+  - The disconnect no longer relies on the row lock alone. The token helper claims the refresh (30 s limit), exchanges with no transaction open, and stores only while the row is active and holds the claim, so a disconnect wins (ADR-0151 decision 8).
+  - `invoice_from` is stored on salesforce_billing_settings (decision 8a).
+  - Migration 0122 does not add the planned "never active again" trigger rule: it would mask the 0017 unique-index check that connection-store.db.test.ts proves, and nothing needs it.

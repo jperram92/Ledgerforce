@@ -142,3 +142,4 @@ export * from './inbound/index.ts';
 export * from './polling/index.ts';
 export * from './billing/index.ts';
 export * from './reconcile/index.ts';
+export * from './connection-setup.ts';
