@@ -686,6 +686,8 @@ export interface BasLodgementTable {
   reference: string | null;
   recorded_by: string | null;
   created_at: Timestamp;
+  /** T-0499 review 4 (DL-1837): the basis the BAS was made on, set by the database at recording. */
+  gst_basis: ColumnType<'cash' | 'accrual' | null, never, never>;
 }
 
 /** What a lodged BAS reported (migration 0116, T-0457, ADR-0140 A4); immutable. */

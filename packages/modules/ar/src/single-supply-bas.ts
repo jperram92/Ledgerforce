@@ -1335,17 +1335,19 @@ export async function prepareSingleSupplyBas(
           ),
         ]
       : [];
-  const lodgedBasWarnings = await lodgedBasWarningsOf(trx, {
-    companyId,
-    from,
-    to,
-    lodgement,
-    snapshot,
-    confirmationCandidates,
-    carriedIn,
-    assumed,
-    asAt,
-  });
+  const lodgedBasWarnings = [
+    ...(await lodgedBasWarningsOf(trx, {
+      companyId,
+      from,
+      to,
+      lodgement,
+      snapshot,
+      confirmationCandidates,
+      carriedIn,
+      assumed,
+      asAt,
+    })),
+  ];
 
   // A lodged BAS whose snapshot says it claimed a decrease of its own period (a confirmed
   // pre-T-0457 lodgement) reports it: only the rest is left out (DL-1634).

@@ -361,8 +361,8 @@ export async function createFirstCompany(
   const today = input.today ?? (await reportToday(trx));
   if (!DATE.test(today)) fail('INVALID_COMPANY', 'today must be YYYY-MM-DD');
   const choices = firstBasPeriodChoices(today, n.basFrequency);
-  const firstPeriod = choices.find((p) => p.from === n.firstBasPeriodFrom);
-  if (!firstPeriod)
+  const firstPeriod =
+    choices.find((p) => p.from === n.firstBasPeriodFrom) ??
     fail(
       'INVALID_FIRST_BAS_PERIOD',
       `the first BAS period must be one of: ${choices.map((p) => `${p.from} to ${p.to}`).join('; ')}`,

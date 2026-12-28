@@ -148,8 +148,9 @@ describe('SS-PLAT-121: step 3 requires the GST basis and BAS frequency (tax modu
 
     // Saved only from next month, and none before: the company's first BAS period starts then
     // (T-0516 accounting review 1 M1, DL-1844, superseding "not in force yet"), so step 3 is
-    // complete.
-    await setTax({ effectiveFrom: '2026-12-01', gstBasis: 'accrual', basFrequency: 'monthly' });
+    // complete. (Same basis as the row saved next: a company has one GST basis since T-0499,
+    // DL-1809.)
+    await setTax({ effectiveFrom: '2026-12-01', gstBasis: 'cash', basFrequency: 'monthly' });
     expect(await missing(3)).toEqual([]);
     expect(await missing(3, '2026-12-01')).toEqual([]);
 
@@ -172,7 +173,7 @@ describe('SS-PLAT-121: step 3 requires the GST basis and BAS frequency (tax modu
     expect(await at('2026-11-30')).toMatchObject({ effectiveFrom: '2026-07-01' });
     expect(await at('2027-03-31')).toMatchObject({
       effectiveFrom: '2026-12-01',
-      gstBasis: 'accrual',
+      gstBasis: 'cash',
       basFrequency: 'monthly',
     });
     // Every lawful pair is accepted (RQ-0153 conclusion 1): eligibility is not data we hold.

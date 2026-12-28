@@ -100,10 +100,71 @@ gate_script 1 typecheck typecheck 1
 gate_script 1 lint lint 1
 gate_script 1 format "format:check" 1
 
+# 2a, 2b and 2c (T-0523, DL-1841, DL-1842). In a full run the `unit` and `db` projects run ONCE,
+# together, with coverage and a pinned worker count (COV_WORKERS). That run's results count for
+# gate 2a (unit files) and gate 2b (*.db.test.* files), and its coverage is gate 2c. The other
+# projects of `pnpm test` and `pnpm test:db` run as before, as those scripts with the shared
+# project taken out, so every test still runs and a failing test fails its own gate. Until
+# T-0523 the unit and db projects ran twice, the second time on one worker (31-41 of CI's 45 min).
+# --quick, or a tree without coverage tooling or without both scripts, runs the scripts as before.
+COV_MEASURE="unit+db"
+COV_WORKERS=4
+# without_project <script> <project>: the script with " --project <project>" taken out of its
+# vitest run, if it is there once and other projects remain; else nothing (no shared run).
+without_project() {
+  node -e '
+    const [name, project] = process.argv.slice(1);
+    const s = (JSON.parse(require("fs").readFileSync("package.json","utf8")).scripts || {})[name] || "";
+    const parts = s.split("&&").map((x) => x.trim());
+    const i = parts.findIndex((x) => /^vitest run(\s|$)/.test(x));
+    if (i < 0) process.exit(0);
+    const words = parts[i].split(/\s+/);
+    const at = []; words.forEach((w, k) => { if (w === "--project" && words[k + 1] === project) at.push(k); });
+    if (at.length !== 1) process.exit(0);
+    words.splice(at[0], 2);
+    if (!words.includes("--project")) process.exit(0);
+    parts[i] = words.join(" ");
+    process.stdout.write(parts.join(" && "));
+  ' "$1" "$2"
+}
+SHARED=0; REST_A=""; REST_B=""
+if [ "$QUICK" = 0 ] && [ -d node_modules ] && { [ -d node_modules/@vitest/coverage-v8 ] || [ -d node_modules/@vitest/coverage-istanbul ]; } \
+   && has_pkg_script test && has_pkg_script "test:db"; then
+  REST_A="$(without_project test unit)"; REST_B="$(without_project test:db db)"
+  [ -n "$REST_A" ] && [ -n "$REST_B" ] && SHARED=1
+fi
+run_rest() { PATH="$ROOT/node_modules/.bin:$PATH" bash -c "$1"; }
+SH_A=PASS; SH_B=PASS; SH_EXIT=0
+if [ "$SHARED" = 1 ]; then
+  rm -rf "$TMP/cov"
+  VITEST_MAX_WORKERS="$COV_WORKERS" pnpm -s exec vitest run --project unit --project db --coverage.enabled \
+    --coverage.reporter=json-summary --coverage.reportsDirectory="$TMP/cov" \
+    --reporter=default --reporter=json --outputFile.json="$TMP/unitdb.json" >"$TMP/unitdb.log" 2>&1 || SH_EXIT=1
+  # Failed files by gate: "A <file>" for unit files, "B <file>" for db files; "E" when the run
+  # failed and no file did (a set-up or unhandled error), which fails both gates.
+  node -e '
+    const fs = require("fs"); const [file, exit] = process.argv.slice(1); let j = null;
+    try { j = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
+    const failed = (j?.testResults ?? []).filter((t) => t.status === "failed" || (t.assertionResults ?? []).some((a) => a.status === "failed"));
+    for (const t of failed) console.log(`${/\.db\.test\.[cm]?[jt]sx?$/.test(t.name) ? "B" : "A"} ${t.name}`);
+    if ((exit !== "0" || !j || j.success === false) && failed.length === 0) console.log("E");
+  ' "$TMP/unitdb.json" "$SH_EXIT" >"$TMP/unitdb.failed"
+  grep -qE '^(A |E$)' "$TMP/unitdb.failed" && SH_A=FAIL
+  grep -qE '^(B |E$)' "$TMP/unitdb.failed" && SH_B=FAIL
+fi
+shared_fail_detail() { # A|B: the failed files of that gate in the shared run
+  if grep -qx E "$TMP/unitdb.failed"; then echo "the shared unit+db run failed before or outside a test file"; return; fi
+  grep "^$1 " "$TMP/unitdb.failed" | sed "s|^$1 $ROOT/||; s|^$1 ||" | head -5 | paste -sd, - | sed 's/^/failed: /'
+}
+
 # 2a unit/property/golden/contract tests (+ the agent tooling's own node:test suite)
 {
-  out="$TMP/2a.log"; ran=""; failed=0
-  if has_pkg_script test && [ -d node_modules ]; then ran="pnpm test"; run_pkg_script test >"$out" 2>&1 || failed=1; fi
+  out="$TMP/2a.log"; ran=""; failed=0; why=""
+  if [ "$SHARED" = 1 ]; then
+    ran="vitest --project unit (shared run) + $REST_A"
+    [ "$SH_A" = FAIL ] && { failed=1; why="$(shared_fail_detail A)"; cat "$TMP/unitdb.log" >>"$out"; }
+    run_rest "$REST_A" >>"$out" 2>&1 || { failed=1; why="${why:+$why; }$REST_A failed"; }
+  elif has_pkg_script test && [ -d node_modules ]; then ran="pnpm test"; run_pkg_script test >"$out" 2>&1 || failed=1; fi
   if ls scripts/agent/test/*.test.ts >/dev/null 2>&1; then
     ran="${ran:+$ran + }node --test scripts/agent/test"
     # T-0358 (DL-1420): run under a private TMPDIR and fail if a test leaves a folder in it.
@@ -111,26 +172,38 @@ gate_script 1 format "format:check" 1
   fi
   if [ -z "$ran" ]; then record 2a unit-tests PENDING "no package.json test script / node_modules, no agent tests"
   elif [ "$failed" = 0 ]; then record 2a unit-tests PASS "$ran"
-  else record 2a unit-tests FAIL "$ran"; show_tail "$out"; fi
+  else record 2a unit-tests FAIL "$ran${why:+; $why}"; show_tail "$out"; fi
 }
 
 # 2b DB integration tests (real PostgreSQL, DL-0007)
-gate_script 2b db-tests "test:db" 0
+if [ "$SHARED" = 1 ]; then
+  out="$TMP/2b.log"; failed=0; why=""
+  [ "$SH_B" = FAIL ] && { failed=1; why="$(shared_fail_detail B)"; cat "$TMP/unitdb.log" >>"$out"; }
+  run_rest "$REST_B" >>"$out" 2>&1 || { failed=1; why="${why:+$why; }$REST_B failed"; }
+  if [ "$failed" = 0 ]; then record 2b db-tests PASS "vitest --project db (shared run) + $REST_B"
+  else record 2b db-tests FAIL "vitest --project db (shared run) + $REST_B; $why"; show_tail "$out"; fi
+else gate_script 2b db-tests "test:db" 0; fi
 
 # 2c coverage does not drop vs the main baseline.
-# Measure "unit+db" (RQ-0105 remedy 2, DL-0408, DL-0410): line coverage of the unit and db vitest
-# projects together, one worker. The baseline on main records the measure it was taken with
-# ("measure"; a file without one is the old unit-only measure). Different measures are never
-# compared: the gate is PENDING until main's baseline is re-recorded with this measure.
+# Measure "unit+db" (RQ-0105 remedy 2, DL-0408, DL-0410, DL-1842): line coverage of the unit and
+# db vitest projects together, on COV_WORKERS workers, whatever the caller exports. The baseline
+# on main records the measure it was taken with ("measure"; a file without one is the old
+# unit-only measure). Different measures are never compared: the gate is PENDING until main's
+# baseline is re-recorded with this measure.
 {
-  COV_MEASURE="unit+db"
   if [ "$QUICK" = 1 ]; then record 2c coverage SKIPPED "--quick"
   elif [ ! -d node_modules/@vitest/coverage-v8 ] && [ ! -d node_modules/@vitest/coverage-istanbul ]; then
     record 2c coverage PENDING "no @vitest/coverage-v8 installed"
   else
-    out="$TMP/2c.log"; rm -rf "$TMP/cov"
-    if VITEST_MAX_WORKERS=1 pnpm -s exec vitest run --project unit --project db --coverage.enabled --coverage.reporter=json-summary --coverage.reportsDirectory="$TMP/cov" >"$out" 2>&1 \
-       && [ -f "$TMP/cov/coverage-summary.json" ]; then
+    cov_ok=0
+    if [ "$SHARED" = 1 ]; then
+      out="$TMP/unitdb.log"; [ "$SH_EXIT" = 0 ] && [ -f "$TMP/cov/coverage-summary.json" ] && cov_ok=1
+    else
+      out="$TMP/2c.log"; rm -rf "$TMP/cov"
+      VITEST_MAX_WORKERS="$COV_WORKERS" pnpm -s exec vitest run --project unit --project db --coverage.enabled --coverage.reporter=json-summary --coverage.reportsDirectory="$TMP/cov" >"$out" 2>&1 \
+        && [ -f "$TMP/cov/coverage-summary.json" ] && cov_ok=1
+    fi
+    if [ "$cov_ok" = 1 ]; then
       cur="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).total.lines.pct)' "$TMP/cov/coverage-summary.json")"
       BASEFILE=".agent/coverage-baseline.json"; basepct=""; basemeasure=""
       for ref in origin/main main; do
@@ -146,6 +219,7 @@ gate_script 2b db-tests "test:db" 0
       elif node -e 'process.exit(Number(process.argv[1]) + 1e-9 >= Number(process.argv[2]) ? 0 : 1)' "$cur" "$basepct"; then
         record 2c coverage PASS "$COV_MEASURE lines ${cur}% vs main ${basepct}%"
       else record 2c coverage FAIL "$COV_MEASURE lines ${cur}% < main ${basepct}%"; fi
+    elif [ "$SHARED" = 1 ]; then record 2c coverage FAIL "$COV_MEASURE coverage run failed (a test failed: see gates 2a and 2b)"
     else record 2c coverage FAIL "$COV_MEASURE coverage run failed"; show_tail "$out"; fi
   fi
 }
