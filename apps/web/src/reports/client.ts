@@ -188,6 +188,13 @@ export interface BasDefaultPeriod {
 
 /** GET /tax/bas/single-supply (apps/api BasController, T-0420). */
 export interface BasPreparation {
+  /** T-0528 (SS-PLAT-584): the books start inside this period; null otherwise. */
+  books_start?: {
+    kind: 'opening_balance' | 'first_entry';
+    starts_on: string;
+    missing_from: string;
+    missing_to: string;
+  } | null;
   company_id: string;
   from: string;
   to: string;

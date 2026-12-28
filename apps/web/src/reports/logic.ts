@@ -226,6 +226,28 @@ export function reportMessage(error: unknown): string {
 
 const BAS_PERIOD_WORDS = { monthly: 'month', quarterly: 'quarter', annual: 'financial year' };
 
+/** T-0528 (SS-PLAT-584): the API's `books_start` on a BAS preparation. */
+export interface BooksStart {
+  readonly kind: 'opening_balance' | 'first_entry';
+  readonly starts_on: string;
+  readonly missing_from: string;
+  readonly missing_to: string;
+}
+
+/**
+ * T-0528 (SS-PLAT-584, DL-1844): the books start inside this BAS period. The fact (which days are
+ * not in this BAS) and the next step only: lodge it from the old system, or enter the missing
+ * documents with their tax codes.
+ */
+export function booksStartText(b: BooksStart): string {
+  const days = `${dayWords(b.missing_from)} to ${dayWords(b.missing_to)}`;
+  const fact =
+    b.kind === 'opening_balance'
+      ? `Your books in LedgerForce start on ${dayWords(b.starts_on)}, so sales and purchases from ${days} are not in this BAS.`
+      : `The first entry in LedgerForce is dated ${dayWords(b.starts_on)}, so any sales and purchases from ${days} are not in this BAS.`;
+  return `${fact} Lodge this BAS from your old system, or enter those sales and purchases with their tax codes first.`;
+}
+
 /**
  * T-0516 accounting review 1 M1 (DL-1844): no setting is in force today, but the company's first
  * one starts later (the owner chose the next BAS period at set-up). The screen says when preparing

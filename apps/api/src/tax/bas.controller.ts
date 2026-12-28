@@ -56,6 +56,7 @@ import {
 } from '@ledgerforce/ar';
 import {
   basDefaultPeriod,
+  booksStartWarning,
   BasLodgementError,
   BasPreparationError,
   type BasLodgement,
@@ -289,7 +290,19 @@ export class BasController {
       to,
       ...(asAt === undefined ? {} : { asAt }),
     }).catch(refusal);
-    return preparationView(p);
+    // T-0528 (SS-PLAT-584): the books start inside this period; a warning, the figures unchanged.
+    const start = await booksStartWarning(trx, { companyId, from, to });
+    return {
+      ...preparationView(p),
+      books_start: start
+        ? {
+            kind: start.kind,
+            starts_on: start.startsOn,
+            missing_from: start.missingFrom,
+            missing_to: start.missingTo,
+          }
+        : null,
+    };
   }
 
   @Post('lodgements')

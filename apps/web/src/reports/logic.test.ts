@@ -4,6 +4,7 @@ import { AdminApiError } from '../admin/client.ts';
 import {
   basDefaultNote,
   basNotStarted,
+  booksStartText,
   basPeriod,
   csvAmount,
   csvText,
@@ -254,5 +255,30 @@ describe('SS-PLAT-564 a BAS after a change of GST basis [T-0499]', () => {
     );
     expect(text).toContain('1 Oct 2026');
     expect(text).toContain('registered tax or BAS agent');
+  });
+});
+
+describe('SS-PLAT-584 the BAS says when the books start inside its period [T-0528]', () => {
+  it('gives the fact and the next step only', () => {
+    expect(
+      booksStartText({
+        kind: 'opening_balance',
+        starts_on: '2026-12-01',
+        missing_from: '2026-10-01',
+        missing_to: '2026-11-30',
+      }),
+    ).toBe(
+      'Your books in LedgerForce start on 1 Dec 2026, so sales and purchases from 1 Oct 2026 to 30 Nov 2026 are not in this BAS. Lodge this BAS from your old system, or enter those sales and purchases with their tax codes first.',
+    );
+    expect(
+      booksStartText({
+        kind: 'first_entry',
+        starts_on: '2026-10-20',
+        missing_from: '2026-10-01',
+        missing_to: '2026-10-19',
+      }),
+    ).toBe(
+      'The first entry in LedgerForce is dated 20 Oct 2026, so any sales and purchases from 1 Oct 2026 to 19 Oct 2026 are not in this BAS. Lodge this BAS from your old system, or enter those sales and purchases with their tax codes first.',
+    );
   });
 });
