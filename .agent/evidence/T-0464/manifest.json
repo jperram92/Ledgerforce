@@ -1,0 +1,1806 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0464",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090357-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:03:57.644Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090359-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:03:59.836Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090403-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:04:03.405Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090405-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:04:05.114Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090928-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:09:28.955Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090930-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:09:30.845Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090934-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:09:34.777Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-090936-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "279e953db359-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:09:36.419Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-092540-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "9abe750c7503-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:25:40.050Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-092541-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "9abe750c7503-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:25:41.841Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-092545-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "9abe750c7503-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:25:45.663Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-092547-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "9abe750c7503-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T09:25:47.346Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-530",
+      "file": ".agent/evidence/T-0464/20261224-093016-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-530: a revision or a correction supersedes the stored record and releases a claim (AC-0, M4) [T-0464] › a revision of July that leaves the decrease out releases it to August; the original stays as superseded | packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-530: a revision or a correction supersedes the stored record and releases a claim (AC-0, M4) [T-0464] › a mistyped lodgement day is corrected; the preparation holds notes as at the corrected day | packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-530: a revision or a correction supersedes the stored record and releases a claim (AC-0, M4) [T-0464] › a wrong confirmation is corrected: the decrease ticked by mistake is released",
+      "commit": "9abe750c7503-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:30:16.688Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-531",
+      "file": ".agent/evidence/T-0464/20261224-093016-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-531: entered labels and claims are stored and carry-forward follows them (AC-2, S3) [T-0464] › September entered as claiming nothing (it was lodged at 0.00) makes October carry the decrease",
+      "commit": "9abe750c7503-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:30:16.688Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-532",
+      "file": ".agent/evidence/T-0464/20261224-093016-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-532: the stored-claim warning stays on every later BAS until an entered record settles it (AC-4) [T-0464] › after a batch, the warning shows on October and November too; entering August settles it, then September stores the claim made by hand | packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-532: an entered record that shows the claim ends the repeated warning (ADR-0140 A9, review V1) [T-0464, T-0488] › August entered as claiming the decrease: October and November stop warning and nothing is carried",
+      "commit": "9abe750c7503-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:30:16.688Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-533",
+      "file": ".agent/evidence/T-0464/20261224-093016-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-533: statement refusals, replay and immutability [T-0464] › refuses a missing reason, a revision without a day, a correction day before the period end, an unknown decrease; replays the same statement | packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-533: statement refusals, replay and immutability [T-0464] › statement rows cannot be changed or removed, even by the table owner",
+      "commit": "9abe750c7503-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:30:16.688Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-093016-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-534: the statement form names a decrease the way the warnings do (T-0488 DL-1755) [T-0464] › two decreases with one reference on one day carry their adjustment note numbers; a lone decrease is named by reference and date",
+      "commit": "9abe750c7503-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T09:30:16.688Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-202832-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "841475661779-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T20:28:32.270Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-202835-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "841475661779-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T20:28:35.093Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-202840-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "841475661779-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T20:28:40.050Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-202841-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "841475661779-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-24T20:28:41.989Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-530",
+      "file": ".agent/evidence/T-0464/20261224-204121-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-530: a revision or a correction supersedes the stored record and releases a claim (AC-0, M4) [T-0464] › a revision of July that leaves the decrease out releases it to August; the original stays as superseded | packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-530: a revision or a correction supersedes the stored record and releases a claim (AC-0, M4) [T-0464] › a mistyped lodgement day is corrected; the preparation holds notes as at the corrected day | packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-530: a revision or a correction supersedes the stored record and releases a claim (AC-0, M4) [T-0464] › a wrong confirmation is corrected: the decrease ticked by mistake is released",
+      "commit": "841475661779-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:41:21.902Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-531",
+      "file": ".agent/evidence/T-0464/20261224-204121-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-531: entered labels and claims are stored and carry-forward follows them (AC-2, S3) [T-0464] › September entered as claiming nothing (it was lodged at 0.00) makes October carry the decrease",
+      "commit": "841475661779-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:41:21.902Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-532",
+      "file": ".agent/evidence/T-0464/20261224-204121-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-532: the stored-claim warning stays on every later BAS until an entered record settles it (AC-4) [T-0464] › after a batch, the warning shows on October and November too; entering August settles it, then September stores the claim made by hand | packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-532: an entered record that shows the claim ends the repeated warning (ADR-0140 A9, review V1) [T-0464, T-0488] › August entered as claiming the decrease: October and November stop warning and nothing is carried",
+      "commit": "841475661779-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:41:21.902Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-533",
+      "file": ".agent/evidence/T-0464/20261224-204121-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-533: statement refusals, replay and immutability [T-0464] › refuses a missing reason, a revision without a day, a correction day before the period end, an unknown decrease; replays the same statement | packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-533: statement refusals, replay and immutability [T-0464] › statement rows cannot be changed or removed, even by the table owner",
+      "commit": "841475661779-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:41:21.902Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-204121-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-534: the statement form names a decrease the way the warnings do (T-0488 DL-1755) [T-0464] › two decreases with one reference on one day carry their adjustment note numbers; a lone decrease is named by reference and date",
+      "commit": "841475661779-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:41:21.902Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-404",
+      "file": ".agent/evidence/T-0464/20261224-204134-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › GET returns the labels, the notes not held, their totals and the lodgement warning | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › refuses bad dates 400, a period without tax settings 422, without permission 403 and another tenant 404 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › records the lodgement (201, audited), replays it (200) and refuses another day 409 and a day in the period 400 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › after the lodgement, a note issued later and dated back leaves the warning, naming the lodgement",
+      "commit": "841475661779-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:41:34.704Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-437",
+      "file": ".agent/evidence/T-0464/20261224-204134-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › T-0427: the route returns the R6 carry-in and the GST reconciliation › SS-PLAT-437 November (not lodged) carries in the October decrease, with its source period and the reconciliation",
+      "commit": "841475661779-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:41:34.704Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-439",
+      "file": ".agent/evidence/T-0464/20261224-204134-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › T-0427: the route returns the R6 carry-in and the GST reconciliation › SS-PLAT-439 October (lodged) lists the decrease as excluded in its reconciliation",
+      "commit": "841475661779-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:41:34.704Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0464/20261224-204134-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › a late, backdated lodgement returns its snapshot and LODGEMENT_RECORDED_LATE naming October | apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › GET October returns what it lodged: the decrease left out, no confirmation needed | apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › confirms a lodgement recorded without a snapshot: 422, 201 (audited), 200 replay, 409, 404, 403, 400",
+      "commit": "841475661779-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:41:34.704Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-474",
+      "file": ".agent/evidence/T-0464/20261224-204134-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457] › December names November: the carried October decrease and a November decrease with no lodgement record | apps/api/src/tax/bas.db.test.ts › SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457] › two identical concurrent confirmations give 201 and 200; a list with a repeated item replays; an unknown source type is 400 and not echoed | apps/api/src/tax/bas.db.test.ts › SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457] › a retried list with a repeated item replays instead of 409",
+      "commit": "841475661779-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:41:34.704Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261224-204134-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-534: a lodgement statement is recorded over HTTP [T-0464] › records an entered statement for October (201, audited), replays it (200) and refuses 422, 403, 400, 404",
+      "commit": "841475661779-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-24T20:41:34.704Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261225-061426-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "6201eb7b0b0e",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:14:26.430Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261225-061428-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "6201eb7b0b0e",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:14:28.072Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261225-061432-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "6201eb7b0b0e",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:14:32.750Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261225-061431-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:14:31.989Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261225-061433-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:14:33.244Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261225-061505-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:15:05.906Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261225-061523-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:15:23.343Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261225-061601-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:16:01.585Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261225-061603-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:16:03.531Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261225-061607-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:16:07.228Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261225-061608-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:16:08.578Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261225-061625-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:16:25.904Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261225-061744-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:17:44.324Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261225-061745-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:17:45.458Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261225-061745-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:17:45.590Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261225-061746-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:17:46.999Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261225-061748-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:17:48.189Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261225-061749-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:17:49.457Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261225-061750-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:17:50.037Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261225-061751-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:17:51.854Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261225-061953-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-560: statements hold the labels as presented on the BAS [T-0464 B1, M5] › the form label set (G7, G18) is stored as presented; only the labels given; no 0.00 fill | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-560: statements hold the labels as presented on the BAS [T-0464 B1, M5] › negative figures, more than cents and labels not on the BAS are refused | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-560: statements hold the labels as presented on the BAS [T-0464 B1, M5] › 1B that the record claims nothing for warns (STATEMENT_LABELS_DIFFER), it is not refused",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:19:53.888Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261225-061953-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-561: a claim in another BAS is believed; a double claim is recorded and warns [T-0464 B2, M4] › B2: September claimed an August decrease; August leaves it out, names September, and records | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-561: a claim in another BAS is believed; a double claim is recorded and warns [T-0464 B2, M4] › M4: a decrease claimed on two BASs is recorded and warns on both until one is revised",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:19:53.888Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261225-061953-tests-db.json",
+      "test": "6 test(s): packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › M1: an unrelated correction on September leaves \"cannot rely\" on August | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › M2: August entered as checked and not claimed settles it, as a preparer confirmation does | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › M3: a typo correction with unchanged ticks keeps the missed-claim warning; an answer settles it | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › M6: a revision needs a confirmation that it was lodged with the ATO; the reference is kept | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › minor 1: a correction after a revision keeps the revision day; lodging after it is refused | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › minor 2: a revision recorded after another but revised earlier warns",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:19:53.888Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-530",
+      "file": ".agent/evidence/T-0464/20261225-061953-tests-db.json",
+      "test": "3 test(s): packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-530: a revision or a correction supersedes the stored record and releases a claim (AC-0, M4) [T-0464] › a revision of July that leaves the decrease out releases it to August; the original stays as superseded | packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-530: a revision or a correction supersedes the stored record and releases a claim (AC-0, M4) [T-0464] › a mistyped lodgement day is corrected; the preparation holds notes as at the corrected day | packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-530: a revision or a correction supersedes the stored record and releases a claim (AC-0, M4) [T-0464] › a wrong confirmation is corrected: the decrease ticked by mistake is released",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:19:53.888Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-531",
+      "file": ".agent/evidence/T-0464/20261225-061953-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-531: entered labels and claims are stored and carry-forward follows them (AC-2, S3) [T-0464] › September entered as claiming nothing (it was lodged at 0.00) makes October carry the decrease",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:19:53.888Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-532",
+      "file": ".agent/evidence/T-0464/20261225-061953-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-532: the stored-claim warning stays on every later BAS until an entered record settles it (AC-4) [T-0464] › after a batch, the warning shows on October and November too; entering August settles it, then September stores the claim made by hand | packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-532: an entered record that shows the claim ends the repeated warning (ADR-0140 A9, review V1) [T-0464, T-0488] › August entered as claiming the decrease: October and November stop warning and nothing is carried",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:19:53.888Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-533",
+      "file": ".agent/evidence/T-0464/20261225-061953-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-533: statement refusals, replay and immutability [T-0464] › refuses a missing reason, a revision without a day, a correction day before the period end, an unknown decrease; replays the same statement | packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-533: statement refusals, replay and immutability [T-0464] › statement rows cannot be changed or removed, even by the table owner",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:19:53.888Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261225-061953-tests-db.json",
+      "test": "1 test(s): packages/modules/ar/src/bas-lodged-statement.db.test.ts › SS-PLAT-534: the statement form names a decrease the way the warnings do (T-0488 DL-1755) [T-0464] › two decreases with one reference on one day carry their adjustment note numbers; a lone decrease is named by reference and date",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:19:53.888Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-404",
+      "file": ".agent/evidence/T-0464/20261225-062001-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › GET returns the labels, the notes not held, their totals and the lodgement warning | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › refuses bad dates 400, a period without tax settings 422, without permission 403 and another tenant 404 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › records the lodgement (201, audited), replays it (200) and refuses another day 409 and a day in the period 400 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › after the lodgement, a note issued later and dated back leaves the warning, naming the lodgement",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:20:01.784Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-437",
+      "file": ".agent/evidence/T-0464/20261225-062001-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › T-0427: the route returns the R6 carry-in and the GST reconciliation › SS-PLAT-437 November (not lodged) carries in the October decrease, with its source period and the reconciliation",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:20:01.784Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-439",
+      "file": ".agent/evidence/T-0464/20261225-062001-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › T-0427: the route returns the R6 carry-in and the GST reconciliation › SS-PLAT-439 October (lodged) lists the decrease as excluded in its reconciliation",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:20:01.784Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0464/20261225-062001-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › a late, backdated lodgement returns its snapshot and LODGEMENT_RECORDED_LATE naming October | apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › GET October returns what it lodged: the decrease left out, no confirmation needed | apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › confirms a lodgement recorded without a snapshot: 422, 201 (audited), 200 replay, 409, 404, 403, 400",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:20:01.784Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-474",
+      "file": ".agent/evidence/T-0464/20261225-062001-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457] › December names November: the carried October decrease and a November decrease with no lodgement record | apps/api/src/tax/bas.db.test.ts › SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457] › two identical concurrent confirmations give 201 and 200; a list with a repeated item replays; an unknown source type is 400 and not echoed | apps/api/src/tax/bas.db.test.ts › SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457] › a retried list with a repeated item replays instead of 409",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:20:01.784Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261225-062001-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-534: a lodgement statement is recorded over HTTP [T-0464] › records an entered statement for October (201, audited), replays it (200) and refuses 422, 403, 400, 404 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-534: a lodgement statement is recorded over HTTP [T-0464] › SS-PLAT-560: the form body (14 labels as presented, G7 and G18) is recorded, answered and audited; a revision needs the ATO confirmation [T-0464 review 1 B1, M3, M5, M6]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:20:01.784Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261225-062001-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-534: a lodgement statement is recorded over HTTP [T-0464] › SS-PLAT-560: the form body (14 labels as presented, G7 and G18) is recorded, answered and audited; a revision needs the ATO confirmation [T-0464 review 1 B1, M3, M5, M6]",
+      "commit": "6201eb7b0b0e-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-25T06:20:01.784Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261225-062920-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "918ae37f006d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:29:20.298Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261225-062922-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "918ae37f006d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:29:22.670Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261225-062925-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "918ae37f006d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:29:25.185Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261225-062927-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "918ae37f006d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:29:27.109Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261225-062926-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "918ae37f006d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:29:26.849Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261225-062928-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "918ae37f006d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:29:28.524Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261225-062931-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "918ae37f006d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:29:31.637Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261225-062933-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "918ae37f006d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-25T06:29:33.349Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-051140-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:11:40.884Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-051142-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:11:42.131Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-051144-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:11:44.931Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-051146-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:11:46.018Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-051849-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:18:49.841Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-051851-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:18:51.222Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-051854-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:18:54.225Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-051855-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:18:55.438Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-051858-SS-PLAT-560-bas-statement-real-api-correction-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:18:58.407Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-051948-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:48.326Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-051949-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:49.906Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-051950-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:50.692Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-051952-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:52.775Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-051953-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:53.975Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-051955-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:55.668Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-051956-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:56.848Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-051958-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:19:58.606Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052002-SS-PLAT-560-bas-statement-real-api-correction-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:20:02.089Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052003-SS-PLAT-560-bas-statement-real-api-correction-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:20:03.748Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052006-SS-PLAT-560-bas-statement-real-api-correction-recorded-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:20:06.392Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-052116-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:16.031Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-052117-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:17.766Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052118-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:18.059Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052120-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:20.404Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-052122-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:22.380Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-052124-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:24.053Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-052125-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:25.147Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-052126-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:26.628Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052129-SS-PLAT-560-bas-statement-real-api-correction-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:29.801Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052131-SS-PLAT-560-bas-statement-real-api-correction-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:31.489Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052134-SS-PLAT-560-bas-statement-real-api-correction-recorded-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "a1bab4dc1488-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:21:34.810Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-052935-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "905682db866a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:35.107Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-052936-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "905682db866a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:36.729Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052938-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "905682db866a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:38.238Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052940-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "905682db866a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:40.084Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-052940-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "905682db866a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:40.221Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-052942-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "905682db866a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:42.003Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-052944-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "905682db866a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:44.617Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-052946-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "905682db866a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:46.880Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052950-SS-PLAT-560-bas-statement-real-api-correction-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "905682db866a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:50.810Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052952-SS-PLAT-560-bas-statement-real-api-correction-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "905682db866a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:52.807Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-052956-SS-PLAT-560-bas-statement-real-api-correction-recorded-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "905682db866a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T05:29:56.349Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-053712-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/bas-advice.prop.db.test.ts › SS-PLAT-560: following an advice text that gives an amount ends its warning [T-0464 re-review 2 R1] › property: every amount advice, followed literally, leaves no warning of its kind | packages/modules/ar/src/bas-lodged-statement-rereview2.db.test.ts › SS-PLAT-560: the label check compares the GST and says what to do [T-0464 re-review 2 R1, m3] › R1: 1A 1,000.00 and 1B 75.01 lodged for LedgerForce 924.99 and 0.00 is the same GST: no warning | packages/modules/ar/src/bas-lodged-statement-rereview2.db.test.ts › SS-PLAT-560: the label check compares the GST and says what to do [T-0464 re-review 2 R1, m3] › R1: a GST difference gives the amount, the direction and both next steps; each remedy ends it | packages/modules/ar/src/bas-lodged-statement-rereview2.db.test.ts › SS-PLAT-560: the label check compares the GST and says what to do [T-0464 re-review 2 R1, m3] › R1: the other remedy, a revision with the right figures, ends it too",
+      "commit": "905682db866a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:37:12.512Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261227-053712-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/bas-lodged-statement-rereview2.db.test.ts › SS-PLAT-561: double claims paid back, one claimer per text, later BASs told [T-0464 re-review 2 R2, R3, m4, m5] › R2: September pays back a decrease July and August both claimed; all three BASs and October are clear | packages/modules/ar/src/bas-lodged-statement-rereview2.db.test.ts › SS-PLAT-561: double claims paid back, one claimer per text, later BASs told [T-0464 re-review 2 R2, R3, m4, m5] › R3: after following \"add $75.01 to 1B\", no text tells anyone to add it again; one message names the record to correct | packages/modules/ar/src/bas-lodged-statement-rereview2.db.test.ts › SS-PLAT-561: double claims paid back, one claimer per text, later BASs told [T-0464 re-review 2 R2, R3, m4, m5] › m5: an unrecorded August says why the July decrease it would carry is left out: September claimed it | packages/modules/ar/src/bas-lodged-statement-rereview2.db.test.ts › SS-PLAT-561: an included correction is stored only with its statement and never changes [T-0464 re-review 2 R2] › a correction cannot be added to a stored statement, nor changed or removed, even by the table owner",
+      "commit": "905682db866a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:37:12.512Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-053712-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/bas-lodged-statement-rereview2.db.test.ts › SS-PLAT-562: remedies end warnings; answers and labels survive later versions [T-0464 re-review 2 R4, m1, m2] › R4: revisions of 1 Dec then 10 Sep warn; recording the 1 Dec revision again ends it | packages/modules/ar/src/bas-lodged-statement-rereview2.db.test.ts › SS-PLAT-562: remedies end warnings; answers and labels survive later versions [T-0464 re-review 2 R4, m1, m2] › R4: if 10 Sep is the ATO's latest, a checked answer settles it | packages/modules/ar/src/bas-lodged-statement-rereview2.db.test.ts › SS-PLAT-562: remedies end warnings; answers and labels survive later versions [T-0464 re-review 2 R4, m1, m2] › m1: an answer survives a later typo correction that does not repeat it | packages/modules/ar/src/bas-lodged-statement-rereview2.db.test.ts › SS-PLAT-562: remedies end warnings; answers and labels survive later versions [T-0464 re-review 2 R4, m1, m2] › m2: a revision sent without labels shows none; a correction without labels keeps them",
+      "commit": "905682db866a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:37:12.512Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-404",
+      "file": ".agent/evidence/T-0464/20261227-053723-tests-api-db.json",
+      "test": "4 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › GET returns the labels, the notes not held, their totals and the lodgement warning | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › refuses bad dates 400, a period without tax settings 422, without permission 403 and another tenant 404 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › records the lodgement (201, audited), replays it (200) and refuses another day 409 and a day in the period 400 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-404: BAS preparation shows the lodgement warnings; a lodgement is recorded over HTTP [T-0420] › after the lodgement, a note issued later and dated back leaves the warning, naming the lodgement",
+      "commit": "905682db866a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:37:23.990Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-437",
+      "file": ".agent/evidence/T-0464/20261227-053723-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › T-0427: the route returns the R6 carry-in and the GST reconciliation › SS-PLAT-437 November (not lodged) carries in the October decrease, with its source period and the reconciliation",
+      "commit": "905682db866a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:37:23.990Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-439",
+      "file": ".agent/evidence/T-0464/20261227-053723-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › T-0427: the route returns the R6 carry-in and the GST reconciliation › SS-PLAT-439 October (lodged) lists the decrease as excluded in its reconciliation",
+      "commit": "905682db866a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:37:23.990Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0464/20261227-053723-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › a late, backdated lodgement returns its snapshot and LODGEMENT_RECORDED_LATE naming October | apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › GET October returns what it lodged: the decrease left out, no confirmation needed | apps/api/src/tax/bas.db.test.ts › SS-PLAT-447: the routes return the lodged snapshot and warnings, and record a confirmation [T-0457] › confirms a lodgement recorded without a snapshot: 422, 201 (audited), 200 replay, 409, 404, 403, 400",
+      "commit": "905682db866a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:37:23.990Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-474",
+      "file": ".agent/evidence/T-0464/20261227-053723-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457] › December names November: the carried October decrease and a November decrease with no lodgement record | apps/api/src/tax/bas.db.test.ts › SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457] › two identical concurrent confirmations give 201 and 200; a list with a repeated item replays; an unknown source type is 400 and not echoed | apps/api/src/tax/bas.db.test.ts › SS-PLAT-474: the review warnings reach the API; a confirmation is idempotent [T-0457] › a retried list with a repeated item replays instead of 409",
+      "commit": "905682db866a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:37:23.990Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-053723-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-534: a lodgement statement is recorded over HTTP [T-0464] › records an entered statement for October (201, audited), replays it (200) and refuses 422, 403, 400, 404 | apps/api/src/tax/bas.db.test.ts › SS-PLAT-534: a lodgement statement is recorded over HTTP [T-0464] › SS-PLAT-560: the form body (14 labels as presented, G7 and G18) is recorded, answered and audited; a revision needs the ATO confirmation [T-0464 review 1 B1, M3, M5, M6] | apps/api/src/tax/bas.db.test.ts › SS-PLAT-534: a lodgement statement is recorded over HTTP [T-0464] › SS-PLAT-561/562: corrections of an earlier BAS and a revision confirmed as the latest are recorded and audited [T-0464 re-review 2 R1, R2, R4]",
+      "commit": "905682db866a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:37:23.990Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-053723-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-534: a lodgement statement is recorded over HTTP [T-0464] › SS-PLAT-560: the form body (14 labels as presented, G7 and G18) is recorded, answered and audited; a revision needs the ATO confirmation [T-0464 review 1 B1, M3, M5, M6]",
+      "commit": "905682db866a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:37:23.990Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261227-053723-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/tax/bas.db.test.ts › SS-PLAT-534: a lodgement statement is recorded over HTTP [T-0464] › SS-PLAT-561/562: corrections of an earlier BAS and a revision confirmed as the latest are recorded and audited [T-0464 re-review 2 R1, R2, R4]",
+      "commit": "905682db866a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T05:37:23.990Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-115957-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "3f5af78e73a6-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T11:59:57.117Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-120001-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "3f5af78e73a6-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:00:01.098Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-115959-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "3f5af78e73a6-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T11:59:59.108Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-120004-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "3f5af78e73a6-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:00:04.132Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-120009-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "3f5af78e73a6-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:00:09.421Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-120012-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "3f5af78e73a6-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:00:12.640Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-120011-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "3f5af78e73a6-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:00:11.817Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-120015-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "3f5af78e73a6-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:00:15.337Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-120024-SS-PLAT-560-bas-statement-real-api-correction-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "3f5af78e73a6-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:00:24.911Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-120028-SS-PLAT-560-bas-statement-real-api-correction-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "3f5af78e73a6-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:00:28.863Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-120035-SS-PLAT-560-bas-statement-real-api-correction-recorded-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises @ 1440 and 390 [T-0464 re-review 2 R1]",
+      "commit": "3f5af78e73a6-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:00:35.939Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-123504-SS-PLAT-560-bas-statement-real-api-correction-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises, sending no answers it did not change @ 1440 and 390 [T-0464 re-review 2 R1, re-review 3 m1]",
+      "commit": "2abb31233e53-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:35:04.338Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-123517-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "2abb31233e53-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:35:17.954Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-123533-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "2abb31233e53-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:35:33.608Z",
+      "result": "failed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-123639-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "2abb31233e53-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:36:39.028Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-123640-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "2abb31233e53-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:36:40.301Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-123641-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "2abb31233e53-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:36:41.021Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-123642-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "2abb31233e53-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:36:42.379Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-123642-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "2abb31233e53-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:36:42.737Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261227-123644-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "2abb31233e53-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:36:44.089Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-123646-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "2abb31233e53-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:36:46.601Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-123648-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "2abb31233e53-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:36:48.702Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-123651-SS-PLAT-560-bas-statement-real-api-correction-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises, sending no answers it did not change @ 1440 and 390 [T-0464 re-review 2 R1, re-review 3 m1]",
+      "commit": "2abb31233e53-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:36:51.221Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-123652-SS-PLAT-560-bas-statement-real-api-correction-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises, sending no answers it did not change @ 1440 and 390 [T-0464 re-review 2 R1, re-review 3 m1]",
+      "commit": "2abb31233e53-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:36:52.667Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-123655-SS-PLAT-560-bas-statement-real-api-correction-recorded-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises, sending no answers it did not change @ 1440 and 390 [T-0464 re-review 2 R1, re-review 3 m1]",
+      "commit": "2abb31233e53-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T12:36:55.385Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261227-203014-tests-db.json",
+      "test": "8 test(s): packages/modules/ar/src/bas-claim-count.prop.db.test.ts › SS-PLAT-561: the claim count warns if and only if a decrease is not claimed exactly once [T-0464 re-review 3 S1] › property: warning iff count is not one; following it brings it to one | packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts › SS-PLAT-561: one count per decrease: claimed exactly once over all lodged BASs [T-0464 re-review 3 S1] › S1a: a payback of a decrease claimed once warns with the count, the BASs, the GST over-paid; correcting the payback ends it | packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts › SS-PLAT-561: one count per decrease: claimed exactly once over all lodged BASs [T-0464 re-review 3 S1] › S1a: its other remedy, claiming it on a later BAS, also ends it | packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts › SS-PLAT-561: one count per decrease: claimed exactly once over all lodged BASs [T-0464 re-review 3 S1] › S1b, S1c: paid back on two later BASs, or twice in one record: 0 times, over-paid, every BAS named by lodgement day | packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts › SS-PLAT-561: one count per decrease: claimed exactly once over all lodged BASs [T-0464 re-review 3 S1] › S1d: paid back, then the second claimer revised out too: 0 times, over-paid | packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts › SS-PLAT-561: one count per decrease: claimed exactly once over all lodged BASs [T-0464 re-review 3 S1] › S1e: a label correction of a BAS with no entered 1A and 1B warns, naming the BAS and the missing figures | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-561: a claim in another BAS is believed; a double claim is recorded and warns [T-0464 B2, M4] › B2: September claimed an August decrease; August leaves it out, names September, and records | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-561: a claim in another BAS is believed; a double claim is recorded and warns [T-0464 B2, M4] › M4: a decrease claimed on two BASs is recorded and warns on both until one is revised",
+      "commit": "b206c3bda00f-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:30:14.068Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261227-203014-tests-db.json",
+      "test": "7 test(s): packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts › SS-PLAT-562: REVISIONS_OUT_OF_ORDER ends only when answered [T-0464 re-review 3 S2] › revision, revision, correction: the warning stays; confirmed, it stays away through a correction | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › M1: an unrelated correction on September leaves \"cannot rely\" on August | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › M2: August entered as checked and not claimed settles it, as a preparer confirmation does | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › M3: a typo correction with unchanged ticks keeps the missed-claim warning; an answer settles it | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › M6: a revision needs a confirmation that it was lodged with the ATO; the reference is kept | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › minor 1: a correction after a revision keeps the revision day; lodging after it is refused | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-562: only an explicit answer settles a warning; revisions need the ATO [T-0464 M1-M3, M6] › minor 2: a revision recorded after another but revised earlier warns",
+      "commit": "b206c3bda00f-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:30:14.068Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261227-203014-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts › SS-PLAT-560: an empty 1A or 1B is not known [T-0464 re-review 3 S3, m3] › only 1A, or only 1B: cannot compare, names the missing figure, states no payment; a typed 0 compares | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-560: statements hold the labels as presented on the BAS [T-0464 B1, M5] › the form label set (G7, G18) is stored as presented; only the labels given; no 0.00 fill | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-560: statements hold the labels as presented on the BAS [T-0464 B1, M5] › negative figures, more than cents and labels not on the BAS are refused | packages/modules/ar/src/bas-lodged-statement-review.db.test.ts › SS-PLAT-560: statements hold the labels as presented on the BAS [T-0464 B1, M5] › 1B that the record claims nothing for warns (STATEMENT_LABELS_DIFFER), it is not refused",
+      "commit": "b206c3bda00f-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:30:14.068Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261227-205709-SS-PLAT-561-bas-claim-count-heading-payback-1440.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "f0b559e81727-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:57:09.489Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261227-205712-SS-PLAT-561-bas-claim-count-heading-payback-390.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "f0b559e81727-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:57:12.643Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261227-205728-SS-PLAT-561-bas-claim-count-heading-payback-1440.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "f0b559e81727-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:57:28.643Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261227-205731-SS-PLAT-561-bas-claim-count-heading-payback-390.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "f0b559e81727-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:57:31.080Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-012712-SS-PLAT-561-bas-claim-count-heading-payback-1440.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "20266294523e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T01:27:12.214Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-012715-SS-PLAT-561-bas-claim-count-heading-payback-390.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "20266294523e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T01:27:15.066Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-012735-SS-PLAT-561-bas-claim-count-heading-payback-1440.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "20266294523e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T01:27:35.275Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-012737-SS-PLAT-561-bas-claim-count-heading-payback-390.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "20266294523e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T01:27:37.766Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-012903-SS-PLAT-561-bas-claim-count-heading-payback-1440.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "20266294523e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T01:29:03.895Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-012906-SS-PLAT-561-bas-claim-count-heading-payback-390.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "20266294523e-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T01:29:06.721Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-020006-SS-PLAT-561-bas-claim-count-heading-payback-1440.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "66a2bdfff2d0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:00:06.797Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-020009-SS-PLAT-561-bas-claim-count-heading-payback-390.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "66a2bdfff2d0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:00:09.947Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261228-020101-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "66a2bdfff2d0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:01:01.954Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261228-020104-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "66a2bdfff2d0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:01:04.048Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261228-020107-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "66a2bdfff2d0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:01:07.193Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261228-020109-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "66a2bdfff2d0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:01:09.353Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261228-020108-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "66a2bdfff2d0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:01:08.464Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261228-020110-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "66a2bdfff2d0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:01:10.600Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261228-020113-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "66a2bdfff2d0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:01:13.521Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261228-020115-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "66a2bdfff2d0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:01:15.315Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261228-020114-SS-PLAT-560-bas-statement-real-api-correction-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises, sending no answers it did not change @ 1440 and 390 [T-0464 re-review 2 R1, re-review 3 m1]",
+      "commit": "66a2bdfff2d0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:01:14.848Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261228-020117-SS-PLAT-560-bas-statement-real-api-correction-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises, sending no answers it did not change @ 1440 and 390 [T-0464 re-review 2 R1, re-review 3 m1]",
+      "commit": "66a2bdfff2d0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:01:17.432Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261228-020121-SS-PLAT-560-bas-statement-real-api-correction-recorded-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises, sending no answers it did not change @ 1440 and 390 [T-0464 re-review 2 R1, re-review 3 m1]",
+      "commit": "66a2bdfff2d0-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:01:21.951Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-020711-tests-db.json",
+      "test": "11 test(s): packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › T1: count -1 with no claim left: the open BAS already claims it, lodge it, check again; then claim once | packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › T1: count -1 with a claim left: claim $75.01 on the next BAS, check again, never twice its GST | packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › T2: paid back in full with no note held: GST right for now, get the note first, on the waiting list | packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › u1: three claims say three times and the full amount; the next step pays back one claim | packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › u4: an entered statement after revisions out of order does not end REVISIONS_OUT_OF_ORDER | packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › u3: the statement form is offered the payback the record holds, even when it is no longer an open double claim | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: accrual, note held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: accrual, note not held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: cash, note held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: cash, note not held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › the four named paths each end right: claim on a later BAS, lodge the carrying BAS, pay back, get the note",
+      "commit": "66a2bdfff2d0-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T02:07:11.602Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-104933-SS-PLAT-561-bas-claim-count-heading-payback-1440.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:49:33.567Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-104936-SS-PLAT-561-bas-claim-count-heading-payback-390.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:49:36.769Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-110938-SS-PLAT-561-bas-claim-count-heading-payback-1440.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:09:38.657Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-110945-SS-PLAT-561-bas-claim-count-heading-payback-390.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:09:45.562Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261228-111133-SS-PLAT-560-bas-statement-real-api-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:33.935Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261228-111136-SS-PLAT-560-bas-statement-real-api-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 the form body is accepted by the real API: labels as presented (G7, G18), claimed and checked @ 1440 [T-0464 review 1 B1]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:36.645Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261228-111136-SS-PLAT-534-bas-statement-form-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:36.946Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261228-111139-SS-PLAT-534-bas-statement-history-1440.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 1440 [T-0464]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:39.675Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261228-111142-SS-PLAT-562-bas-statement-real-api-revision-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:42.728Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-562",
+      "file": ".agent/evidence/T-0464/20261228-111144-SS-PLAT-562-bas-statement-real-api-revised-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-562 a revision needs the confirmation that it was lodged with the ATO; then it is recorded with its reference @ 390 [T-0464 review 1 M6]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:44.853Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261228-111144-SS-PLAT-534-bas-statement-form-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:44.739Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-534",
+      "file": ".agent/evidence/T-0464/20261228-111146-SS-PLAT-534-bas-statement-history-390.png",
+      "test": "web/bas-lodged-statement.spec.ts › SS-PLAT-534 a preparer enters what the lodged October BAS reported; the page shows it and every version @ 390 [T-0464]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:46.578Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261228-111152-SS-PLAT-560-bas-statement-real-api-correction-form-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises, sending no answers it did not change @ 1440 and 390 [T-0464 re-review 2 R1, re-review 3 m1]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:52.083Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261228-111156-SS-PLAT-560-bas-statement-real-api-correction-recorded-1440.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises, sending no answers it did not change @ 1440 and 390 [T-0464 re-review 2 R1, re-review 3 m1]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:11:56.065Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-560",
+      "file": ".agent/evidence/T-0464/20261228-111202-SS-PLAT-560-bas-statement-real-api-correction-recorded-390.png",
+      "test": "web/bas-lodged-statement-real-api.spec.ts › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises, sending no answers it did not change @ 1440 and 390 [T-0464 re-review 2 R1, re-review 3 m1]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:12:02.992Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-111324-tests-db.json",
+      "test": "19 test(s): packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › T1: count -1 with no claim left: the open BAS already claims it, lodge it, check again; then claim once | packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › T1: count -1 with a claim left: claim $75.01 on the next BAS, check again, never twice its GST | packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › T2: paid back in full with no note held: GST right for now, get the note first, on the waiting list | packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › u1: three claims say three times and the full amount; the next step pays back one claim | packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › u4: an entered statement after revisions out of order does not end REVISIONS_OUT_OF_ORDER | packages/modules/ar/src/bas-claim-count-advice.db.test.ts › SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] › u3: the statement form is offered the payback the record holds, even when it is no longer an open double claim | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: accrual, note held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: accrual, note not held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: accrual, note never held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: cash, note held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: cash, note not held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › property: cash, note never held | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › the four named paths each end right: claim on a later BAS, lodge the carrying BAS, pay back, get the note | packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts › SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4] › re-review 5: the note that never comes ends at count nought with the true total (claimed twice, three times, once) | packages/modules/ar/src/bas-claim-count-review5.db.test.ts › SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and the note that never comes [T-0464] › v1: claimed in February without a note and paid back in March: the waiting list says to claim it by hand, and it is not carried | packages/modules/ar/src/bas-claim-count-review5.db.test.ts › SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and the note that never comes [T-0464] › v1: left out of February with no note and claimed by no record: the waiting list says it is carried, and it is | packages/modules/ar/src/bas-claim-count-review5.db.test.ts › SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and the note that never comes [T-0464] › v2: paid back in March, February revised out, note held: March says the next BAS already carries it in, never to claim it | packages/modules/ar/src/bas-claim-count-review5.db.test.ts › SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and the note that never comes [T-0464] › v3: claimed twice with no note, one paid back: the lodged BASs add the last payback, the form offers it, and then the total is right | packages/modules/ar/src/bas-claim-count-review5.db.test.ts › SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and the note that never comes [T-0464] › v3: claimed once with no note and no payback: the lodged BAS says to pay back the last claim if the note cannot be had, and the form offers it",
+      "commit": "e510c162de85-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T11:13:24.790Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-111551-SS-PLAT-561-bas-claim-count-heading-payback-1440.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:15:51.608Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-111554-SS-PLAT-561-bas-claim-count-heading-payback-390.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the claim count warning has its heading, and the form shows and sends the payback its record holds @ 1440 and 390 [T-0464 re-review 4 u2 u3]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:15:54.454Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-111558-SS-PLAT-561-bas-waiting-claim-by-hand-1440.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the waiting list does not promise a carry for a decrease a record still claims @ 1440 and 390 [T-0464 re-review 5 v1]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:15:58.179Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-561",
+      "file": ".agent/evidence/T-0464/20261228-111601-SS-PLAT-561-bas-waiting-claim-by-hand-390.png",
+      "test": "web/bas-claim-count-real-api.spec.ts › SS-PLAT-561 the waiting list does not promise a carry for a decrease a record still claims @ 1440 and 390 [T-0464 re-review 5 v1]",
+      "commit": "e510c162de85-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:16:01.335Z",
+      "result": "passed"
+    }
+  ]
+}

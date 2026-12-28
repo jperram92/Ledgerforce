@@ -1,0 +1,109 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:39733
+ ❯ |db| packages/modules/ar/src/bas-claim-count-review5.db.test.ts (5 tests | 5 failed) 3735ms
+     × v1: claimed in February without a note and paid back in March: the waiting list says to claim it by hand, and it is not carried 1436ms
+     × v1: left out of February with no note and claimed by no record: the waiting list says it is carried, and it is 411ms
+     × v2: paid back in March, February revised out, note held: March says the next BAS already carries it in, never to claim it 618ms
+     × v3: claimed twice with no note, one paid back: the lodged BASs add the last payback, the form offers it, and then the total is right 715ms
+     × v3: claimed once with no note and no payback: the lodged BAS says to pay back the last claim if the note cannot be had, and the form offers it 460ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-claim-count-review5.db.test.ts > SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and the note that never comes [T-0464] > v1: claimed in February without a note and paid back in March: the waiting list says to claim it by hand, and it is not carried
+AssertionError: expected undefined to be 'by_hand' // Object.is equality
+
+- Expected:
+"by_hand"
+
++ Received:
+undefined
+
+ ❯ packages/modules/ar/src/bas-claim-count-review5.db.test.ts:124:24
+    122|       await entered(x, m, d, false, [dc(f, d)]);
+    123|       const w = (await prepare(x, APR)).waitingForNotes.find((q) => q.…
+    124|       expect(w?.carry).toBe('by_hand');
+       |                        ^
+    125|       await issueAt(x, d, '2026-04-10', at('2026-04-10'));
+    126|       const apr = await prepare(x, APR);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-claim-count-review5.db.test.ts > SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and the note that never comes [T-0464] > v1: left out of February with no note and claimed by no record: the waiting list says it is carried, and it is
+AssertionError: expected undefined to be 'automatic' // Object.is equality
+
+- Expected:
+"automatic"
+
++ Received:
+undefined
+
+ ❯ packages/modules/ar/src/bas-claim-count-review5.db.test.ts:140:24
+    138|       await entered(x, f, d, false);
+    139|       const w = (await prepare(x, MAR)).waitingForNotes.find((q) => q.…
+    140|       expect(w?.carry).toBe('automatic');
+       |                        ^
+    141|       await issueAt(x, d, '2026-03-10', at('2026-03-10'));
+    142|       expect((await prepare(x, MAR)).carriedIn.map((q) => q.sourceId))…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-claim-count-review5.db.test.ts > SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and the note that never comes [T-0464] > v2: paid back in March, February revised out, note held: March says the next BAS already carries it in, never to claim it
+AssertionError: expected '1 decrease with GST over $75.00 (RH-1…' to contain 'Next step: the next BAS you lodge alr…'
+
+Expected: "Next step: the next BAS you lodge already carries it in: lodge it as prepared"
+Received: "1 decrease with GST over $75.00 (RH-1 (2026-02-20, GST $75.01)) is paid back once and claimed by no record: paid back more often than claimed. It is paid back by the BAS for March 2026 (lodged 21 Apr 2026). In all, GST is over-paid by $150.02 (a credit error). Next step: claim $75.01 on the next BAS you lodge (one claim: a BAS claims a decrease once; a credit error can be corrected in a later BAS within the 4-year period of review) and record it there as claimed, then check here again. If a payback was not on the BAS as lodged, take it out of that BAS's record instead."
+
+ ❯ packages/modules/ar/src/bas-claim-count-review5.db.test.ts:163:19
+    161|       });
+    162|       const mar = await one(x, MAR, 'DECREASE_CLAIM_COUNT');
+    163|       expect(mar).toContain(
+       |                   ^
+    164|         'Next step: the next BAS you lodge already carries it in: lodg…
+    165|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-claim-count-review5.db.test.ts > SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and the note that never comes [T-0464] > v3: claimed twice with no note, one paid back: the lodged BASs add the last payback, the form offers it, and then the total is right
+AssertionError: DECREASE_CLAIM_COUNT on 2026-02-01: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ one packages/modules/ar/src/bas-claim-count-review5.db.test.ts:78:36
+     76| const one = async (x: History, p: Period, code: string) => {
+     77|   const ws = find((await prepare(x, p)).lodgedBasWarnings, code);
+     78|   expect(ws, `${code} on ${p[0]}`).toHaveLength(1);
+       |                                    ^
+     79|   return ws[0]?.message ?? '';
+     80| };
+ ❯ packages/modules/ar/src/bas-claim-count-review5.db.test.ts:186:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-claim-count-review5.db.test.ts > SS-PLAT-561: re-review 5, the carry promise, the lodged BAS texts and the note that never comes [T-0464] > v3: claimed once with no note and no payback: the lodged BAS says to pay back the last claim if the note cannot be had, and the form offers it
+AssertionError: expected '1 decrease with GST over $75.00 (RH-1…' to contain 'If you cannot get the note, pay back …'
+
+Expected: "If you cannot get the note, pay back the last claim too: pay back $75.01 (one claim) on the next BAS you lodge"
+Received: "1 decrease with GST over $75.00 (RH-1 (2026-02-20, GST $75.01)) was claimed in this BAS before the adjustment note was held (GST Act s 29-20(3)): no BAS lodged so far held the note. Under the ATO's correcting GST errors rules, a decrease not claimed in the BAS it belonged to is a credit error (GST overpaid): it can be corrected in a later BAS within the 4-year period of review, and LedgerForce carries an unclaimed decrease into the next BAS you lodge. A decrease claimed in a BAS it did not belong to is a debit error (GST underpaid): it can be corrected in a later BAS only within the ATO time and value limits, and never for an error that came from recklessness or intentional disregard of the law; otherwise revise the earlier BAS. An error is corrected once only."
+
+ ❯ packages/modules/ar/src/bas-claim-count-review5.db.test.ts:217:17
+    215|       await entered(x, f, d, true);
+    216|       const t = await one(x, FEB, 'LODGED_ATTRIBUTION_DIFFERS');
+    217|       expect(t).toContain(`${LAST}: pay back $75.01 (one claim) on the…
+       |                 ^
+    218|       const m = await lodge(x, MAR);
+    219|       expect(await offered(x, m, f)).toEqual([d]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  02:21:49
+   Duration  5.55s (transform 640ms, setup 0ms, import 897ms, tests 3.73s, environment 0ms)
+

@@ -11,7 +11,7 @@ keep the row and add the date and commit to its Source column.
 
 | Card | What | Source |
 |---|---|---|
-| [T-0464](../../.agent/backlog/T-0464.md) | Lodged BAS: let the preparer enter the lodged labels and claimed decreases when they differ from the preparation | DL-1666; S3 example added, DL-1676 |
+| [T-0464](../../.agent/backlog/T-0464.md) | Lodged BAS: let the preparer enter the lodged labels and claimed decreases when they differ from the preparation | DL-1666; S3 example added, DL-1676; built on feat/T-0464-entered-bas 2026-12-24 to 2026-12-28 (ADR-0140 A10, A11, A13 with re-reviews 2 to 4; DL-1739..DL-1741, DL-1783..DL-1785, DL-1807, DL-1808, DL-1836, DL-1840); accounting re-review 5 and cross-review pending, not yet done |
 | [T-0465](../../.agent/backlog/T-0465.md) | Lodged BAS: list changes to a lodged period after lodgement (snapshot vs current preparation) | DL-1666 |
 | [T-0475](../../.agent/backlog/T-0475.md) | Lodged BAS snapshot: store the labels in lodged form (whole dollars, no negatives); G labels on error corrections; cash-basis notice | DL-1666, DL-1673 |
 | [T-0481](../../.agent/backlog/T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | T-0457 accounting review 3; marked in the card, DL-1676. Built and reviewed (re-review PASS), merged to the working branch 2026-12-24; full verify PASS on 265b8b0c, on `main` 2026-12-25 (PR #20) |
@@ -60,6 +60,7 @@ keep the row and add the date and commit to its Source column.
 | Limit | What people do meanwhile | Source |
 |---|---|---|
 | A completed bank reconciliation cannot be reopened, so a line under it cannot be unmatched (card [T-0514](../../.agent/backlog/T-0514.md)) | For a late-match issue under a completed reconciliation: if the line is not the payout, record the deposit's own entry in an open period only if it is missing from the books (the failure entry already cancelled the payout), post nothing else, and ignore the issue with a note. Not a release condition: there is a workaround and no balance is wrong | T-0500 bank re-review 2, DL-1816 |
+| A GST difference between the labels entered for a lodged BAS and LedgerForce's figures (STATEMENT_LABELS_DIFFER) shows only on that BAS, not on the BAS that follows | The preparer sees it when entering the labels, and it stays there until a later BAS records the correction or the BAS is revised; check each lodged BAS with entered labels before preparing the next | T-0464 accounting re-review 3 m4, DL-1836 |
 | A business that is not registered for GST cannot be set up (card [T-0521](../../.agent/backlog/T-0521.md)) | Wait for a later release; the company screen says so | RQ-0270, DL-1827 |
 | Customers, products and invoices come only from Salesforce (card [T-0522](../../.agent/backlog/T-0522.md)) | Create them in Salesforce | RQ-0270, DL-1827 |
 | A bank statement line cannot be matched to a manual journal already posted (card [T-0526](../../.agent/backlog/T-0526.md)) | Make the entry from the statement line instead | T-0516 |
