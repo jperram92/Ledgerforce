@@ -12,8 +12,15 @@ import { assertLoginUrl } from './jwt.ts';
 
 export type HttpPost = (
   url: string,
-  init: { method: 'POST'; headers: Record<string, string>; body: string },
+  init: { method: 'POST'; headers: Record<string, string>; body: string; signal?: AbortSignal },
 ) => Promise<{ status: number; text(): Promise<string> }>;
+
+/**
+ * The whole token exchange (connect, send, read) must answer within this, or it fails as
+ * `token_endpoint_unavailable`. Kept at half the token helper's 30 s claim, so a claim is never
+ * taken over while its first exchange can still answer (T-0518, ADR-0151 decision 8).
+ */
+export const TOKEN_EXCHANGE_TIMEOUT_MS = 15_000;
 
 /** Production client: global fetch. */
 export const fetchHttpPost: HttpPost = async (url, init) => {
@@ -141,20 +148,40 @@ export async function exchangeJwtAssertion(
   http: HttpPost,
   audience: string,
   assertion: string,
+  opts: { timeoutMs?: number } = {},
 ): Promise<TokenGrant> {
   const url = tokenEndpoint(audience);
+  const timeoutMs = opts.timeoutMs ?? TOKEN_EXCHANGE_TIMEOUT_MS;
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // The race bounds the wait even for an injected client that ignores the signal.
+  const timedOut = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      abort.abort();
+      reject(new Error('token exchange timed out'));
+    }, timeoutMs);
+  });
   let status: number;
   let text: string;
   try {
-    const res = await http(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
-      body: new URLSearchParams({ grant_type: JWT_BEARER_GRANT, assertion }).toString(),
-    });
-    status = res.status;
-    text = await res.text();
+    const answer = (async () => {
+      const res = await http(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          accept: 'application/json',
+        },
+        body: new URLSearchParams({ grant_type: JWT_BEARER_GRANT, assertion }).toString(),
+        signal: abort.signal,
+      });
+      return { status: res.status, text: await res.text() };
+    })();
+    answer.catch(() => undefined);
+    ({ status, text } = await Promise.race([answer, timedOut]));
   } catch {
     throw new SalesforceAuthError('token_endpoint_unavailable', null, null);
+  } finally {
+    clearTimeout(timer);
   }
   if (status < 200 || status >= 300) throw mapTokenError(status, text);
   const body = parseJson(text);

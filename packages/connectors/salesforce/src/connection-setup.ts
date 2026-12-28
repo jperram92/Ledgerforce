@@ -36,6 +36,7 @@ import { ORG_KEYED_STATE } from './org-state.ts';
 import {
   exchangeJwtAssertion,
   SalesforceAuthError,
+  TOKEN_EXCHANGE_TIMEOUT_MS,
   type HttpPost,
   type TokenGrant,
 } from './token-client.ts';
@@ -66,6 +67,9 @@ const POLL_OVERLAP_SECONDS = 300;
 const RECONCILIATION_INTERVAL_SECONDS = 86_400;
 /** A claim older than this is taken over: its worker crashed or hung (decision 8). */
 export const DEFAULT_REFRESH_CLAIM_MS = 30_000;
+if (DEFAULT_REFRESH_CLAIM_MS < 2 * TOKEN_EXCHANGE_TIMEOUT_MS) {
+  throw new Error('the refresh claim must outlast two token exchange timeouts');
+}
 const CLAIM_POLL_MS = 100;
 
 export const CONNECTION_TOPICS = {
@@ -566,6 +570,8 @@ export interface ObtainTokenOptions {
   maxAgeSeconds?: number;
   /** A claim older than this is taken over (default 30 s). */
   claimMs?: number;
+  /** The exchange's time limit (default TOKEN_EXCHANGE_TIMEOUT_MS, 15 s); tests shorten it. */
+  exchangeTimeoutMs?: number;
 }
 
 export interface ObtainedToken {
@@ -711,7 +717,10 @@ export async function obtainAccessToken(
       await new Promise((r) => setTimeout(r, CLAIM_POLL_MS));
       continue;
     }
-    return exchangeAndStore(run, kms, connectionId, step, opts.http, now);
+    const stored = await exchangeAndStore(run, kms, connectionId, step, opts, now);
+    // null: the claim was taken over while this exchange ran late; its token is dropped and the
+    // helper reads (or waits for) the newer claim's token.
+    if (stored) return stored;
   }
 }
 
@@ -720,14 +729,14 @@ async function exchangeAndStore(
   kms: Kms,
   connectionId: string,
   claim: Extract<ClaimStep, { kind: 'claimed' }>,
-  http: HttpPost,
+  opts: ObtainTokenOptions,
   now: Date,
-): Promise<ObtainedToken> {
+): Promise<ObtainedToken | null> {
   let grant: TokenGrant;
   try {
     assertLoginUrl(claim.loginUrl);
     grant = await exchangeJwtAssertion(
-      http,
+      opts.http,
       claim.loginUrl,
       buildJwtAssertion({
         consumerKey: claim.consumerKey,
@@ -736,6 +745,7 @@ async function exchangeAndStore(
         privateKeyPem: claim.privateKeyPem,
         now,
       }),
+      { timeoutMs: opts.exchangeTimeoutMs ?? TOKEN_EXCHANGE_TIMEOUT_MS },
     );
   } catch (e) {
     await releaseClaim(run, connectionId, claim.claimId);
@@ -749,10 +759,11 @@ async function exchangeAndStore(
       .where('id', '=', connectionId)
       .forUpdate()
       .executeTakeFirst();
-    if (!r || r.status !== 'active' || r.refresh_claim_id !== claim.claimId) {
+    if (!r || r.status !== 'active') {
       // A disconnect or a replaced key won: the token is discarded, never stored.
       throw new SalesforceConnectionNotFound();
     }
+    if (r.refresh_claim_id !== claim.claimId) return null;
     if (r.org_id !== null && grant.orgId !== null && grant.orgId !== r.org_id) {
       await trx
         .updateTable('app.salesforce_connection')

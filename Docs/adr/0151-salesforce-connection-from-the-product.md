@@ -214,7 +214,7 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
     - The username and consumer key are not secret, but they are personal or internal: the audit
       masks them (username `a***@domain`, consumer key last 4); they are not written to logs. The
       certificate is public.
-11. **Data model** (migration 0122, additive):
+11. **Data model** (migration 0123, provisional number, additive):
     - the new table `app.salesforce_key_pair`:
       - tenant_id, company_id;
       - the sealed private key columns, as in 0017;

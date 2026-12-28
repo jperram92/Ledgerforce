@@ -9471,4 +9471,4 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - The reset also clears `deletes_checked_until`.
   - The disconnect no longer relies on the row lock alone. The token helper claims the refresh (30 s limit), exchanges with no transaction open, and stores only while the row is active and holds the claim, so a disconnect wins (ADR-0151 decision 8).
   - `invoice_from` is stored on salesforce_billing_settings (decision 8a).
-  - Migration 0122 does not add the planned "never active again" trigger rule: it would mask the 0017 unique-index check that connection-store.db.test.ts proves, and nothing needs it.
+  - Migration 0123 (0122 until T-0499 took it) does not add the planned "never active again" trigger rule: it would mask the 0017 unique-index check that connection-store.db.test.ts proves, and nothing needs it.

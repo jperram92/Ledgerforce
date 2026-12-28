@@ -655,7 +655,7 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     cert_not_after: () => '2027-01-01T00:00:00Z',
     cert_sha256: () => randomBytes(32).toString('hex'),
   },
-  // Key pair LedgerForce made (migration 0122, T-0518): a sealed key and a certificate-shaped PEM.
+  // Key pair LedgerForce made (migration 0123, T-0518): a sealed key and a certificate-shaped PEM.
   'app.salesforce_key_pair': {
     id: () => randomUUID(),
     private_key_ct: () => '\\x01',

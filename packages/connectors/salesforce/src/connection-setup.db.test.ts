@@ -21,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   assertActiveOrg,
   connectSalesforce,
+  DEFAULT_REFRESH_CLAIM_MS,
   disableConnection,
   INBOUND_SETUP_ENTITIES,
   obtainAccessToken,
@@ -34,7 +35,7 @@ import {
 } from './connection-setup.ts';
 import { SalesforceConnectionNotFound } from './connection-store.ts';
 import { lockInbound } from './inbound/apply.ts';
-import { SalesforceAuthError } from './token-client.ts';
+import { SalesforceAuthError, TOKEN_EXCHANGE_TIMEOUT_MS } from './token-client.ts';
 import { startFakeTokenEndpoint, type FakeTokenEndpoint } from './testing/fake-token-endpoint.ts';
 import { generateTestKeyPair, selfSignedCertificate } from './testing/keys.ts';
 
@@ -512,5 +513,65 @@ describe('SS-PLAT-579 the token helper: no open transaction during the exchange;
       claimMs: 30_000,
     });
     expect(t.accessToken.length).toBeGreaterThan(0);
+  });
+
+  it('the exchange times out within 15 s (half the 30 s claim), even when the client ignores the abort; the claim is released and nothing is cached', async () => {
+    expect(TOKEN_EXCHANGE_TIMEOUT_MS).toBeLessThanOrEqual(15_000);
+    expect(DEFAULT_REFRESH_CLAIM_MS).toBeGreaterThanOrEqual(2 * TOKEN_EXCHANGE_TIMEOUT_MS);
+    const co = await company();
+    const { result } = await connect(co);
+    await su
+      .updateTable('app.salesforce_connection')
+      .set({ access_token_obtained_at: new Date('2020-01-01T00:00:00Z') })
+      .where('id', '=', result.connectionId)
+      .execute();
+    const hangs = () => new Promise<never>(() => {});
+    const started = Date.now();
+    const r = await refusal(
+      obtainAccessToken(run, kms, result.connectionId, { http: hangs, exchangeTimeoutMs: 300 }),
+    );
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(r).toBeInstanceOf(SalesforceAuthError);
+    expect(r?.code).toBe('token_endpoint_unavailable');
+    const row = await su
+      .selectFrom('app.salesforce_connection')
+      .select(['refresh_claim_id', 'access_token_obtained_at'])
+      .where('id', '=', result.connectionId)
+      .executeTakeFirstOrThrow();
+    expect(row).toEqual({
+      refresh_claim_id: null,
+      access_token_obtained_at: new Date('2020-01-01T00:00:00Z'),
+    });
+  });
+
+  it('a late answer after its claim was taken over is dropped: the late helper returns the newer token, which is the one stored', async () => {
+    const co = await company();
+    const { result } = await connect(co);
+    await su
+      .updateTable('app.salesforce_connection')
+      .set({ access_token_obtained_at: new Date('2020-01-01T00:00:00Z') })
+      .where('id', '=', result.connectionId)
+      .execute();
+    const before = fake.issued.length;
+    fake.delayMs = 800;
+    try {
+      const late = obtainAccessToken(run, kms, result.connectionId, {
+        http: fake.http,
+        claimMs: 10_000,
+      });
+      await new Promise((r) => setTimeout(r, 400));
+      // This helper treats a claim older than 300 ms as crashed and takes it over.
+      const takeOver = obtainAccessToken(run, kms, result.connectionId, {
+        http: fake.http,
+        claimMs: 300,
+      });
+      const [a, b] = await Promise.all([late, takeOver]);
+      const issued = fake.issued.slice(before);
+      expect(issued).toHaveLength(2);
+      expect(b.accessToken).toBe(issued[1]);
+      expect(a.accessToken).toBe(issued[1]);
+    } finally {
+      fake.delayMs = 0;
+    }
   });
 });
