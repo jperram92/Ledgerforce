@@ -1,0 +1,44 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:45511
+(node:27230) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |api-db| apps/api/src/ar/payment-link-posting.db.test.ts (2 tests | 2 failed) 2153ms
+     × M1 POST /ar/receipts (part payment, allocated): the $1,375.00 link and its session are switched off 358ms
+     × M1 POST /ar/credit-notes/:id/approve: the link is switched off 75ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ar/payment-link-posting.db.test.ts > SS-PLAT-567 a receipt or credit note recorded over HTTP switches off the stale payment link [T-0501 review M1] > M1 POST /ar/receipts (part payment, allocated): the $1,375.00 link and its session are switched off
+TypeError: stripePaymentLinkPostedHandler is not a function
+ ❯ setup apps/api/src/ar/payment-link-posting.db.test.ts:128:15
+    126|   const outbox = { publish: async (trx: never, e: never) => void (awai…
+    127|   const registry = new HandlerRegistry()
+    128|     .register(stripePaymentLinkPostedHandler({ outbox }))
+       |               ^
+    129|     .register(stripePaymentLinkCheckHandler({ outbox }))
+    130|     .register(stripePaymentLinkSwitchOffHandler({ client }))
+ ❯ apps/api/src/ar/payment-link-posting.db.test.ts:236:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/ar/payment-link-posting.db.test.ts > SS-PLAT-567 a receipt or credit note recorded over HTTP switches off the stale payment link [T-0501 review M1] > M1 POST /ar/credit-notes/:id/approve: the link is switched off
+TypeError: stripePaymentLinkPostedHandler is not a function
+ ❯ setup apps/api/src/ar/payment-link-posting.db.test.ts:128:15
+    126|   const outbox = { publish: async (trx: never, e: never) => void (awai…
+    127|   const registry = new HandlerRegistry()
+    128|     .register(stripePaymentLinkPostedHandler({ outbox }))
+       |               ^
+    129|     .register(stripePaymentLinkCheckHandler({ outbox }))
+    130|     .register(stripePaymentLinkSwitchOffHandler({ client }))
+ ❯ apps/api/src/ar/payment-link-posting.db.test.ts:252:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  06:28:13
+   Duration  10.73s (transform 4.64s, setup 0ms, import 7.09s, tests 2.15s, environment 0ms)
+

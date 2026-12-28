@@ -255,14 +255,23 @@ const SWITCHED_OFF = {
  * DL-1729). `PAYOUT_LATE_MATCH`: the Stripe connector's `stripe.payout.late_match` handler; its
  * message names the payout, its entry number, the line's bank account and date.
  */
-/** The PAYOUT_LATE_MATCH advice when the message gives the bank's date (T-0496). */
+/**
+ * The PAYOUT_LATE_MATCH advice when the message gives the bank's date (T-0496). T-0500 bank re-review
+ * 2 R2 (DL-1816): in the order a person decides; GP-061 already cancelled the payout, so only a
+ * missing deposit entry is recorded; a same-day line fits the heading too.
+ */
 const PAYOUT_LATE_MATCH_ON_BANK_DATE =
-  'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, so check first.';
+  'Check the bank statement line named below: is it this payout? If so, keep the match and ignore the issue with a note. If not, and a completed bank reconciliation covers the line, it cannot be unmatched: the failure entry already cancelled the payout, so only record the deposit’s own entry, in an open period, if it is missing, and ignore the issue with a note. Otherwise unmatch it on the bank reconciliation screen (have a locked period reopened first; this cannot be undone), match the right entry and retry.';
 
 const OTHER_CODES: Record<string, { heading: string; next: string }> = {
   PAYOUT_LATE_MATCH: {
-    heading: 'A failed Stripe payout is matched to a later bank deposit',
-    next: 'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, and the bank may date the line a day later than Stripe, so check first.',
+    heading: 'A failed Stripe payout is matched to a bank deposit on or after its failure date',
+    next: 'Check the bank statement line named below (the bank may date it a day later than Stripe): is it this payout? If so, keep the match and ignore the issue with a note. If not, and a completed bank reconciliation covers the line, it cannot be unmatched: the failure entry already cancelled the payout, so only record the deposit’s own entry, in an open period, if it is missing, and ignore the issue with a note. Otherwise unmatch it on the bank reconciliation screen (have a locked period reopened first; this cannot be undone), match the right entry and retry.',
+  },
+  // T-0500 (DL-1782): a statement time zone change no longer calls a flagged match late.
+  PAYOUT_ZONE_CHANGED: {
+    heading: 'A time zone change means a flagged bank match no longer looks late',
+    next: 'The earlier issue about this payout stays open. Check the bank statement line, then retry or ignore that issue; afterwards retry this note to close it.',
   },
 };
 
@@ -324,6 +333,15 @@ export function issueHeadline(
   status: SyncIssueStatus,
 ): { title: string; gloss: string } {
   const state = `Status: ${STATUS_WORD[status]}.`;
+  if (e.code === 'PAYOUT_ZONE_CHANGED') {
+    return {
+      title:
+        status === 'resolved'
+          ? `${record}: the note on the time zone change was closed`
+          : `${record}: a time zone change affects a flagged bank match`,
+      gloss: `${state} Nothing was changed in the books or the bank match; the earlier issue stays open until a person deals with it.`,
+    };
+  }
   if (e.code === 'PAYOUT_LATE_MATCH') {
     return {
       title:

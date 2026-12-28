@@ -1,0 +1,274 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35573
+(node:26323) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:26322) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/consumers.db.test.ts (4 tests | 3 failed) 2591ms
+     × SS-PLAT-519 a bare worker: core consumers only, warnings for the rest, Stripe sweep jobs left waiting 88ms
+     × SS-PLAT-519 a fully configured worker also consumes renders, the bills inbox and both Stripe sweeps 73ms
+     × SS-PLAT-518 one job on each of the ten queues of a fully configured worker (the payment-link queue since T-0501 review M3): all completed, output null 140ms
+ ❯ |db| apps/worker/src/invoice-email-payment-link.db.test.ts (27 tests | 9 failed) 12123ms
+     × SS-PLAT-552 the worker wires the link handlers with or without a Stripe client 15ms
+     × SS-PLAT-554 Stripe fails during the switch-off: that event fails (and is retried), the row stays active, no email is touched 179ms
+     × M2 a link Stripe does not know for this key fails on its own, permanently; the other stale link is still switched off and the posting event reaches every handler 227ms
+     × M3 link requests, checks and switch-offs go to their own queue, which a worker of the previous release never takes 2ms
+     × M3 without a Stripe key: the email still goes out, with the other ways to pay; a stale link fails visibly and permanently 153ms
+     × L2 a retry of the switch-off after Stripe stored a 500 succeeds (a new key per attempt) 248ms
+     × L3 a connection lost while Stripe answers: the email goes out in the same chain, without a link 245ms
+     × I2 a link replaced after a part payment has its open sessions expired too 292ms
+     × I3 preparing a link asks for a check, so a payment committed meanwhile switches it off 232ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/consumers.db.test.ts > SS-PLAT-519 the worker starts the consumers its configuration can serve [T-0486] > SS-PLAT-519 a bare worker: core consumers only, warnings for the rest, Stripe sweep jobs left waiting
+AssertionError: expected [ 'outbox.deliver', …(4) ] to deeply equal [ 'outbox.deliver', …(5) ]
+
+- Expected
++ Received
+
+  [
+    "outbox.deliver",
+-   "outbox.payment_link",
+    "ar.batch.run",
+    "ar.reminders.run",
+    "security.notices.dispatch",
+    "outbox.deliver.dead",
+  ]
+
+ ❯ apps/worker/src/consumers.db.test.ts:108:20
+    106|     const warnings: string[] = [];
+    107|     const queues = await startWorkerConsumers(await config({}, lines, …
+    108|     expect(queues).toEqual([
+       |                    ^
+    109|       'outbox.deliver',
+    110|       // T-0501 review M3 (DL-1795): payment-link work has its own que…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/12]⎯
+
+ FAIL  |db| apps/worker/src/consumers.db.test.ts > SS-PLAT-519 the worker starts the consumers its configuration can serve [T-0486] > SS-PLAT-519 a fully configured worker also consumes renders, the bills inbox and both Stripe sweeps
+AssertionError: expected [ 'outbox.deliver', …(8) ] to deeply equal [ 'outbox.deliver', …(9) ]
+
+- Expected
++ Received
+
+@@ -1,8 +1,7 @@
+  [
+    "outbox.deliver",
+-   "outbox.payment_link",
+    "outbox.render",
+    "ar.batch.run",
+    "ar.reminders.run",
+    "security.notices.dispatch",
+    "ap.inbox.poll",
+
+ ❯ apps/worker/src/consumers.db.test.ts:148:20
+    146|       ),
+    147|     );
+    148|     expect(queues).toEqual([
+       |                    ^
+    149|       'outbox.deliver',
+    150|       'outbox.payment_link',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/12]⎯
+
+ FAIL  |db| apps/worker/src/consumers.db.test.ts > SS-PLAT-518 every consumer completes with no stored output (pg-boss's completion statement carries none) [T-0486 review I2] > SS-PLAT-518 one job on each of the ten queues of a fully configured worker (the payment-link queue since T-0501 review M3): all completed, output null
+AssertionError: expected [ 'outbox.deliver', …(8) ] to have a length of 10 but got 9
+
+- Expected
++ Received
+
+- 10
++ 9
+
+ ❯ apps/worker/src/consumers.db.test.ts:201:20
+    199|     );
+    200|     const queues = await startWorkerConsumers(c);
+    201|     expect(queues).toHaveLength(10);
+       |                    ^
+    202|     const event = (t: string) =>
+    203|       withTenant(h.app, f.tenantId, (trx) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/12]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-552 the worker’s email offers a link for exactly what is owed [T-0501] > SS-PLAT-552 the worker wires the link handlers with or without a Stripe client
+AssertionError: expected [ 'email.invoice_posted', …(2) ] to deeply equal [ 'email.invoice_posted', …(4) ]
+
+- Expected
++ Received
+
+  [
+    "email.invoice_posted",
+    "stripe.payment_link_prepare",
+    "stripe.payment_link_check",
+-   "stripe.payment_link_switch_off",
+-   "stripe.payment_link_posted",
+  ]
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:331:28
+    329|       'stripe.payment_link_posted',
+    330|     ];
+    331|     expect(worker().names).toEqual(all);
+       |                            ^
+    332|     const without = invoiceHandlersFromEnv(
+    333|       {},
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/12]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-554 links already emailed stop working when they are no longer right [T-0501] > SS-PLAT-554 Stripe fails during the switch-off: that event fails (and is retried), the row stays active, no email is touched
+AssertionError: expected [ '?' ] to deeply equal [ undefined ]
+
+- Expected
++ Received
+
+  [
+-   undefined,
++   "?",
+  ]
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:611:40
+    609|     );
+    610|     const failed = await drainAll(c.x, c.w, id);
+    611|     expect(failed.map((x) => x.topic)).toEqual([PAYMENT_LINK_SWITCH_OF…
+       |                                        ^
+    612|     expect((await rows(c.x))[0]?.status).toBe('active');
+    613|     c.w.stripe.mode = 'ok';
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/12]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > M2 a link Stripe does not know for this key fails on its own, permanently; the other stale link is still switched off and the posting event reaches every handler
+StripeApiError: stripe request failed (404): no message
+ ❯ StripeClient.#send packages/connectors/stripe/src/client.ts:787:13
+    785|       const code = typeof err['code'] === 'string' ? err['code'] : nul…
+    786|       const msg = typeof err['message'] === 'string' ? err['message'].…
+    787|       throw new StripeApiError(res.status, code, msg);
+       |             ^
+    788|     }
+    789|     return { status: res.status, body: body ?? {} };
+ ❯ StripeClient.#paymentLink packages/connectors/stripe/src/client.ts:797:30
+ ❯ switchOff packages/connectors/stripe/src/payment-link-handlers.ts:249:3
+ ❯ Object.handle packages/connectors/stripe/src/payment-link-handlers.ts:225:9
+ ❯ packages/outbox/src/deliver.ts:222:5
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ deliver packages/outbox/src/deliver.ts:246:17
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:696:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/12]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > M3 link requests, checks and switch-offs go to their own queue, which a worker of the previous release never takes
+AssertionError: expected 'outbox.deliver' to be 'outbox.payment_link' // Object.is equality
+
+Expected: "outbox.payment_link"
+Received: "outbox.deliver"
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:745:59
+    743|   it('M3 link requests, checks and switch-offs go to their own queue, …
+    744|     for (const topic of [PAYMENT_LINK_REQUESTED, PAYMENT_LINK_CHECK, P…
+    745|       expect(deliveryRoute(topic, base.f.tenantId).queue).toBe('outbox…
+       |                                                           ^
+    746|     }
+    747|     expect(deliveryRoute(INVOICE_PDF_STORED, base.f.tenantId).queue).t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/12]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > M3 without a Stripe key: the email still goes out, with the other ways to pay; a stale link fails visibly and permanently
+AssertionError: expected [] to deeply equal [ [ …(2) ], [ …(2) ] ]
+
+- Expected
++ Received
+
+- [
+-   [
+-     "stripe.payment_link.requested",
+-     null,
+-   ],
+-   [
+-     "documents.invoice_pdf.stored",
+-     "unavailable",
+-   ],
+- ]
++ []
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:759:85
+    757|     const w = worker({ keyless: true });
+    758|     const m = await emailed(x, w);
+    759|     expect(w.outbox.events.map((e) => [e.topic, e.payload['paymentLink…
+       |                                                                                     ^
+    760|       [PAYMENT_LINK_REQUESTED, null],
+    761|       [INVOICE_PDF_STORED, 'unavailable'],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/12]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > L2 a retry of the switch-off after Stripe stored a 500 succeeds (a new key per attempt)
+TypeError: outbox: malformed delivery job {"tenantId":"01900000-0000-7000-8000-000000552016","eventId":""}
+ ❯ parseDeliveryJob packages/outbox/src/deliver.ts:117:11
+    115|     !UUID_RE.test(d['eventId'])
+    116|   ) {
+    117|     throw new TypeError(`outbox: malformed delivery job ${JSON.stringi…
+       |           ^
+    118|   }
+    119|   return { tenantId: d['tenantId'], eventId: d['eventId'] };
+ ❯ deliver packages/outbox/src/deliver.ts:242:33
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:798:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/12]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > L3 a connection lost while Stripe answers: the email goes out in the same chain, without a link
+TypeError: terminated
+ ❯ Object.text packages/connectors/stripe/src/testing/fake-payment-links.ts:130:19
+    128|           status: 200,
+    129|           text: async () => {
+    130|             throw new TypeError('terminated');
+       |                   ^
+    131|           },
+    132|         };
+ ❯ packages/connectors/stripe/src/client.ts:765:32
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/12]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > I2 a link replaced after a part payment has its open sessions expired too
+AssertionError: expected 'open' to be 'expired' // Object.is equality
+
+Expected: "expired"
+Received: "open"
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:859:52
+    857|     });
+    858|     expect(w.stripe.links.get(old?.stripe_id ?? '')?.active).toBe(fals…
+    859|     expect(w.stripe.sessions.get(session)?.status).toBe('expired');
+       |                                                    ^
+    860|   }, 60_000);
+    861|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/12]⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-payment-link.db.test.ts > SS-PLAT-567 T-0501 security review: one link never blocks another, no request is lost, every rule tested [T-0501] > I3 preparing a link asks for a check, so a payment committed meanwhile switches it off
+AssertionError: expected [ 'documents.invoice_pdf.stored' ] to deeply equal [ Array(2) ]
+
+- Expected
++ Received
+
+  [
+    "documents.invoice_pdf.stored",
+-   "stripe.payment_link.check",
+  ]
+
+ ❯ apps/worker/src/invoice-email-payment-link.db.test.ts:866:49
+    864|     const w = worker();
+    865|     await prepareOnly(x, w);
+    866|     expect(w.outbox.events.map((e) => e.topic)).toEqual([INVOICE_PDF_S…
+       |                                                 ^
+    867|   }, 60_000);
+    868| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/12]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  12 failed | 19 passed (31)
+   Start at  06:27:49
+   Duration  21.65s (transform 7.49s, setup 0ms, import 15.70s, tests 14.71s, environment 0ms)
+

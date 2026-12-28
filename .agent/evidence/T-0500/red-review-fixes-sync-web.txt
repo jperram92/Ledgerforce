@@ -1,0 +1,51 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |web| apps/web/src/sync/sync-logic.test.ts (34 tests | 2 failed) 17ms
+     × names the bank reconciliation, not Salesforce, and says to check the statement first 5ms
+     × SS-PLAT-545 a failure dated on the bank's date (T-0496): the same advice without "a day later than Stripe" 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/sync/sync-logic.test.ts > SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) > names the bank reconciliation, not Salesforce, and says to check the statement first
+AssertionError: expected { …(3) } to deeply equal { …(3) }
+
+- Expected
++ Received
+
+  {
+    "code": null,
+    "heading": "A failed Stripe payout is matched to a later bank deposit",
+-   "next": "Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen and match it to the right entry, then retry. Unmatching cannot be undone, and the bank may date the line a day later than Stripe, so check first. A line under a completed reconciliation cannot be unmatched yet: record the correction in an open period or ask your accountant, then ignore the issue with a note.",
++   "next": "Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, and the bank may date the line a day later than Stripe, so check first.",
+  }
+
+ ❯ apps/web/src/sync/sync-logic.test.ts:207:32
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |web| apps/web/src/sync/sync-logic.test.ts > SS-PLAT-521: a Stripe payout matched to a deposit after its failure has its own words (T-0466 review L3) > SS-PLAT-545 a failure dated on the bank's date (T-0496): the same advice without "a day later than Stripe"
+AssertionError: expected { …(3) } to deeply equal { …(3) }
+
+- Expected
++ Received
+
+  {
+    "code": null,
+    "heading": "A failed Stripe payout is matched to a later bank deposit",
+-   "next": "Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen and match it to the right entry, then retry. Unmatching cannot be undone, so check first. A line under a completed reconciliation cannot be unmatched yet: record the correction in an open period or ask your accountant, then ignore the issue with a note.",
++   "next": "Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, so check first.",
+  }
+
+ ❯ apps/web/src/sync/sync-logic.test.ts:221:33
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 32 passed (34)
+   Start at  06:50:51
+   Duration  1.18s (transform 161ms, setup 170ms, import 153ms, tests 17ms, environment 674ms)
+

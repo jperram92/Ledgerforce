@@ -1,0 +1,45 @@
+
+Running 1 test using 1 worker
+
+  ✘  1 [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:436:1 › SS-PLAT-566 review 1 m4: no internal document number is shown, also beside this period's own decreases @ 1440 [T-0460] (6.3s)
+
+
+  1) [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:436:1 › SS-PLAT-566 review 1 m4: no internal document number is shown, also beside this period's own decreases @ 1440 [T-0460] 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByText(/\b(RQ|DL|ADR|T)-\d{4}/)
+    Expected: 0
+    Received: 1
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByText(/\b(RQ|DL|ADR|T)-\d{4}/) with timeout 5000ms
+      - waiting for getByText(/\b(RQ|DL|ADR|T)-\d{4}/)
+        14 × locator resolved to 1 element
+           - unexpected value "1"
+
+
+      450 |     page.getByRole('heading', { name: 'Decreases without an adjustment note held' }),
+      451 |   ).toBeVisible();
+    > 452 |   await expect(page.getByText(/\b(RQ|DL|ADR|T)-\d{4}/)).toHaveCount(0);
+          |                                                         ^
+      453 |   expect(f.errors).toEqual([]);
+      454 | });
+      455 |
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-waiting-notes.spec.ts:452:57
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-3c160--own-decreases-1440-T-0460--chromium/error-context.md
+
+    Error Context: test-results/web-bas-waiting-notes-SS-P-3c160--own-decreases-1440-T-0460--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-waiting-notes-SS-P-3c160--own-decreases-1440-T-0460--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-waiting-notes-SS-P-3c160--own-decreases-1440-T-0460--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › tests/e2e/web/bas-waiting-notes.spec.ts:436:1 › SS-PLAT-566 review 1 m4: no internal document number is shown, also beside this period's own decreases @ 1440 [T-0460] 

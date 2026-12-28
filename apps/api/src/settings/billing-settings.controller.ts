@@ -23,6 +23,7 @@ import {
   Get,
   Headers,
   HttpCode,
+  Inject,
   NotFoundException,
   Post,
   Put,
@@ -42,9 +43,10 @@ import {
   setInvoiceSettings,
   type InvoiceSettings,
   type LogoContentType,
+  type DocumentOutbox,
   type PaymentMethod,
 } from '@ledgerforce/ar';
-import { setStripeSettings } from '@ledgerforce/connector-stripe';
+import { requestPaymentLinkCheck, setStripeSettings } from '@ledgerforce/connector-stripe';
 import type { Database } from '@ledgerforce/db';
 import { seedBillingFormats } from '@ledgerforce/documents';
 import {
@@ -57,6 +59,7 @@ import type { Response } from 'express';
 import type { Transaction } from 'kysely';
 import { RequirePermission } from '../authz/permission.decorator.ts';
 import { AuditTrail, TenantTx } from '../tenancy/tenant-tx.ts';
+import { DOCUMENT_OUTBOX } from '../tokens.ts';
 import { bad, bodyOf, companyOf, requireKey, uuid } from './settings-common.ts';
 
 /** The series step 8 sets up (RQ-0167 finding 1). */
@@ -212,6 +215,7 @@ export class BillingSettingsController {
   constructor(
     private readonly tx: TenantTx,
     private readonly audit: AuditTrail,
+    @Inject(DOCUMENT_OUTBOX) private readonly documents: DocumentOutbox | null,
   ) {}
 
   @Get()
@@ -399,6 +403,13 @@ export class BillingSettingsController {
     const changed = JSON.stringify(before) !== JSON.stringify(after);
     if (changed)
       this.audit.describe({ entityType: 'ar_settings', entityId: companyId, before, after });
+    // Stripe added or removed: links already emailed are checked (T-0501 AC-4, RQ-0265 F9).
+    const methodsChanged =
+      JSON.stringify(before.accepted_payment_methods) !==
+      JSON.stringify(after.accepted_payment_methods);
+    if (methodsChanged && this.documents) {
+      await requestPaymentLinkCheck(trx, this.documents, companyId);
+    }
     return { invoice: after, changed };
   }
 

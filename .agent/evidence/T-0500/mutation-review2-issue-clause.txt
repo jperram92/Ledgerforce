@@ -1,0 +1,36 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38895
+ ❯ |db| packages/modules/bank/src/statement-timezone.db.test.ts (24 tests | 1 failed | 21 skipped) 1810ms
+     × SS-PLAT-559 the recheck: once a night, again without an issue, silent after an issue about this match, raised again for a new match or a later zone confirmation (L1, L4) 43ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/statement-timezone.db.test.ts > SS-PLAT-559 the recheck and the match time after security re-review 2 [T-0500] > SS-PLAT-559 the recheck: once a night, again without an issue, silent after an issue about this match, raised again for a new match or a later zone confirmation (L1, L4)
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "01a2b5ed-d034-7d30-ac8a-3cc02fdad3a5",
++ ]
+
+ ❯ packages/modules/bank/src/statement-timezone.db.test.ts:1116:33
+    1114|     // An issue about this match, ignored by a person: silent.
+    1115|     await ignoreIssue(await openIssue(r, R1F ?? '', 'late'));
+    1116|     expect(await night(t0, 42)).toEqual([]);
+       |                                 ^
+    1117|
+    1118|     // The person unmatches; under Sydney the payout is matched to the…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed | 21 skipped (24)
+   Start at  05:16:27
+   Duration  4.12s (transform 1.14s, setup 0ms, import 1.45s, tests 1.81s, environment 0ms)
+

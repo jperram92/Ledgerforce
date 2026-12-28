@@ -1,0 +1,84 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:36515
+ ❯ |db| packages/modules/bank/src/statement-timezone.db.test.ts (24 tests | 3 failed | 21 skipped) 1996ms
+     × SS-PLAT-559 the recheck: once a night, again without an issue, silent after an issue about this match, raised again for a new match or a later zone confirmation (L1, L4) 90ms
+     × SS-PLAT-559 a match that waits behind the failure’s posting is timed after it: a later zone change lists it (L3) 105ms
+     × SS-PLAT-559 a payout match cannot be backdated by direct SQL: the guard sets the time (N2) 11ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/statement-timezone.db.test.ts > SS-PLAT-559 the recheck and the match time after security re-review 2 [T-0500] > SS-PLAT-559 the recheck: once a night, again without an issue, silent after an issue about this match, raised again for a new match or a later zone confirmation (L1, L4)
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "01a2b5e6-95a9-7ed9-b5b6-cafbc471f57d",
+- ]
++ []
+
+ ❯ packages/modules/bank/src/statement-timezone.db.test.ts:1130:33
+    1128|     await match(r, await lineBy(r, 'STRIPE R1B'), r.entry[R1] ?? '');
+    1129|     await change(r, 'Australia/Perth');
+    1130|     expect(await night(t0, 64)).toEqual([R1F]);
+       |                                 ^
+    1131|
+    1132|     // An issue about the new match, ignored: silent. A later confirma…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |db| packages/modules/bank/src/statement-timezone.db.test.ts > SS-PLAT-559 the recheck and the match time after security re-review 2 [T-0500] > SS-PLAT-559 a match that waits behind the failure’s posting is timed after it: a later zone change lists it (L3)
+AssertionError: expected [ { after: false } ] to deeply equal [ { after: true } ]
+
+- Expected
++ Received
+
+  [
+    {
+-     "after": true,
++     "after": false,
+    },
+  ]
+
+ ❯ packages/modules/bank/src/statement-timezone.db.test.ts:1164:20
+    1162|       [r.entry[R2], r.failureEntry[R2]],
+    1163|     );
+    1164|     expect(t.rows).toEqual([{ after: true }]);
+       |                    ^
+    1165|     const changed = await change(r, 'Australia/Perth');
+    1166|     expect(changed?.becameLate.map((x) => x.stripePayoutId)).toContain…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |db| packages/modules/bank/src/statement-timezone.db.test.ts > SS-PLAT-559 the recheck and the match time after security re-review 2 [T-0500] > SS-PLAT-559 a payout match cannot be backdated by direct SQL: the guard sets the time (N2)
+AssertionError: expected [ { recent: false } ] to deeply equal [ { recent: true } ]
+
+- Expected
++ Received
+
+  [
+    {
+-     "recent": true,
++     "recent": false,
+    },
+  ]
+
+ ❯ packages/modules/bank/src/statement-timezone.db.test.ts:1185:20
+    1183|       [r.entry[R3]],
+    1184|     );
+    1185|     expect(m.rows).toEqual([{ recent: true }]);
+       |                    ^
+    1186|   });
+    1187| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 21 skipped (24)
+   Start at  05:08:34
+   Duration  3.57s (transform 657ms, setup 0ms, import 879ms, tests 2.00s, environment 0ms)
+

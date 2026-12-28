@@ -35,7 +35,7 @@ const PRIYA = id(0x9304);
 const CO_ID = '01900000-0000-7000-8000-000000046601';
 const FAILURE_ENTRY = id(0x46610);
 const PAYOUT = 'po_1T0466LateX0001';
-const HEADING = 'A failed Stripe payout is matched to a later bank deposit';
+const HEADING = 'A failed Stripe payout is matched to a bank deposit on or after its failure date';
 
 let server: Awaited<ReturnType<typeof createViteServer>> | undefined;
 let origin = '';
@@ -211,9 +211,9 @@ test.describe('SS-PLAT-521 a failed Stripe payout matched to a later deposit, in
       const what = page.getByRole('region', { name: 'What went wrong' });
       await expect(what).toContainText(HEADING);
       await expect(what).toContainText(
-        'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen',
+        'Check the bank statement line named below: is it this payout? If so, keep the match and ignore the issue with a note.',
       );
-      await expect(what).toContainText('Unmatching cannot be undone');
+      await expect(what).toContainText('this cannot be undone');
       await expect(what).toContainText('Retrying alone will not help');
       await expect(what.getByRole('definition').first()).toHaveText('PAYOUT_LATE_MATCH');
       await expect(what).toContainText(
@@ -222,7 +222,7 @@ test.describe('SS-PLAT-521 a failed Stripe payout matched to a later deposit, in
       await expect(what).toContainText("failed on 2026-11-10 (the bank's date, Australia/Sydney)");
       await expect(what).not.toContainText('differ by a day');
       await expect(what).not.toContainText('a day later than Stripe');
-      await expect(what).toContainText('Check the bank statement before you unmatch');
+      await expect(what).toContainText('Check the bank statement: is this line this payout?');
       // Nothing on the issue page points to the Salesforce connection.
       await expect(page.locator('main')).not.toContainText('Salesforce');
       await expect(table).toHaveCount(0);

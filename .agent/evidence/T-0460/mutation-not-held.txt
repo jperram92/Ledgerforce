@@ -1,0 +1,27 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35175
+ ❯ |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts (6 tests | 1 failed) 4641ms
+     × AC-2 note issued: lodged November still lists W1 and shows the note; December carries it in; a held note in an unrecorded period leaves the list 297ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-waiting-notes.db.test.ts > SS-PLAT-565: earlier decreases still waiting for an adjustment note are listed with their period [T-0460] > AC-2 note issued: lodged November still lists W1 and shows the note; December carries it in; a held note in an unrecorded period leaves the list
+AssertionError: expected [ …(4) ] to not include 'single_supply_variation:be792ff7-6d00…'
+ ❯ packages/modules/ar/src/bas-waiting-notes.db.test.ts:290:42
+    288|     const dec = await prepare(acc, DEC);
+    289|     expect(dec.carriedIn.map((m) => m.sourceId)).toEqual([w1]);
+    290|     expect(ids(dec.waitingForNotes)).not.toContain(`single_supply_vari…
+       |                                          ^
+    291|     expect(ids(dec.waitingForNotes)).toContain(`single_supply_variatio…
+    292|     // W2's note held (unrecorded October): it leaves December's waiti…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  06:49:44
+   Duration  6.37s (transform 622ms, setup 0ms, import 844ms, tests 4.64s, environment 0ms)
+
