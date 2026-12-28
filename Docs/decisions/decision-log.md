@@ -9444,3 +9444,17 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - **Checked:** the manifest from ghcr.io hashes to that digest, and its tag 1.30.7-alpine points to it. A
   pinned digest cannot give another image. The build itself runs on GitHub (no Docker here).
 - **Alternatives:** retry in the jobs (a workflow change, owner's); Docker Hub (pull limits).
+
+### DL-1841 — The full check runs the unit and db tests once, not twice (T-0523)
+- Date: 2026-12-28 · By: claude · Task: T-0523 · Category: process
+- Decision: a full `verify.sh` runs the `unit` and `db` projects once, together, with coverage. A failed `*.db.test.*` file fails gate 2b, any other failed file gate 2a, a failure outside a test file both. The other projects of `pnpm test` and `pnpm test:db` run as before in their own gate. `--quick`, or a tree without the scripts or the coverage tooling, keeps the separate runs. No workflow changes.
+- Why: gate 2c repeated both projects on one worker. The job took 31 to 44 of its 45 minutes and was cut off once. Measured on GitHub on the same product code: 43 min 39 s before (run 52165849286, fffc55f1), 25 min 42 s after (b1f9d5c1).
+- Alternatives: only more workers for the second run (saves less, still repeats every test); shards in a CI matrix, or skipping what other CI jobs already ran (both change the workflow, which is the owner's; not needed now).
+- ADR: none (process, ADR-0047) · Status: accepted
+
+### DL-1842 — Coverage is measured on four workers and keeps its measure name (T-0523)
+- Date: 2026-12-28 · By: claude · Task: T-0523 · Category: process
+- Decision: supersedes the one-worker part of DL-0410. The measure stays `unit+db` and main's baseline (93.65 %) stays valid. The worker count is pinned to 4 in `verify.sh`, whatever the caller exports.
+- Why: DL-0410 pinned one worker so that the number repeats, not because more would be wrong. On GitHub the same product code gave 94.93 % on one worker and 94.90 % on four. That 0.03 point comes from lines that depend on timing, and the margin over the baseline is 1.25 points. One pair of runs, so the size of the jitter is an estimate: if the gate ever fails by less than 0.1 point, run it again before looking for lost tests.
+- Alternatives: a new measure name with a re-recorded baseline (the gate would be PENDING until then, for a difference of 0.03).
+- ADR: none · Status: accepted

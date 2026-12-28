@@ -31,6 +31,8 @@ keep the row and add the date and commit to its Source column.
 | [T-0518](../../.agent/backlog/T-0518.md) | Connect Salesforce from the product: connection API with a sealed key, test and disconnect | Found 2026-12-27 (RQ-0270, DL-1827) |
 | [T-0519](../../.agent/backlog/T-0519.md) | Worker runs the Salesforce inbound path: first import, changes, polling, nightly reconciliation, won deals to draft invoices | Found 2026-12-27 (RQ-0270, DL-1827) |
 | [T-0520](../../.agent/backlog/T-0520.md) | Salesforce setup screens and the whole first-customer journey, tested from an empty install | Found 2026-12-27 (RQ-0270, DL-1827) |
+| [T-0529](../../.agent/backlog/T-0529.md) | Undo a posted mistake from the app: journal, customer receipt, supplier bill; today nothing in the app can | Found 2026-12-28 |
+| [T-0530](../../.agent/backlog/T-0530.md) | Finished functions nothing in the app uses: each wired, carded or listed as a known limit | Found 2026-12-28 |
 
 ## Checks and actions that are not cards
 
