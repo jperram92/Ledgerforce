@@ -4,6 +4,7 @@
  * notes, preparations, lodgement records with and without snapshots, and confirmations. Used by
  * the hand-written re-review tests and by the model-based property test.
  */
+import { generateFiscalYear } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { recordBasLodgement, setTaxSettings } from '@ledgerforce/tax';
 import { sql } from 'kysely';
@@ -11,6 +12,7 @@ import { issueAdjustmentNote } from '../adjustment-notes.ts';
 import { confirmLodgedBasDecreases, recordLodgedBas } from '../bas-lodged-snapshot.ts';
 import { recordLodgedBasStatement } from '../bas-lodged-statement.ts';
 import { createSingleSupplyContract, recordSingleSupplyReceipt } from '../single-supply.ts';
+import { cancelSingleSupply, refundCancelledSingleSupply } from '../single-supply-cancel.ts';
 import { prepareSingleSupplyBas, type LodgedBasWarning } from '../single-supply-bas.ts';
 import { recordSingleSupplyVariation } from '../single-supply-variation.ts';
 import { seedBillableCustomers, seedBillingCompany } from './batch-fixture.ts';
@@ -23,7 +25,15 @@ export interface History {
   acme: string;
   owner: string;
   seq: number;
+  /**
+   * T-0464 re-review 4: the source type of the decreases the history claims and pays back
+   * (`single_supply_variation` unless set; `single_supply_refund` on the cash basis).
+   */
+  decreaseType?: string;
 }
+
+/** The source type the history's decreases are stored under. */
+const typeOf = (x: History) => x.decreaseType ?? 'single_supply_variation';
 
 export interface HistoryBase {
   tdb: LedgerFixture['tdb'] | undefined;
@@ -37,6 +47,7 @@ export async function startHistory(
   b: HistoryBase,
   tenant: string,
   freqs: readonly (readonly [string, Frequency])[] = [['2026-07-01', 'monthly']],
+  gstBasis: 'accrual' | 'cash' = 'accrual',
 ): Promise<History> {
   const f = await createLedgerFixture(tenant, b.tdb ? { tdb: b.tdb } : {});
   b.tdb ??= f.tdb;
@@ -48,11 +59,15 @@ export async function startHistory(
   });
   const owner = await f.addUser('owner');
   await f.inTenant(async (trx) => {
+    // T-0464 re-review 4: settings before the fixture's FY2027 need the fiscal year before it.
+    if (freqs.some(([effectiveFrom]) => effectiveFrom < '2026-07-01')) {
+      await generateFiscalYear(trx, { companyId: f.companyId, convention: 'AU', startYear: 2025 });
+    }
     for (const [effectiveFrom, basFrequency] of freqs) {
       await setTaxSettings(trx, {
         companyId: f.companyId,
         effectiveFrom,
-        gstBasis: 'accrual',
+        gstBasis,
         basFrequency,
       });
     }
@@ -82,14 +97,18 @@ export const todayOf = (x: History): Promise<string> =>
   );
 
 /** A GP-057b decrease: GST on 9,249.90 is 924.99, so the change is GST −75.01 (net −750.10). */
-export async function decrease(x: History, variationDate: string): Promise<string> {
+export async function decrease(
+  x: History,
+  variationDate: string,
+  contractDate = '2026-07-01',
+): Promise<string> {
   const n = ++x.seq;
   const k = await x.f.inTenant((trx) =>
     createSingleSupplyContract(trx, {
       companyId: x.f.companyId,
       partyId: x.acme,
       reference: `RH-${String(n)}`,
-      contractDate: '2026-07-01',
+      contractDate,
       knownNet: '10000.00',
       confirmedBy: x.owner,
       idempotencyKey: `rh-contract-${String(n)}`,
@@ -99,7 +118,7 @@ export async function decrease(x: History, variationDate: string): Promise<strin
     recordSingleSupplyReceipt(trx, {
       companyId: x.f.companyId,
       contractId: k.contractId,
-      receiptDate: '2026-07-01',
+      receiptDate: contractDate,
       gross: '3300.00',
       depositTo: { accountId: x.f.acct['1010'] ?? '' },
       idempotencyKey: `rh-${String(n)}-r`,
@@ -123,7 +142,7 @@ export const issue = (x: History, sourceId: string, issueDate: string) =>
   x.f.inTenant((trx) =>
     issueAdjustmentNote(trx, {
       companyId: x.f.companyId,
-      sourceType: 'single_supply_variation',
+      sourceType: typeOf(x),
       sourceId,
       issueDate,
       issuedBy: x.owner,
@@ -156,7 +175,7 @@ export const confirm = (x: History, lodgementId: string, claimed: readonly strin
     confirmLodgedBasDecreases(trx, {
       companyId: x.f.companyId,
       lodgementId,
-      claimed: claimed.map((sourceId) => ({ sourceType: 'single_supply_variation', sourceId })),
+      claimed: claimed.map((sourceId) => ({ sourceType: typeOf(x), sourceId })),
       confirmedBy: x.owner,
     }),
   );
@@ -195,7 +214,7 @@ export const restate = (
       lodgementId,
       kind: s.kind,
       claimed: s.claimed.map((c) => ({
-        sourceType: 'single_supply_variation',
+        sourceType: typeOf(x),
         sourceId: c.sourceId,
       })),
       reason: s.reason,
@@ -207,7 +226,7 @@ export const restate = (
         ? {}
         : {
             checked: s.checked.map((c) => ({
-              sourceType: 'single_supply_variation',
+              sourceType: typeOf(x),
               sourceId: c.sourceId,
             })),
           }),
@@ -223,7 +242,7 @@ export const restate = (
                 ? {
                     kind: c.kind,
                     sourceLodgementId: c.sourceLodgementId,
-                    sourceType: 'single_supply_variation' as const,
+                    sourceType: typeOf(x),
                     sourceId: c.sourceId,
                     amount: c.amount,
                   }
@@ -281,8 +300,13 @@ export async function issueAt(x: History, sourceId: string, issueDate: string, w
  * A decrease (see `decrease`) recorded at `when`: its variation row, which A8 replays by. The
  * journal entry is left as posted (ledger tables are written only by the posting engine).
  */
-export async function decreaseAt(x: History, variationDate: string, when: string) {
-  const id = await decrease(x, variationDate);
+export async function decreaseAt(
+  x: History,
+  variationDate: string,
+  when: string,
+  contractDate?: string,
+) {
+  const id = await decrease(x, variationDate, contractDate);
   await moveRecordedAt(x, [
     [
       'UPDATE app.single_supply_variation SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND id = $3::uuid',
@@ -290,6 +314,75 @@ export async function decreaseAt(x: History, variationDate: string, when: string
     ],
   ]);
   return id;
+}
+
+/**
+ * T-0464 re-review 4: a cash-basis decrease, recorded at `when`: a contract paid 2,200.00 on
+ * `contractDate`, cancelled with the refund undecided, then refunded on `refundDate` (GST 200.00,
+ * GP-044d). Sets the history's decrease type to `single_supply_refund`; returns the contract id
+ * (the refund's source id).
+ */
+export async function cashRefundAt(
+  x: History,
+  contractDate: string,
+  refundDate: string,
+  when: string,
+): Promise<string> {
+  const n = ++x.seq;
+  x.decreaseType = 'single_supply_refund';
+  const approver = await x.f.addUser('owner');
+  const bank = x.f.acct['1010'] ?? '';
+  const k = await x.f.inTenant((trx) =>
+    createSingleSupplyContract(trx, {
+      companyId: x.f.companyId,
+      partyId: x.acme,
+      reference: `RC-${String(n)}`,
+      contractDate,
+      knownNet: '10000.00',
+      confirmedBy: x.owner,
+      idempotencyKey: `rc-contract-${String(n)}`,
+    }),
+  );
+  await x.f.inTenant((trx) =>
+    recordSingleSupplyReceipt(trx, {
+      companyId: x.f.companyId,
+      contractId: k.contractId,
+      receiptDate: contractDate,
+      gross: '2200.00',
+      depositTo: { accountId: bank },
+      idempotencyKey: `rc-${String(n)}-r`,
+    }),
+  );
+  await x.f.inTenant((trx) =>
+    cancelSingleSupply(trx, {
+      companyId: x.f.companyId,
+      contractId: k.contractId,
+      cancelDate: refundDate,
+      refund: 'undecided',
+      reason: 'Customer cancelled the project',
+      idempotencyKey: `rc-cancel-${String(n)}`,
+      createdBy: x.owner,
+    }),
+  );
+  await x.f.inTenant((trx) =>
+    refundCancelledSingleSupply(trx, {
+      companyId: x.f.companyId,
+      contractId: k.contractId,
+      refundDate,
+      payFrom: { accountId: bank },
+      reason: 'Refund of the money held',
+      createdBy: x.owner,
+      approvedBy: approver,
+      idempotencyKey: `rc-refund-${String(n)}`,
+    }),
+  );
+  await moveRecordedAt(x, [
+    [
+      'UPDATE app.single_supply_refund SET created_at = $1::timestamptz WHERE company_id = $2::uuid AND contract_id = $3::uuid',
+      [when, x.f.companyId, k.contractId],
+    ],
+  ]);
+  return k.contractId;
 }
 
 /** A lodgement (lodged on `lodgedOn`) recorded with its snapshot at `when`. */

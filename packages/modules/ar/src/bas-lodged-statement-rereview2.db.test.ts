@@ -183,7 +183,7 @@ describe('SS-PLAT-561: double claims paid back, one claimer per text, later BASs
       // m4: a BAS not yet lodged mentions the open double claim.
       const sepW = find((await prepare(x, SEP)).lodgedBasWarnings, 'DECREASE_CLAIMED_TWICE');
       expect(sepW).toHaveLength(1);
-      expect(sepW[0]?.message).toMatch(/pay back \$75\.01 on a later BAS/);
+      expect(sepW[0]?.message).toMatch(/pay back \$75\.01 \(one claim\) on the next BAS you lodge/);
       expect(ids(sepW[0])).toEqual([d]);
       // Follow it: September reports 75.01 more GST and records the paid-back claim.
       const s = (await lodgeAt(x, SEP, '2026-10-21', at('2026-10-21'))).lodgement.lodgementId;

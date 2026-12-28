@@ -379,7 +379,11 @@ export interface LodgedBasWarning extends DecreaseTotals {
     | 'CLAIMED_IN_ANOTHER_BAS'
     | 'DECREASE_CLAIMED_TWICE'
     | 'STATEMENT_LABELS_DIFFER'
-    | 'REVISIONS_OUT_OF_ORDER';
+    | 'REVISIONS_OUT_OF_ORDER'
+    // T-0464 re-review 3 (ADR-0140 A13), headings re-review 4 u2.
+    | 'DECREASE_CLAIM_COUNT'
+    | 'LABEL_CORRECTION_UNCHECKED'
+    | 'STATEMENT_LABELS_INCOMPLETE';
   message: string;
   from: string | null;
   to: string | null;
