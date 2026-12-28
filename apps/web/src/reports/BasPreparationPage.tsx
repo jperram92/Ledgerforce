@@ -1146,7 +1146,10 @@ function LodgedWarning({
           <p>
             {w.code === 'PERIOD_OVERLAPS_LODGEMENT'
               ? 'Days of this BAS already in a recorded lodgement:'
-              : `${(w.periods ?? []).length === 1 ? 'Period' : 'Periods'} without a lodgement record:`}
+              : // Re-review 4: these name lodged BASs in the claim count, not unrecorded periods.
+                w.code === 'DECREASE_CLAIM_COUNT' || w.code === 'DECREASE_CLAIMED_TWICE'
+                ? `${(w.periods ?? []).length === 1 ? 'The other lodged BAS' : 'The other lodged BASs'} in the count:`
+                : `${(w.periods ?? []).length === 1 ? 'Period' : 'Periods'} without a lodgement record:`}
           </p>
           <ul>
             {(w.periods ?? []).map((p) => (

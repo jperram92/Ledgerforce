@@ -112,7 +112,10 @@ async function payBackAdvice(): Promise<void> {
   await restate(x, a, { kind: 'entered', claimed: c(d), checked: c(d), reason: 'Both claimed' });
   const w = find(await warnings(x, SEP), 'DECREASE_CLAIMED_TWICE');
   expect(w).toHaveLength(1);
-  const amount = amountIn(w[0]?.message ?? '', /pay back \$([\d,]+\.\d\d) \(one claim\) on the next BAS you lodge/);
+  const amount = amountIn(
+    w[0]?.message ?? '',
+    /pay back \$([\d,]+\.\d\d) \(one claim\) on the next BAS you lodge/,
+  );
   const s = (await lodgeAt(x, SEP, '2026-10-21', at('2026-10-21'))).lodgement.lodgementId;
   await restate(x, s, {
     kind: 'entered',

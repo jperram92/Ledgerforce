@@ -11,7 +11,7 @@ keep the row and add the date and commit to its Source column.
 
 | Card | What | Source |
 |---|---|---|
-| [T-0464](../../.agent/backlog/T-0464.md) | Lodged BAS: let the preparer enter the lodged labels and claimed decreases when they differ from the preparation | DL-1666; S3 example added, DL-1676; built on feat/T-0464-entered-bas 2026-12-24 (ADR-0140 A10, DL-1739..DL-1741), accounting and cross-review pending, not yet done |
+| [T-0464](../../.agent/backlog/T-0464.md) | Lodged BAS: let the preparer enter the lodged labels and claimed decreases when they differ from the preparation | DL-1666; S3 example added, DL-1676; built on feat/T-0464-entered-bas 2026-12-24 to 2026-12-28 (ADR-0140 A10, A11, A13 with re-reviews 2 to 4; DL-1739..DL-1741, DL-1783..DL-1785, DL-1807, DL-1808, DL-1836, DL-1840); accounting re-review 5 and cross-review pending, not yet done |
 | [T-0465](../../.agent/backlog/T-0465.md) | Lodged BAS: list changes to a lodged period after lodgement (snapshot vs current preparation) | DL-1666 |
 | [T-0475](../../.agent/backlog/T-0475.md) | Lodged BAS snapshot: store the labels in lodged form (whole dollars, no negatives); G labels on error corrections; cash-basis notice | DL-1666, DL-1673 |
 | [T-0481](../../.agent/backlog/T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | T-0457 accounting review 3; marked in the card, DL-1676. Built and reviewed (re-review PASS), merged to the working branch 2026-12-24; full verify PASS on 265b8b0c, on `main` 2026-12-25 (PR #20) |

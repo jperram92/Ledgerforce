@@ -104,7 +104,9 @@ describe('SS-PLAT-561: one count per decrease: claimed exactly once over all lod
       expect(m).toMatch(/claimed by the BAS for July 2026 \(lodged 21 Aug 2026\)/);
       expect(m).toMatch(/paid back by the BAS for August 2026 \(lodged 21 Sep 2026\)/);
       expect(m).toMatch(/GST is over-paid by \$75\.01/);
-      expect(m).toMatch(/If a payback was not on the BAS as lodged, take it out of that BAS's record/);
+      expect(m).toMatch(
+        /If a payback was not on the BAS as lodged, take it out of that BAS's record/,
+      );
       // Re-review 4 (DL-1840): only the next step.
       expect(m).toMatch(/Next step: claim \$75\.01 on the next BAS you lodge/);
       // Its first remedy: August's record corrected to take the payback out.

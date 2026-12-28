@@ -20,6 +20,7 @@
  * Against a real PostgreSQL as lf_app; each run is a fresh tenant (LF_BAS_NEXT_RUNS per variant,
  * default 3; seed LF_BAS_NEXT_SEED).
  */
+import { Money } from '@ledgerforce/shared/money';
 import Decimal from 'decimal.js';
 import fc from 'fast-check';
 import { sql } from 'kysely';
@@ -50,7 +51,14 @@ afterAll(async () => {
 let k = 100;
 const M = (m: string, e: string): Period => [`2026-${m}-01`, `2026-${m}-${e}`];
 const HISTORY = [M('02', '28'), M('03', '31'), M('04', '30'), M('05', '31')] as const;
-const LATER = [M('06', '30'), M('07', '31'), M('08', '31'), M('09', '30'), M('10', '31'), M('11', '30')];
+const LATER = [
+  M('06', '30'),
+  M('07', '31'),
+  M('08', '31'),
+  M('09', '30'),
+  M('10', '31'),
+  M('11', '30'),
+];
 const CODES = ['DECREASE_CLAIM_COUNT', 'DECREASE_CLAIMED_TWICE'];
 /** The 21st of the month after the period: its lodgement day. */
 const lodgedOn = (p: Period) => {
@@ -63,6 +71,8 @@ const dayAfter = (p: Period) => {
   d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 };
+/** Dollars and cents, as the API takes them. */
+const cents = (v: Decimal) => Money.of(v.toString(), 'AUD').toNumericString().slice(0, -2);
 const lodge = async (x: History, p: Period) =>
   (await lodgeAt(x, p, lodgedOn(p), at(lodgedOn(p)))).lodgement.lodgementId;
 
@@ -139,7 +149,8 @@ async function play(
   let paid = 0;
   for (const [i, p] of HISTORY.entries()) {
     ids.push(await lodge(x, p));
-    const s = i === 0 ? { claim: first, payback: [] } : (steps[i - 1] ?? { claim: false, payback: [] });
+    const s =
+      i === 0 ? { claim: first, payback: [] } : (steps[i - 1] ?? { claim: false, payback: [] });
     const sources = [...claims].filter((_, j) => s.payback[j] === true);
     if (s.claim) claims.add(i);
     paid += sources.length;
@@ -151,7 +162,7 @@ async function play(
         kind: 'double_claim' as const,
         sourceLodgementId: ids[c] ?? '',
         sourceId: d,
-        amount: gst.toFixed(2),
+        amount: cents(gst),
       })),
       reason: 'As lodged',
     });
@@ -177,7 +188,7 @@ async function play(
     const v = new Decimal((m?.[1] ?? '').replaceAll(',', ''));
     // Never a multiple: one claim or one payback is the decrease's GST once.
     expect(v.equals(gst), `amount in: ${text}`).toBe(true);
-    return v.toFixed(2);
+    return cents(v);
   };
   const lodged = [...HISTORY];
   let o = 0;
@@ -215,9 +226,7 @@ async function play(
         kind: 'entered',
         claimed: [],
         checked: [{ sourceId: d }],
-        corrections: [
-          { kind: 'double_claim', sourceLodgementId: source, sourceId: d, amount },
-        ],
+        corrections: [{ kind: 'double_claim', sourceLodgementId: source, sourceId: d, amount }],
         reason: 'Paid back as advised',
       });
     } else {
@@ -234,7 +243,10 @@ async function play(
   expect((await countOf(x, d))?.count).toBe(1);
   const truth = (await noteHeld(x, d)) ? gst : new Decimal(0);
   const total = await lodgedTotal(x, d);
-  expect(total.toFixed(2), 'lodged total equals the true total').toBe(truth.toFixed(2));
+  expect(
+    total.equals(truth),
+    `lodged total ${total.toString()} equals the true total ${truth.toString()}`,
+  ).toBe(true);
 }
 
 describe('SS-PLAT-561: following only the next step ends at count one with the true total [T-0464 re-review 4]', () => {
@@ -258,10 +270,60 @@ describe('SS-PLAT-561: following only the next step ends at count one with the t
 
   it('the four named paths each end right: claim on a later BAS, lodge the carrying BAS, pay back, get the note', async () => {
     // Fixed histories, so every next step is taken at least once whatever the random runs give.
-    await play('accrual', true, true, [{ claim: false, payback: [true, false, false] }, { claim: false, payback: [] }, { claim: false, payback: [] }], true);
-    await play('accrual', true, true, [{ claim: true, payback: [] }, { claim: false, payback: [true, true, false] }, { claim: false, payback: [] }], false);
-    await play('accrual', true, true, [{ claim: true, payback: [] }, { claim: true, payback: [] }, { claim: false, payback: [] }], false);
-    await play('cash', false, true, [{ claim: true, payback: [] }, { claim: false, payback: [true, true, false] }, { claim: false, payback: [] }], false);
-    await play('cash', false, true, [{ claim: true, payback: [] }, { claim: false, payback: [] }, { claim: false, payback: [] }], false);
+    await play(
+      'accrual',
+      true,
+      true,
+      [
+        { claim: false, payback: [true, false, false] },
+        { claim: false, payback: [] },
+        { claim: false, payback: [] },
+      ],
+      true,
+    );
+    await play(
+      'accrual',
+      true,
+      true,
+      [
+        { claim: true, payback: [] },
+        { claim: false, payback: [true, true, false] },
+        { claim: false, payback: [] },
+      ],
+      false,
+    );
+    await play(
+      'accrual',
+      true,
+      true,
+      [
+        { claim: true, payback: [] },
+        { claim: true, payback: [] },
+        { claim: false, payback: [] },
+      ],
+      false,
+    );
+    await play(
+      'cash',
+      false,
+      true,
+      [
+        { claim: true, payback: [] },
+        { claim: false, payback: [true, true, false] },
+        { claim: false, payback: [] },
+      ],
+      false,
+    );
+    await play(
+      'cash',
+      false,
+      true,
+      [
+        { claim: true, payback: [] },
+        { claim: false, payback: [] },
+        { claim: false, payback: [] },
+      ],
+      false,
+    );
   }, 1_800_000);
 });

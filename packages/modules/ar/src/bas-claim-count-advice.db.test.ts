@@ -107,7 +107,12 @@ describe('SS-PLAT-561: the claim count states the facts and only the next step [
       const mar = await lodge(x, MAR);
       await lodge(x, APR);
       await lodge(x, MAY);
-      await restate(x, mar, { kind: 'entered', claimed: [], corrections: [dc(feb, d)], reason: 'r' });
+      await restate(x, mar, {
+        kind: 'entered',
+        claimed: [],
+        corrections: [dc(feb, d)],
+        reason: 'r',
+      });
       await restate(x, feb, {
         kind: 'revision',
         revisedOn: '2026-12-01',
@@ -148,8 +153,18 @@ describe('SS-PLAT-561: the claim count states the facts and only the next step [
       await restate(x, mar, { kind: 'entered', claimed: c(d), checked: c(d), reason: 'Too' });
       const apr = await lodge(x, APR);
       const may = await lodge(x, MAY);
-      await restate(x, apr, { kind: 'entered', claimed: [], corrections: [dc(feb, d)], reason: 'r' });
-      await restate(x, may, { kind: 'entered', claimed: [], corrections: [dc(mar, d)], reason: 'r' });
+      await restate(x, apr, {
+        kind: 'entered',
+        claimed: [],
+        corrections: [dc(feb, d)],
+        reason: 'r',
+      });
+      await restate(x, may, {
+        kind: 'entered',
+        claimed: [],
+        corrections: [dc(mar, d)],
+        reason: 'r',
+      });
       await restate(x, mar, {
         kind: 'revision',
         revisedOn: '2026-12-01',
@@ -164,7 +179,9 @@ describe('SS-PLAT-561: the claim count states the facts and only the next step [
         /next step: claim \$75\.01 on the next BAS you lodge \(one claim[^)]*\)[^.]*, then check here again/i,
       );
       expect(m1).not.toMatch(/claim \$150\.02/i);
-      expect(m1).toMatch(/if a payback was not on the BAS as lodged, take it out of that BAS's record/i);
+      expect(m1).toMatch(
+        /if a payback was not on the BAS as lodged, take it out of that BAS's record/i,
+      );
 
       const jun = await lodge(x, JUN);
       await restate(x, jun, { kind: 'entered', claimed: c(d), checked: c(d), reason: 'Claimed' });
@@ -250,14 +267,24 @@ describe('SS-PLAT-561: the claim count states the facts and only the next step [
         checked: c(d),
         reason: 'a',
       });
-      await restate(x, feb, { kind: 'revision', revisedOn: '2026-09-10', claimed: c(d), reason: 'b' });
+      await restate(x, feb, {
+        kind: 'revision',
+        revisedOn: '2026-09-10',
+        claimed: c(d),
+        reason: 'b',
+      });
       await one(x, FEB, 'REVISIONS_OUT_OF_ORDER');
       await restate(x, feb, { kind: 'entered', claimed: c(d), checked: c(d), reason: 'e' });
       await one(x, FEB, 'REVISIONS_OUT_OF_ORDER');
-      await restate(x, feb, { kind: 'revision', revisedOn: '2026-12-05', claimed: c(d), reason: 'c' });
-      expect(find((await prepare(x, FEB)).lodgedBasWarnings, 'REVISIONS_OUT_OF_ORDER')).toHaveLength(
-        0,
-      );
+      await restate(x, feb, {
+        kind: 'revision',
+        revisedOn: '2026-12-05',
+        claimed: c(d),
+        reason: 'c',
+      });
+      expect(
+        find((await prepare(x, FEB)).lodgedBasWarnings, 'REVISIONS_OUT_OF_ORDER'),
+      ).toHaveLength(0);
     },
     T,
   );
@@ -268,7 +295,12 @@ describe('SS-PLAT-561: the claim count states the facts and only the next step [
       const { x, d } = await history(true);
       const feb = await lodge(x, FEB);
       const mar = await lodge(x, MAR);
-      await restate(x, mar, { kind: 'entered', claimed: [], corrections: [dc(feb, d)], reason: 'r' });
+      await restate(x, mar, {
+        kind: 'entered',
+        claimed: [],
+        corrections: [dc(feb, d)],
+        reason: 'r',
+      });
       const sources = await x.f.inTenant((trx) =>
         lodgedBasCorrectionSources(trx, { companyId: x.f.companyId, lodgementId: mar }),
       );

@@ -166,7 +166,12 @@ test('SS-PLAT-561 the claim count warning has its heading, and the form shows an
     reason: 'November paid the claim back',
     claimed: [],
     corrections: [
-      { kind: 'double_claim', source_lodgement_id: real.lodgementId, ...decrease(), amount: '100.00' },
+      {
+        kind: 'double_claim',
+        source_lodgement_id: real.lodgementId,
+        ...decrease(),
+        amount: '100.00',
+      },
     ],
   });
   const f = await realApi(page);
@@ -178,6 +183,8 @@ test('SS-PLAT-561 the claim count warning has its heading, and the form shows an
     });
     await expect(heading).toBeVisible();
     await expect(page.getByText(/Next step: get the adjustment note first/)).toBeVisible();
+    await expect(page.getByText('The other lodged BAS in the count:')).toBeVisible();
+    await expect(page.getByText(/Period without a lodgement record/)).toHaveCount(0);
     // u3: the payback the record holds is shown in its row.
     const form = page.getByRole('form', { name: 'Record what was lodged' });
     const row = form
@@ -200,7 +207,17 @@ test('SS-PLAT-561 the claim count warning has its heading, and the form shows an
   await form.getByRole('button', { name: 'Record what was lodged' }).click();
   expect((await saved).status()).toBe(201);
   expect((f.posted.at(-1) as Record<string, unknown>)['corrections']).toEqual([
-    { kind: 'double_claim', source_lodgement_id: real.lodgementId, ...decrease(), amount: '100.00' },
+    {
+      kind: 'double_claim',
+      source_lodgement_id: real.lodgementId,
+      ...decrease(),
+      amount: '100.00',
+    },
   ]);
+  // The page reloads the BAS after saving; let that request finish before the test ends.
+  await expect(page.getByRole('table', { name: 'Versions of the lodgement record' })).toContainText(
+    'Typo in the reason only',
+  );
+  await page.unrouteAll({ behavior: 'wait' });
   expect(f.errors).toEqual([]);
 });

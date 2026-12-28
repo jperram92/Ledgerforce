@@ -903,3 +903,37 @@ only payback rule.
 | R30 count below one after a payback (S1a to S1d), both remedies end it; R30c; R24b; R23b; m2; m3 | `packages/modules/ar/src/bas-lodged-statement-rereview3.db.test.ts` (SS-PLAT-560, 561, 562) | `pnpm test:db` |
 | R30 property: random claims, paybacks and revisions; a warning iff the count is not one; following it brings it to one | `packages/modules/ar/src/bas-claim-count.prop.db.test.ts` (SS-PLAT-561) | `pnpm test:db` |
 | m1 the form sends no answers it did not change | `tests/e2e/web/bas-lodged-statement-real-api.spec.ts` (SS-PLAT-560) | Playwright |
+
+### A13, re-review 4 (2026-12-28): the facts, then only the next step
+
+Accounting re-review 4: `.agent/evidence/T-0464/accounting-review-4.md`. DL-1840.
+
+- R30d (T1, T2; corrects R30's remedy text). Both claim count warnings (DECREASE_CLAIM_COUNT below
+  one after a payback, DECREASE_CLAIMED_TWICE at two or more) follow one rule. The text states the
+  fact: how often the decrease is claimed and paid back, in words; each lodged BAS once, first lodged
+  first, with "twice" when one record pays back twice; and the GST over- or under-paid "in all",
+  which compares the records (its GST times the count) with the true total from the documents: its
+  GST once when its adjustment note is held, nothing before (R6, GST Act s 29-20(3)). Then it gives
+  only the next step, and the count is taken again after it:
+  - below one, no note held: "get the adjustment note first"; the decrease is on the waiting list
+    while its claims less paybacks are below one, whatever its records claimed;
+  - below one, note held: "claim $X on the next BAS you lodge", X its GST once (a BAS claims a
+    decrease once), or, on an open BAS that already carries it, "this BAS already claims it: lodge
+    it"; a payback that was not on the BAS as lodged is taken out of that record instead;
+  - two or more: pay back one claim (its GST once) on the next BAS, or revise one of the BASs; with
+    no note held, get it as well;
+  - "then check here again" while more than one step remains.
+- R24c (u4; corrects R24b's answer). REVISIONS_OUT_OF_ORDER judges the last revision; neither a
+  correction nor an entered statement answers it, only a new revision or the confirmation that this
+  revision is the latest the ATO holds.
+- u2. Every lodged-BAS warning code has a heading on the page; the claim count warnings name their
+  other BASs as "the other lodged BASs in the count", not as periods without a record.
+- u3. The statement form is offered every payback the record being corrected holds, and shows a held
+  payback even when it is not offered: it never sends what it does not show.
+
+| Covered by | Test | Command |
+|---|---|---|
+| R30d T1 (both histories), T2, u1, u5, R24c, u3 (offer) | `packages/modules/ar/src/bas-claim-count-advice.db.test.ts` (SS-PLAT-561) | `pnpm test:db` |
+| R30d property: only the next step, accruals and cash, with and without the note; ends at count one with the true total, amounts never a multiple | `packages/modules/ar/src/bas-claim-count-next-step.prop.db.test.ts` (SS-PLAT-561) | `pnpm test:db` |
+| u2 every code has a heading | `packages/modules/ar/src/lodged-warning-titles.test.ts` | `pnpm test` |
+| u2, u3 on the page, real API | `tests/e2e/web/bas-claim-count-real-api.spec.ts` (SS-PLAT-561) | Playwright |
