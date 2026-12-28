@@ -474,5 +474,6 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0523](T-0523.md) | verify.sh finishes well inside the 45-minute CI limit without running fewer checks | MVP | verifying | — | — | 0 |
 | [T-0526](T-0526.md) | Match a bank statement line to a journal that is already posted | MVP | todo | T-0516 | UC-08 | 0 |
 | [T-0527](T-0527.md) | Choose the next invoice number when moving from another system | MVP | todo | T-0516 | UC-01 | 0 |
+| [T-0528](T-0528.md) | BAS warns when the books start inside its period (opening balance date or first entry after its first day); release condition | MVP | todo | T-0516 | UC-04, UC-11 | 0 |
 | [T-0529](T-0529.md) | Undo a posted mistake from the app: journal, customer receipt, supplier bill | MVP | todo | — | UC-10 | 0 |
 | [T-0530](T-0530.md) | Finished functions that nothing in the app uses: wire, card or record each as a known limit | MVP | todo | — | UC-01 | 0 |

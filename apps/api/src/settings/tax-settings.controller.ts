@@ -2,7 +2,8 @@
  * Tax settings and the standard tax codes over HTTP: setup wizard step 3 (T-0176, SS-PLAT-129,
  * ADR-0081, RQ-0161, RQ-0153). Routes:
  * - `GET /setup/tax?company_id=` (settings.read): the GST basis and BAS frequency in force
- *   today (tenant time zone), and the company's tax codes (rate as a decimal string).
+ *   today (tenant time zone), and the company's tax codes with their ids (rate as a decimal
+ *   string; T-0516 accounting review 1).
  * - `PUT /setup/tax {company_id, effective_from, gst_basis, bas_frequency, credit_note_bas?}`
  *   (settings.tax.manage, Idempotency-Key, audited) through the tax module's setTaxSettings. The
  *   same values for the same month again answer 200 `changed:false` and write nothing.
@@ -113,6 +114,8 @@ export class TaxSettingsController {
     const codes = await trx
       .selectFrom('app.tax_code')
       .select([
+        // T-0516 accounting review 1: journal lines name a tax code by id.
+        'id',
         'code',
         'name',
         'kind',

@@ -9646,3 +9646,36 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Merge: the local working branch (f9b9665b, with T-0500's 0121) is merged in, and this migration is renumbered from 0121 to 0122 with `git mv`, as the coordinator instructed (it was never merged, and the content is unchanged by the move). The census test follows (file name, previous version 121). T-0464 takes 0123.
 - Why: the reviewers' findings; the coordinator merges after these without another review.
 - ADR: none (corrects DL-1837) · Status: accepted (gate 1 accounting, delegated, DL-0263)
+
+### DL-1844 — T-0516 accounting review 1: the first BAS period is this one or the next, chosen by the owner; every year it touches is created
+- Date: 2026-12-28 · By: claude · Task: T-0516 · Category: accounting
+- Decision (coordinator's ruling on `.agent/evidence/T-0516/accounting-review.md`, FAIL with M1, M2, m1 to m7):
+  1. M1. `firstBasPeriodChoices(today, frequency)` offers the period in progress and the next one, nothing earlier, and the screen preselects neither. The question is "Choose the first BAS period that will be complete in LedgerForce: every sale and purchase from its first day is entered here." The note says what to do otherwise ("choose the next quarter and lodge this one from the old system") and that earlier periods are lodged outside LedgerForce (m3). This supersedes RQ-0270 Finding 5 (earlier periods in the current year allowed, current one the default; see the correction there). An earlier start stays possible later through Tax settings, once that period is complete in LedgerForce (the end-to-end test does it that way).
+  2. A settings row that starts later than today works until then:
+     - wizard step 3 is complete when the company's settings start later than the as-of date. This supersedes T-0158's expectation that such a row is "not in force yet" (`wizard-settings.db.test.ts`, the one changed line, with this reason);
+     - `basDefaultPeriod` adds `settingsFirstFrom` (API `settings_first_from`), and the BAS screen then says "LedgerForce prepares your BAS from <day> …" and prepares nothing;
+     - a period prepared by hand before the first row gets the screen's NO_TAX_SETTINGS text, which now names both causes;
+     - documents dated before it post as before (the reviewer's check 4).
+     - T-0503's link is not on this branch and could not be checked here; T-0528 covers the BAS warning.
+  3. M2. `fiscalYearsToCreate` creates every financial year from the one holding the day before the first BAS period (the opening balance date) to the later of the one holding today and the one holding the period's last day. Property test: 500 runs over start month, frequency, creation day (2020-2035) and both choices; each day in that span lies in exactly one created year.
+  4. m1: the basis glosses cover purchases and "or first paid" (ATO, Identify your accounting basis; the reviewer's search extract, page not opened). m2: true now that T-0499 is merged in (single basis; changes after a BAS refused).
+  5. m4: NO_PERIOD (engine and database trigger) and the opening-balance refusal say "no financial year of this company covers <day>. Add the financial year in Company settings.", without the company's internal id. Creating the next year automatically, and a warning before the year runs out, are not done (reported).
+  6. m5: the AU services template names `INPUT-TAXED` (4900, 6110) and `BAS-EXCLUDED` (6400, 6410, 6600) instead of the unknown `INP` and `N-T`. Only new companies read the template, and no Approved golden posting uses `default_tax_code` (checked: `Docs/accounting/postings.md`, `packages/ledger/src/golden`). Test: every default code is a standard code.
+  7. m6: `defineNumberSeries` refuses a prefix that another series of the same company uses (`PREFIX_IN_USE`, 409 over HTTP). Concurrent defines of two series are not serialised (reported).
+  8. m7: the end-to-end test posts the reviewer's figures through the API, with the GST code id from `GET /setup/tax`, which now returns tax code ids. It checks G1 1,100, 1A 100, G11 220 and 1B 20 (this month's sale left out), the same labels in the recorded snapshot, and the trial-balance balances 1010 1,870, 1820 20, 2310 100 credit, 3000 1,000 credit, 4110 1,000 credit, 6110 10 and 6310 200.
+  9. New card T-0528, a release condition: the BAS warns when the opening balance date falls inside its period, or when the books start after its first day.
+- Why: the review showed that a first period not complete in LedgerForce understates the BAS without any warning (M1), and that a first period outside the only year created cannot be posted into (M2).
+- ADR: ADR-0150 item 7 amended · Status: accepted (gate 1 accounting, delegated, DL-0263); accounting re-review pending
+
+### DL-1845 — T-0516 security review: the company limit fails closed outside READ COMMITTED; backfill; one name check
+- Date: 2026-12-28 · By: claude · Task: T-0516 · Category: security
+- Decision (security review PASS, 1 Low, 5 Info, `.agent/evidence/T-0516/security-review.md`; the coordinator read the fixes, no new security review):
+  - L-1: `app.company_limit_check()` and `createFirstCompany` refuse outside READ COMMITTED (`COMPANY_LIMIT_ISOLATION`, SQLSTATE 55000 in the trigger, 500 over HTTP). Under REPEATABLE READ and SERIALIZABLE the count's snapshot is older than the lock. Tests at both levels, for insert and for reactivation.
+  - I-3: a row that was already active in the same tenant returns early. The migration gives each tenant it can see (active, or with a slug: policies 0064 and 0014, no new policy) that holds several active companies a limit row with that number. Upgrade test: migrations up to the one before, two active companies and one archived, then apply.
+  - I-1: `nameTextProblem` (`@ledgerforce/shared/guards`) refuses C0/C1 controls, line and paragraph separators, bidi marks, embeddings, overrides, isolates and the BOM in the legal and trading names of `POST /companies` and in `legal_name` of `PUT /setup/company`, with a plain message.
+  - I-2: accepted and written into ADR-0150 item 5: a replay is bound to tenant, key and answers, not to the user.
+  - I-4: `Docs/ops/install.md` says that running setup again covers the configured tenant only, and that a hosted multi-tenant set-up needs an upgrade step per tenant.
+  - ADR-0150 item 5 (READ COMMITTED, early return, backfill) and item 6 (the real audit row: action `POST /companies`, entity_type `company`) reworded as the reviewer asked.
+  - Migration renumbered 0123 (T-0499 took 0122), as the coordinator instructed.
+- Why: the review's findings.
+- ADR: ADR-0150 (Proposed; items 5 and 6 reworded) · Status: accepted (gate 1 security, delegated, DL-0691)

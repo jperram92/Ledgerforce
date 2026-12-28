@@ -393,6 +393,21 @@ opening balances and the fiscal year start. Every reader of `app.tax_settings`
 **Conclusion:** starting the first row at the first BAS period is safe. No reader gives a wrong
 answer, and each refusal names the date.
 
+> **Correction (2026-12-28, T-0516 accounting review 1, DL-1844).** The conclusion above is wrong
+> in one respect. No reader gives a wrong answer *for the dates it reads*, but the BAS of the first
+> period is understated without any warning when that period is not complete in LedgerForce from its
+> first day. Opening balances carry no tax codes, so sales and purchases made in the old system
+> earlier in the period never reach the BAS (the reviewer's M1: 1A 100.00 where 500.00 was owed).
+> The fixes:
+> - the owner now chooses a period that will be complete (Finding 5 as corrected);
+> - the BAS warning when the opening balance date falls inside the period is card T-0528 (a release
+>   condition).
+>
+> Two rows of the table change with it:
+> - the wizard step 3 validator now also accepts a first row that starts later than today;
+> - `defaultBasPeriod` then names no period, and the screen says when preparing starts
+>   (`settingsFirstFrom`).
+
 ### Finding 5: bounds of the first BAS period
 
 - Allowed: any BAS period of the chosen frequency (calendar quarters; annual means July to June, as
@@ -401,3 +416,14 @@ answer, and each refusal names the date.
 - The default is the period containing today.
 - A later period is refused: no period ahead is promised.
 - An earlier fiscal year is refused: the opening balances step covers history.
+
+> **Correction (2026-12-28, T-0516 accounting review 1 M1 and M2, DL-1844): superseded.**
+> - Only two periods are offered: the period in progress and the next one. Neither is the default:
+>   the owner chooses the first period that will be complete in LedgerForce.
+> - Earlier periods are no longer offered. They can be added later through Tax settings, once they
+>   are complete in LedgerForce.
+> - "A later period is refused" no longer holds for the next period. Its settings row starts later
+>   than today, and every reader handles that (DL-1844 item 2).
+> - "Ends on or after the start of the current fiscal year" was not enough. A first period could
+>   start before the only year created, so it could not be posted into (M2). Every year the period
+>   touches is now created, from the day before it starts.

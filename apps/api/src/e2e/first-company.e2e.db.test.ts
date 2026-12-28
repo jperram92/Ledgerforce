@@ -1,5 +1,5 @@
 /**
- * SS-PLAT-577 — a fresh self-hosted install to a nil BAS, end to end (T-0516, ADR-0150, DL-1822).
+ * SS-PLAT-577 — a fresh self-hosted install to a BAS with the right figures, end to end (T-0516, ADR-0150, DL-1822).
  * Nothing is inserted by hand: every step is the product's own path, as lf_app under RLS.
  *
  *  1. First start: `runSetup` (apps/worker, as the install runs it) migrates the database, creates
@@ -7,7 +7,10 @@
  *  2. The Owner signs in for the first time through a real OpenID Provider (`oidc-provider`,
  *     in-process, as auth/oidc.db.test.ts), with MFA: the invitation completes, a session starts.
  *  3. `GET /companies` is empty; `POST /companies` creates the company (monthly BAS, the first BAS
- *     period being last month, so that it has ended and can be recorded today).
+ *     period being this month: only this month and the next are offered, T-0516 accounting review 1
+ *     M1). Last month is then added as the first period through Tax settings (`PUT /setup/tax`), the
+ *     product's way to start earlier once that month is complete in LedgerForce, so a period that
+ *     has ended can be recorded today.
  *  4. A bank account (`POST /setup/bank-accounts`) and the billing settings (the invoice series
  *     the owner chooses, `PUT /setup/billing/series`).
  *  5. Small-team mode (`POST /sod/settings`), then a manual journal (owner's capital paid into the
@@ -15,9 +18,13 @@
  *     through `/manual-journals`.
  *  6. Last month's bank statement imported (`POST /bank-rec/accounts/:id/statements`, OFX). The
  *     fee line becomes a transaction and is matched (`POST /bank-rec/lines/:id/transaction`).
- *  7. Last month's BAS prepared (`GET /tax/bas/single-supply`): every label is nil; it is recorded
- *     as lodged today (`POST /tax/bas/lodgements`).
- *  8. The trial balance (`GET /gl/trial-balance`) balances: debits equal credits.
+ *  7. GST journals with tax codes read from `GET /setup/tax` (accounting review 1 m7): last month a
+ *     sale of 1,000.00 plus 100.00 GST and a purchase of 200.00 plus 20.00 GST; this month a sale of
+ *     500.00 plus 50.00 GST. Last month's BAS (`GET /tax/bas/single-supply`): G1 1,100.00, 1A 100.00,
+ *     G11 220.00, 1B 20.00, this month's sale out; recorded as lodged today
+ *     (`POST /tax/bas/lodgements`) with the same labels in the stored snapshot.
+ *  8. The trial balance (`GET /gl/trial-balance`) to the end of last month: the account balances
+ *     the reviewer worked out, debits equal credits.
  *
  * Known limit, carried to the report (not hidden): the deposit line cannot be matched to the
  * manual journal already posted, because the matcher's candidates are customer receipts, supplier
@@ -255,8 +262,8 @@ afterAll(async () => {
   await (tdb as TestDatabase | undefined)?.close();
 });
 
-describe('SS-PLAT-577 a fresh install to a nil BAS, through the product only [T-0516]', () => {
-  it('SS-PLAT-577 setup, first sign-in, company, bank, billing, journal, statement, nil BAS, trial balance', async () => {
+describe('SS-PLAT-577 a fresh install to a BAS with the right figures, through the product only [T-0516]', () => {
+  it('SS-PLAT-577 setup, first sign-in, company, bank, billing, journal, statement, GST journals, BAS figures, trial balance balances', async () => {
     // 2. The Owner's first sign-in completes the invitation.
     const click = {
       'sec-fetch-site': 'same-origin',
@@ -282,7 +289,7 @@ describe('SS-PLAT-577 a fresh install to a nil BAS, through the product only [T-
     ).toEqual([{ status: 'active' }]);
 
     // 3. No company yet; the Owner creates it. Monthly BAS; the financial year starts two months
-    //    before this month, so last month is in it and is offered as the first BAS period.
+    //    before this month. Only this month and the next are offered (accounting review 1 M1).
     expect(await ok(200, 'GET', '/companies')).toEqual([]);
     const probe = await ok<{ today: string }>(200, 'GET', '/companies/setup-options');
     const thisMonth = probe.today.slice(0, 7);
@@ -293,10 +300,14 @@ describe('SS-PLAT-577 a fresh install to a nil BAS, through the product only [T-
       'GET',
       `/companies/setup-options?fiscal_year_start_month=${String(startMonth)}&bas_frequency=monthly`,
     );
-    const period = options.first_bas_periods.find((p) => p.from === `${lastMonth}-01`);
-    expect(period).toBeDefined();
-    const from = period?.from ?? '';
-    const to = period?.to ?? '';
+    expect(options.first_bas_periods.map((p) => p.from)).toEqual([
+      `${thisMonth}-01`,
+      `${addMonths(thisMonth, 1)}-01`,
+    ]);
+    const from = `${lastMonth}-01`;
+    const to = new Date(Date.parse(`${thisMonth}-01T00:00:00Z`) - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     const company = await ok<{ company_id: string; first_bas_period: unknown }>(
       201,
       'POST',
@@ -309,11 +320,18 @@ describe('SS-PLAT-577 a fresh install to a nil BAS, through the product only [T-
         gst_registered: true,
         gst_basis: 'accrual',
         bas_frequency: 'monthly',
-        first_bas_period_from: from,
+        first_bas_period_from: `${thisMonth}-01`,
       },
     );
     const co = company.company_id;
-    expect(company.first_bas_period).toEqual({ from, to });
+    expect(company.first_bas_period).toMatchObject({ from: `${thisMonth}-01` });
+    // Last month is complete in LedgerForce from its first day: the owner starts the BAS there.
+    await ok(200, 'PUT', '/setup/tax', {
+      company_id: co,
+      effective_from: from,
+      gst_basis: 'accrual',
+      bas_frequency: 'monthly',
+    });
 
     // 4. Bank account and billing settings.
     const bank = await ok<{ gl_accounts: { id: string; code: string }[] }>(
@@ -420,32 +438,93 @@ describe('SS-PLAT-577 a fresh install to a nil BAS, through the product only [T-
     // The known limit (see the header): the deposit cannot be matched to the posted journal.
     expect(after.find((l) => /^1000\.0+$/.test(l.amount))?.match).toBeNull();
 
-    // 7. Last month's BAS is nil, and is recorded as lodged today.
-    const bas = await ok<{ labels: Record<string, unknown>; basis: string }>(
+    // 7. GST through journals with the tax code read from GET /setup/tax (accounting review 1 m7).
+    const tax = await ok<{ codes: { id: string; code: string }[] }>(
+      200,
+      'GET',
+      `/setup/tax?company_id=${co}`,
+    );
+    const gst = tax.codes.find((x) => x.code === 'GST')?.id ?? '';
+    expect(gst).toMatch(/^[0-9a-f-]{36}$/);
+    const mj = async (date: string, lines: unknown[]) => {
+      const j = await ok<{ id: string }>(201, 'POST', '/manual-journals', {
+        company_id: co,
+        entry_date: date,
+        memo: 'GST sale or purchase',
+        lines,
+      });
+      await ok(200, 'POST', `/manual-journals/${j.id}/submit`, {});
+      await ok(200, 'POST', `/manual-journals/${j.id}/approve`, {
+        sod_exception: { reason: 'Sole director; reviewed by the outside accountant monthly' },
+      });
+      await ok(200, 'POST', `/manual-journals/${j.id}/post`, {});
+    };
+    await mj(`${lastMonth}-16`, [
+      { account_id: acct('1010'), debit: '1100.00' },
+      { account_id: acct('4110'), credit: '1000.00', tax_code_id: gst, tax_amount: '100.00' },
+      { account_id: acct('2310'), credit: '100.00' },
+    ]);
+    await mj(`${lastMonth}-17`, [
+      { account_id: acct('6310'), debit: '200.00', tax_code_id: gst, tax_amount: '20.00' },
+      { account_id: acct('1820'), debit: '20.00' },
+      { account_id: acct('1010'), credit: '220.00' },
+    ]);
+    await mj(`${thisMonth}-01`, [
+      { account_id: acct('1010'), debit: '550.00' },
+      { account_id: acct('4110'), credit: '500.00', tax_code_id: gst, tax_amount: '50.00' },
+      { account_id: acct('2310'), credit: '50.00' },
+    ]);
+
+    // Last month's BAS has last month's GST only, and is recorded as lodged today.
+    const bas = await ok<{ labels: Record<string, string>; basis: string }>(
       200,
       'GET',
       `/tax/bas/single-supply?company_id=${co}&from=${from}&to=${to}`,
     );
     expect(bas.basis).toBe('accrual');
-    const amounts = JSON.stringify(bas.labels).match(/"-?\d+(\.\d+)?"/g) ?? [];
-    expect(amounts.length).toBeGreaterThan(0);
-    for (const a of amounts) expect(a, JSON.stringify(bas.labels)).toMatch(/^"0(\.0+)?"$/);
-    const lodged = await ok<{ from: string; to: string; lodged_on: string }>(
-      201,
-      'POST',
-      '/tax/bas/lodgements',
-      { company_id: co, from, to, lodged_on: probe.today },
-    );
+    const expected = { G1: '1100', '1A': '100', G11: '220', '1B': '20' };
+    const figures = (labels: Record<string, string>) =>
+      Object.fromEntries(
+        Object.keys(expected).map((k) => [k, (labels[k] ?? '').replace(/\.0+$/, '')]),
+      );
+    expect(figures(bas.labels)).toEqual(expected);
+    const lodged = await ok<{
+      from: string;
+      to: string;
+      lodged_on: string;
+      snapshot?: { labels?: Record<string, string> } | null;
+    }>(201, 'POST', '/tax/bas/lodgements', { company_id: co, from, to, lodged_on: probe.today });
     expect(lodged).toMatchObject({ from, to, lodged_on: probe.today });
-
-    // 8. The trial balance balances.
-    const tb = await ok<{ total_debit: string; total_credit: string }>(
+    const stored = await ok<{ snapshot: { labels: Record<string, string> } | null }>(
       200,
       'GET',
-      `/gl/trial-balance?company_id=${co}&to=${to}`,
+      `/tax/bas/single-supply?company_id=${co}&from=${from}&to=${to}`,
     );
+    expect(figures(stored.snapshot?.labels ?? {})).toEqual(expected);
+
+    // 8. The trial balance to the end of last month: the reviewer's balances, and it balances.
+    const tb = await ok<{
+      total_debit: string;
+      total_credit: string;
+      rows: { code: string; debit: string; credit: string }[];
+    }>(200, 'GET', `/gl/trial-balance?company_id=${co}&to=${to}`);
     expect(tb.total_debit).toBe(tb.total_credit);
-    // Net balances: bank 990.00 and fees 10.00 debit, owner's capital 1,000.00 credit.
-    expect(tb.total_debit).toMatch(/^1000\.0+$/);
+    const net = (code: string) => {
+      const r = tb.rows.find((x) => x.code === code);
+      return r ? `${r.debit.replace(/\.0+$/, '')}/${r.credit.replace(/\.0+$/, '')}` : 'missing';
+    };
+    expect(
+      Object.fromEntries(
+        ['1010', '1820', '2310', '3000', '4110', '6110', '6310'].map((c) => [c, net(c)]),
+      ),
+    ).toEqual({
+      '1010': '1870/0',
+      '1820': '20/0',
+      '2310': '0/100',
+      '3000': '0/1000',
+      '4110': '0/1000',
+      '6110': '10/0',
+      '6310': '200/0',
+    });
   }, 240_000);
 });

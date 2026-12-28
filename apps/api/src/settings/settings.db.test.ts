@@ -329,6 +329,13 @@ describe('SS-PLAT-129: tax settings and the standard tax codes over HTTP (wizard
       rate: '0.10000000',
       status: 'active',
     });
+    // T-0516 accounting review 1: a journal line needs the code's id, so the answer gives it.
+    const ids = await f.admin.query<{ id: string; code: string }>(
+      'SELECT id, code FROM app.tax_code WHERE company_id = $1',
+      [c],
+    );
+    for (const x of codes as unknown as { id: string; code: string }[])
+      expect(ids.rows.find((r) => r.code === x.code)?.id, x.code).toBe(x.id);
   });
 
   it('SS-PLAT-129 tax refusals and permissions: not a month start 400, Accountant 403, another tenant 404 [T-0176]', async () => {

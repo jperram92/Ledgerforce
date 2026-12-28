@@ -90,14 +90,21 @@ Multi-company is Phase 2 (design §8.1), so the first release has exactly one co
    entity_type `company`, the company's id, and the created company's view (ids, names, ABN, fiscal
    year, basis, frequency, first period, wizard steps) as `after`. A replay writes none. The audit
    row and the `app.company_creation` row are written in the same transaction.
-7. **The first BAS period.**
-   - The Owner chooses the first BAS period LedgerForce prepares. It must start no later than the
-     period containing today and no earlier than the first period that overlaps the current fiscal
-     year. The default is the current period.
-   - The first tax-settings row starts on its first day, so BAS pages never name periods lodged
-     elsewhere.
-   - RQ-0270 Addendum 1 checks every reader of a date before the first row: each gives a clear
-     refusal or the right answer.
+7. **The first BAS period** (amended after accounting review 1, DL-1844).
+   - The Owner chooses the first BAS period that will be complete in LedgerForce, meaning every sale
+     and purchase from its first day is entered there. Two periods are offered: the period in
+     progress and the next one. There is no default.
+   - The screen says what to do otherwise: lodge the current period from the old system, and lodge
+     any earlier period that is still due outside LedgerForce.
+   - The first tax-settings row starts on the chosen period's first day, so BAS pages never name
+     periods lodged elsewhere.
+   - A row that starts later than today works until then:
+     - wizard step 3 is complete;
+     - the BAS screen says when preparing starts;
+     - documents dated before it post as before.
+   - Every financial year the period touches is created, from the day before it starts (the opening
+     balance date).
+   - The BAS warning for a period that is not complete in LedgerForce is T-0528.
 8. **Words.** The GST basis is required and has no default. Under DL-1809 it can be corrected until
    the first BAS, single-supply contract or GST adjustment is recorded, and not after; the screen
    says so in those words. Not registered for GST: refused, with the reason (T-0521). Manual

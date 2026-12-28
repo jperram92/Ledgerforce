@@ -217,6 +217,87 @@
       "provider": "claude",
       "timestamp": "2026-12-27T20:43:30.916Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-021804-SS-PLAT-576-first-company-missing-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:04.354Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-021805-SS-PLAT-576-first-company-form-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:05.306Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-021806-SS-PLAT-576-first-company-created-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:06.068Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-021807-SS-PLAT-576-first-company-missing-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:07.093Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-021807-SS-PLAT-576-first-company-form-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:07.896Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-021808-SS-PLAT-576-first-company-created-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:08.592Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-021809-SS-PLAT-576-first-company-not-owner-1440.png",
+      "test": "SS-PLAT-576 real API: an accountant sees that the owner has not set up the company yet [T-0516]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:09.854Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-021815-SS-PLAT-574-bas-first-period-not-started-390.png",
+      "test": "web/bas-default-period.spec.ts › T-0516 the first BAS period has not started › SS-PLAT-574 the BAS screen says when LedgerForce starts preparing and prepares nothing @ 390 [T-0516 accounting review 1 M1]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:15.565Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-021815-SS-PLAT-574-bas-first-period-not-started-1440.png",
+      "test": "web/bas-default-period.spec.ts › T-0516 the first BAS period has not started › SS-PLAT-574 the BAS screen says when LedgerForce starts preparing and prepares nothing @ 1440 [T-0516 accounting review 1 M1]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:15.626Z",
+      "result": "passed"
     }
   ]
 }
