@@ -19,6 +19,15 @@
       "provider": "claude",
       "timestamp": "2026-12-28T02:07:44.689Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-581",
+      "file": ".agent/evidence/T-0519/20261228-105127-tests-db.json",
+      "test": "6 test(s): packages/connectors/salesforce/src/polling/sf-import.db.test.ts › SS-PLAT-581: the first import reads every object in order, in bounded steps, once › SS-PLAT-581: reference order, one page per step, counts from the processed changes; polls and the nightly replay wait until it is done | packages/connectors/salesforce/src/polling/sf-import.db.test.ts › SS-PLAT-581: the first import reads every object in order, in bounded steps, once › SS-PLAT-581: two workers: while one step runs, the other is told the company is busy; a dead holder’s lease expires and the next step goes on | packages/connectors/salesforce/src/polling/sf-import.db.test.ts › SS-PLAT-581: the first import reads every object in order, in bounded steps, once › SS-PLAT-581: a crash at any request of any step: the end state is the same, every record applied once, nothing lost | packages/connectors/salesforce/src/polling/sf-import.db.test.ts › SS-PLAT-581: the first import reads every object in order, in bounded steps, once › SS-PLAT-581: a restore with an old watermark reads everything again and applies nothing twice | packages/connectors/salesforce/src/polling/sf-import.db.test.ts › SS-PLAT-581: the first import reads every object in order, in bounded steps, once › SS-PLAT-581: a finished import stays finished, progress never moves backward, and nothing is deleted (lf_app) | packages/connectors/salesforce/src/polling/sf-import.db.test.ts › SS-PLAT-581: the first import reads every object in order, in bounded steps, once › SS-PLAT-581: the import of one company does not hold another company of the tenant",
+      "commit": "b0e2bcd30700-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T10:51:27.380Z",
+      "result": "passed"
     }
   ]
 }

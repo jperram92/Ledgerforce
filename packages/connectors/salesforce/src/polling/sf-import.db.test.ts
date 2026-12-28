@@ -330,6 +330,19 @@ describe('SS-PLAT-581: the first import reads every object in order, in bounded 
     expect(await s.endState()).toEqual(expected);
   }, 120_000);
 
+  it('SS-PLAT-581: a finished import stays finished, progress never moves backward, and nothing is deleted (lf_app)', async () => {
+    const s = await setup();
+    await importAll(s);
+    const refused = (q: string) =>
+      expect(s.f.inTenant((trx) => sql.raw(q).execute(trx))).rejects.toThrow();
+    await refused(`UPDATE app.salesforce_import SET status = 'running', finished_at = NULL`);
+    await refused(`UPDATE app.salesforce_import_object SET done_at = NULL`);
+    await refused(`UPDATE app.salesforce_import_object SET read_count = 0`);
+    await refused(`DELETE FROM app.salesforce_import_object`);
+    await refused(`DELETE FROM app.salesforce_import`);
+    expect((await s.progress()).status).toBe('done');
+  }, 120_000);
+
   it('SS-PLAT-581: the import of one company does not hold another company of the tenant', async () => {
     const s = await setup();
     await runImportStep({ ...s.ctx(), maxPages: 1 });

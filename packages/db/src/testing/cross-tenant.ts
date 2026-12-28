@@ -614,6 +614,18 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     last_poll_records: () => '0',
     last_poll_error: () => 'test error',
   },
+  // First Salesforce import (T-0519 part 4): a finished import, an object read and done.
+  'app.salesforce_import': {
+    status: () => 'done',
+    finished_at: () => '2026-11-01T00:00:00Z',
+  },
+  'app.salesforce_import_object': {
+    entity_name: () => `Obj${randomBytes(4).toString('hex')}`,
+    position: () => String(1 + (randomBytes(1).readUInt8() % 100)),
+    read_count: () => '0',
+    started_at: () => '2026-11-01T00:00:00Z',
+    done_at: () => '2026-11-01T00:00:01Z',
+  },
   // Salesforce billing source (migration 0052, T-0069): trigger setting, mirrored headers/lines.
   // Nightly reconciliation run log (migration 0053): a succeeded run has no error.
   'app.salesforce_reconciliation_run': { outcome: () => 'succeeded' },
