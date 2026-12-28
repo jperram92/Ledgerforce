@@ -91,6 +91,13 @@ async function fakeApi(page: Page, me: FakeApi['me']): Promise<FakeApi> {
     if (api.me === 'unavailable') return route.fulfill({ status: 503, json: { error: 'down' } });
     return route.fulfill({ status: 401, json: { error: 'unauthenticated' } });
   });
+  // T-0516 (ADR-0150): the shell asks GET /companies on every page; the tenant has its company.
+  await page.route(`${origin}/companies`, (route) =>
+    route.fulfill({
+      status: 200,
+      json: [{ id: 'c-harbour', name: 'Harbour Co', base_currency: 'AUD' }],
+    }),
+  );
   await page.route(`${origin}/auth/logout`, (route) => {
     api.logoutCalls.push(route.request().method());
     api.me = 'signed-out';

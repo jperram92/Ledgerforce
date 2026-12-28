@@ -17,7 +17,9 @@
  * - A setting in force today with no period ended yet: the period in progress, flagged not ended
  *   (P1, DL-1759); it cannot be recorded before it ends.
  * - No setting in force today: the last calendar month, frequency null (the preparation then
- *   answers NO_TAX_SETTINGS as before).
+ *   answers NO_TAX_SETTINGS as before). When a setting is saved for a later month (the first BAS
+ *   period chosen at set-up is the next one), `settingsFirstFrom` names its first day so the
+ *   screen can say when preparing starts instead of preparing (T-0516 accounting review 1 M1).
  *
  * Reads only.
  */
@@ -158,6 +160,11 @@ export interface BasDefaultPeriod extends BasPeriod {
   readonly partOfPeriod: boolean;
   readonly settingsChangeOn: string | null;
   readonly settingsStartOn: string | null;
+  /**
+   * With no setting in force today but one saved for a later month: the first day of the first
+   * one (the first BAS period LedgerForce prepares, T-0516 accounting review 1 M1). Else null.
+   */
+  readonly settingsFirstFrom: string | null;
   /** Today in the report time zone. */
   readonly today: string;
   readonly timeZone: string;
@@ -200,7 +207,8 @@ export async function basDefaultPeriod(
     gstBasis: r.gst_basis,
   }));
   const found = defaultBasPeriod(local.today, settings);
-  if (found) return { ...found, today: local.today, timeZone: local.time_zone };
+  if (found)
+    return { ...found, settingsFirstFrom: null, today: local.today, timeZone: local.time_zone };
   const month = basPeriodContaining('monthly', addDays(`${local.today.slice(0, 7)}-01`, -1));
   return {
     ...month,
@@ -209,6 +217,7 @@ export async function basDefaultPeriod(
     partOfPeriod: false,
     settingsChangeOn: null,
     settingsStartOn: null,
+    settingsFirstFrom: settings.find((x) => x.effectiveFrom > local.today)?.effectiveFrom ?? null,
     today: local.today,
     timeZone: local.time_zone,
   };

@@ -340,6 +340,24 @@ After the Owner's first sign-in, setup refuses to reissue.
   hosted; T-0228).
 - **Updates**: pull the new version, then `up -d --build`. Setup applies new migrations before
   the new api and worker start. Migrations are forward-only.
+  **Deploy the worker before the API** when you run more than one copy of either, or update them
+  one at a time: start every new `worker` first, then the new `api`. A worker older than an event
+  topic completes that topic's events without acting on them (the outbox counts an event without a
+  handler as delivered), so an older worker beside a newer API can drop work silently. Example
+  (T-0500): a bank account's statement time zone change writes events that only a new worker's
+  late-match check reads; change no zone until every worker is new. The nightly Stripe payout sweep
+  rechecks late matches and raises any case missed this way the next night (DL-1806). With
+  `docker compose … up -d --build` on one server, both are replaced together; check that the
+  `worker` container is running the new image before people use new screens.
+- **Update refused because a company holds two GST bases (T-0499, DL-1837, DL-1839)**: LedgerForce supports
+  one GST basis (cash or accruals) per company. If a company's tax settings hold both, the update
+  step stops and setup prints how many companies and their ids (at most 20, then "and N more"). A
+  company whose single-supply contract was made on another basis than its settings is refused the
+  same way. No company data is changed by that step, but earlier steps of the same update stay
+  applied, so restore the database backup taken before the update (see `backup-restore.md`)
+  before you start the old version again. Do not record further BASs for those companies, and
+  contact support. If setup says tax settings are being changed, stop the old version (api and
+  worker) and run the update again.
 - **Hardening in the stack**: every service has `no-new-privileges`; app containers drop all Linux
   capabilities and run read-only as non-root users; images are pinned by digest.
 
@@ -350,6 +368,10 @@ After the Owner's first sign-in, setup refuses to reissue.
 - The worker runs as `lf_app` only; pg-boss supervision as the schema owner (ADR-0029) does not
   run in this stack yet (open question with the product owner).
 - Bank-detail routes answer 503 until a key service is configured (ADR-0030, T-0108).
+- Running setup again adds any number series a company is missing (T-0516), for the one tenant this
+  install is configured for (`LF_TENANT_SLUG`). A hosted set-up with many tenants needs an upgrade
+  step that does the same for every tenant, as `lf_app` with one tenant transaction each; none
+  exists yet (T-0516 security review I-4).
 
 ## Proving an install (CI)
 

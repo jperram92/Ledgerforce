@@ -148,6 +148,8 @@ describe('SS-PLAT-565 over HTTP: the BAS preparation returns the earlier decreas
         // Review 1 m3 and m1 (DL-1817): the customer, and no other record claims it now.
         party_name: expect.stringMatching(/Pty Ltd$/),
         claimed_now_in: null,
+        // T-0464 re-review 5 v1 (DL-1847): no record claims it, so it is carried in.
+        carry: 'automatic',
       },
     ]);
     expect(nov['waiting_for_notes_total']).toEqual({

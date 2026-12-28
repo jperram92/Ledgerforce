@@ -5,7 +5,7 @@
  * verifies the signature with the certificate's public key (RQ-0024); no Salesforce org is used.
  */
 import { createDb, withTenant, type Database } from '@ledgerforce/db';
-import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
+import { allowCompanies, createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
 import { DecryptionError, LocalKeyringKms, type Kms } from '@ledgerforce/shared/crypto';
 import { randomBytes } from 'node:crypto';
 import { sql, type Kysely, type Transaction } from 'kysely';
@@ -79,8 +79,11 @@ beforeAll(async () => {
   tdb = await createTestDatabase({ migrate: true });
   db = createDb(tdb.url('lf_app'), 3);
   su = createDb(tdb.url('superuser'), 1);
+  await inTenant((trx) =>
+    trx.insertInto('app.tenant').values({ id: T, name: 'Harbour & Co Pty Ltd' }).execute(),
+  );
+  await allowCompanies(tdb.admin, T); // several companies in one tenant (ADR-0150)
   ({ companyId, otherCompanyId } = await inTenant(async (trx) => {
-    await trx.insertInto('app.tenant').values({ id: T, name: 'Harbour & Co Pty Ltd' }).execute();
     const [a, b] = await trx
       .insertInto('app.company')
       .values([

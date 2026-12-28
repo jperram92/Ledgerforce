@@ -340,7 +340,7 @@ async function plan(trx: Trx, c: OpeningBalanceCommand): Promise<Plan> {
   if (!period)
     fail(
       'PERIOD_NOT_OPEN',
-      `no fiscal period of this company covers the balance date ${balanceDate}`,
+      `no financial year of this company covers the balance date ${balanceDate}. Add the financial year in Company settings.`,
     );
   if (period && period.status !== 'open') {
     fail(

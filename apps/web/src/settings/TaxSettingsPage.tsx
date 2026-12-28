@@ -35,9 +35,12 @@ import {
   creditNoteBasFor,
   creditNoteBasText,
   dayText,
+  earlierStartNote,
   isBasPeriodStart,
   percentOf,
+  startsLaterText,
   taxRefusal,
+  BASIS_CHANGE_NOTE,
 } from './settings-logic.ts';
 
 const TITLE = 'Tax settings';
@@ -80,6 +83,15 @@ const FREQ_WORD: Record<BasFrequency, string> = {
 };
 
 function InForce({ t }: { t: TaxSettingsView }) {
+  // T-0516 accounting re-review 2 M3 (DL-1849): settings that start later are shown, never
+  // "Not set yet." while a row exists.
+  if (!t.settings && t.starts_later)
+    return (
+      <>
+        <p className="admin-note">{startsLaterText(t.starts_later)}</p>
+        <p className="admin-note">{creditNoteBasText(t.starts_later.credit_note_bas)}</p>
+      </>
+    );
   if (!t.settings) return <p className="admin-note">Not set yet.</p>;
   const s = t.settings;
   return (
@@ -146,10 +158,15 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
   const { env } = useServices();
   const client = useMemo(() => createSettingsClient(env), [env]);
   const queryClient = useQueryClient();
-  const [basis, setBasis] = useState<GstBasis | ''>(t.settings?.gst_basis ?? '');
-  const [freq, setFreq] = useState<BasFrequency | ''>(t.settings?.bas_frequency ?? '');
-  const [from, setFrom] = useState(t.settings?.effective_from.slice(0, 7) ?? '');
-  const inForce: CreditNoteBas = t.settings?.credit_note_bas ?? 'net';
+  // M3: the form starts from the settings in force, else from those that start later.
+  const shown = t.settings ?? t.starts_later ?? null;
+  const [basis, setBasis] = useState<GstBasis | ''>(shown?.gst_basis ?? '');
+  const [freq, setFreq] = useState<BasFrequency | ''>(shown?.bas_frequency ?? '');
+  const [from, setFrom] = useState(shown?.effective_from.slice(0, 7) ?? '');
+  const inForce: CreditNoteBas = shown?.credit_note_bas ?? 'net';
+  const [confirmed, setConfirmed] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const earlier = !!t.first_from && /^\d{4}-\d{2}$/.test(from) && `${from}-01` < t.first_from;
   const [cnb, setCnb] = useState<CreditNoteBas>(inForce);
   const [cnbMoved, setCnbMoved] = useState(false);
   const [missing, setMissing] = useState(false);
@@ -162,6 +179,8 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
     c: useId(),
     cnbWhy: useId(),
     cnbHint: useId(),
+    basisNote: useId(),
+    earlier: useId(),
   };
   const sendCnb = creditNoteBasFor(basis, cnb);
   const offPeriod = sendCnb !== inForce && !isBasPeriodStart(from, freq);
@@ -173,11 +192,15 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
       bas_frequency: BasFrequency;
       effective_from: string;
       credit_note_bas: CreditNoteBas;
+      /** Re-review 3 w1: the day the tick confirms (the API refuses any other value). */
+      confirm_earlier_start?: string;
     }) => client.saveTax(companyId, v, key),
     onSettled: async () => {
       setKey(newKey());
       await queryClient.invalidateQueries({ queryKey: taxKey });
     },
+    // Re-review 3 w1: a tick confirms one save; the next earlier save asks again.
+    onSuccess: () => setConfirmed(false),
   });
   const seed = useMutation({
     mutationFn: () => client.addStandardTaxCodes(companyId, codesKey),
@@ -192,6 +215,9 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
       <section className="admin-block" aria-labelledby={ids.h}>
         <h2 id={ids.h}>GST and BAS</h2>
         <InForce t={t} />
+        <p className="admin-note" id={ids.basisNote}>
+          {BASIS_CHANGE_NOTE}
+        </p>
         <form
           className="admin-form"
           noValidate
@@ -202,15 +228,21 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
               return;
             }
             setMissing(false);
+            if (earlier && !confirmed) {
+              setUnconfirmed(true);
+              return;
+            }
+            setUnconfirmed(false);
             save.mutate({
               gst_basis: basis,
               bas_frequency: freq,
               effective_from: `${from}-01`,
               credit_note_bas: creditNoteBasFor(basis, cnb),
+              ...(earlier ? { confirm_earlier_start: `${from}-01` } : {}),
             });
           }}
         >
-          <fieldset className="settings-choices">
+          <fieldset className="settings-choices" aria-describedby={ids.basisNote}>
             <legend>How you account for GST</legend>
             {BASES.map((b) => (
               <label key={b.value} className="check">
@@ -293,7 +325,11 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
             value={from}
             aria-invalid={missing}
             aria-describedby={missing ? ids.err : undefined}
-            onChange={(e) => setFrom(e.target.value)}
+            onChange={(e) => {
+              setFrom(e.target.value);
+              // Re-review 3 w1: a tick is for the month it was given for.
+              setConfirmed(false);
+            }}
           />
           {missing ? (
             <p className="refusal" id={ids.err}>
@@ -304,6 +340,31 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
           <p className="admin-note">
             A change applies from the first day of that month; earlier months keep their settings.
           </p>
+          {earlier ? (
+            <div className="settings-earlier">
+              <p className="admin-note" id={ids.earlier}>
+                {earlierStartNote(`${from}-01`)}
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={confirmed}
+                  aria-describedby={ids.earlier}
+                  aria-invalid={unconfirmed}
+                  onChange={(e) => {
+                    setConfirmed(e.target.checked);
+                    if (e.target.checked) setUnconfirmed(false);
+                  }}
+                />
+                <span>Every sale and purchase from that day is entered in LedgerForce.</span>
+              </label>
+              {unconfirmed ? (
+                <p className="refusal" role="alert">
+                  Tick the box to confirm, or choose a later month.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           {offPeriod ? (
             <p className="admin-note">
               That month is inside a BAS period, so the new credit-note choice will be refused.

@@ -8,12 +8,15 @@
  *  3. as lf_app, under the new tenant's RLS: create the tenant (with its login slug) and invite
  *     the first Owner bound to the IdP subject (`granted_by NULL` = provisioning, ADR-0027);
  *  4. give the Owner's IdP account a unique one-time password and print the setup link with it.
+ *  On a later run (an upgrade), every existing company first gets the entry number series of any
+ *  source type it lacks (T-0516, ADR-0150 decision 2), as lf_app under the tenant's RLS.
  *
  * Idempotent: once the tenant exists nothing is written and no password is printed. With
  * `reissue`, a new one-time password is issued only while the Owner is still `invited`.
  */
 import { randomInt, randomUUID } from 'node:crypto';
 import { createDb, migrate, withTenant, type Database } from '@ledgerforce/db';
+import { ensureEntryNumberSeries } from '@ledgerforce/ledger';
 import { sql, type Kysely } from 'kysely';
 import pg from 'pg';
 import { installQueue } from '../queue-admin.ts';
@@ -131,6 +134,27 @@ async function findOwner(
   );
 }
 
+/**
+ * After an upgrade, every company of the tenant gets the entry number series of source types it
+ * lacks (T-0516, ADR-0150 decision 2): the engine refuses a source type without one. As lf_app
+ * under the tenant's RLS, one transaction; existing series are left as they are.
+ */
+async function ensureSeriesOfEveryCompany(
+  db: Kysely<Database>,
+  tenantId: string,
+  log: (line: string) => void,
+): Promise<void> {
+  const r = await withTenant(db, tenantId, async (trx) => {
+    const companies = await trx.selectFrom('app.company').select('id').orderBy('id').execute();
+    let added = 0;
+    for (const c of companies) added += (await ensureEntryNumberSeries(trx, c.id)).length;
+    return { companies: companies.length, added };
+  });
+  log(
+    `number series: added ${String(r.added)} entry series to ${String(r.companies)} compan${r.companies === 1 ? 'y' : 'ies'}`,
+  );
+}
+
 export async function runSetup(
   o: SetupOptions,
   idp: IdentityAdmin,
@@ -161,6 +185,7 @@ export async function runSetup(
     const tenantId = existing.rows[0]?.id ?? null;
 
     if (tenantId !== null) {
+      await ensureSeriesOfEveryCompany(db, tenantId, log);
       const owner = await findOwner(db, tenantId);
       if (!owner) throw new Error(`setup: tenant ${o.tenant.slug} exists but has no Owner`);
       if (owner.status !== 'invited') {

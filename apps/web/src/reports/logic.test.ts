@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AdminApiError } from '../admin/client.ts';
 import {
   basDefaultNote,
+  basNotStarted,
   basPeriod,
   csvAmount,
   csvText,
@@ -157,6 +158,30 @@ describe('SS-PLAT-536 BAS default period from the API [T-0481]', () => {
   });
 });
 
+describe('T-0516 accounting review 1 M1: the first BAS period has not started', () => {
+  const base = {
+    from: '2026-11-01',
+    to: '2026-11-30',
+    frequency: null,
+    ended: true,
+    part_of_period: false,
+    settings_change_on: null,
+    settings_start_on: null,
+    today: '2026-12-28',
+    time_zone: 'Australia/Sydney',
+  };
+  it('says when preparing starts and what to do with earlier periods; null otherwise', () => {
+    expect(basNotStarted({ ...base, settings_first_from: '2027-01-01' })).toBe(
+      'LedgerForce prepares your BAS from 1 Jan 2027, the first BAS period chosen when the company was set up. Lodge any earlier BAS that is still due from your old system. Include any sale or purchase dated before that day that you entered in LedgerForce.',
+    );
+    expect(basNotStarted({ ...base, settings_first_from: null })).toBeNull();
+    expect(basNotStarted(base)).toBeNull();
+    expect(
+      basNotStarted({ ...base, frequency: 'quarterly', settings_first_from: '2027-01-01' }),
+    ).toBeNull();
+  });
+});
+
 describe('SS-PLAT-536 BAS default note after accounting review 1 (DL-1759) [T-0481]', () => {
   const base = {
     from: '2026-10-01',
@@ -215,5 +240,19 @@ describe('SS-PLAT-536 BAS default note after accounting review 1 (DL-1759) [T-04
     ).toBe(
       'Your first BAS period in LedgerForce, 1 Nov 2026 to 31 Dec 2026, has not ended yet. A lodgement can be recorded once it has ended. It is part of a quarter, because the BAS settings start on 1 Nov 2026. Check that the ATO gave you a BAS for these dates.',
     );
+  });
+});
+
+describe('SS-PLAT-564 a BAS after a change of GST basis [T-0499]', () => {
+  it('says why the BAS cannot be recorded, with the day of the change from the API', () => {
+    const text = reportMessage(
+      new AdminApiError(409, {
+        error: 'BASIS_CHANGED',
+        message:
+          "This BAS cannot be recorded: the company's GST basis changed on 1 Oct 2026. LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS that crosses a change of basis could be wrong. Ask a registered tax or BAS agent how to make the change.",
+      }),
+    );
+    expect(text).toContain('1 Oct 2026');
+    expect(text).toContain('registered tax or BAS agent');
   });
 });

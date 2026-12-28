@@ -1,0 +1,62 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |web| apps/web/src/settings/bank-timezone-logic.test.ts (6 tests | 4 failed) 28ms
+     × SS-PLAT-558 suggests Perth for a Bankwest BSB, Sydney for any other, nothing until the BSB has its bank code 13ms
+     × SS-PLAT-558 says whether the zone is confirmed, and gives a notice only when nobody confirmed it 1ms
+     × SS-PLAT-558 where people match and reconcile: one notice, only when the stored zone is unconfirmed and differs from the suggestion 1ms
+     × SS-PLAT-559 after saving it says what was raised 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/settings/bank-timezone-logic.test.ts > SS-PLAT-558 the statement time zone in words [T-0500] > SS-PLAT-558 suggests Perth for a Bankwest BSB, Sydney for any other, nothing until the BSB has its bank code
+AssertionError: expected 'Bankwest states its statement cut-off…' to be 'Bankwest states its statement cut-off…' // Object.is equality
+
+Expected: "Bankwest states its statement cut-off in Perth time, so Perth is suggested. Keep it unless your bank tells you otherwise; if you are unsure, ask the bank which time zone its statement dates use."
+Received: "Bankwest states its statement cut-off in Perth time, so Perth is suggested. Check a late-evening transaction on a statement: if it carries that evening’s date in Perth, keep Perth."
+
+ ❯ apps/web/src/settings/bank-timezone-logic.test.ts:53:44
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |web| apps/web/src/settings/bank-timezone-logic.test.ts > SS-PLAT-558 the statement time zone in words [T-0500] > SS-PLAT-558 says whether the zone is confirmed, and gives a notice only when nobody confirmed it
+AssertionError: expected 'Bankwest Operating uses Sydney time (…' to be 'Bankwest Operating uses Sydney time (…' // Object.is equality
+
+Expected: "Bankwest Operating uses Sydney time (New South Wales), which nobody has confirmed, but Perth time (Western Australia) is suggested for its bank. Confirm the time zone under Statement time zone below: until then a failed Stripe payout matched to a deposit on this account may be compared on the wrong date."
+Received: "Bankwest Operating uses Sydney time (New South Wales), which nobody has confirmed, but Perth time (Western Australia) is suggested for its bank. Bankwest states … Confirm the time zone below: until then a failed Stripe payout matched to a deposit on this account may be compared on the wrong date."
+
+ ❯ apps/web/src/settings/bank-timezone-logic.test.ts:70:35
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |web| apps/web/src/settings/bank-timezone-logic.test.ts > SS-PLAT-558 the statement time zone in words [T-0500] > SS-PLAT-558 where people match and reconcile: one notice, only when the stored zone is unconfirmed and differs from the suggestion
+TypeError: zoneNoticeElsewhere is not a function
+ ❯ apps/web/src/settings/bank-timezone-logic.test.ts:88:12
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |web| apps/web/src/settings/bank-timezone-logic.test.ts > SS-PLAT-559 what a change does, in words [T-0500] > SS-PLAT-559 after saving it says what was raised
+AssertionError: expected 'Bankwest Operating now uses Perth tim…' to be 'Bankwest Operating now uses Perth tim…' // Object.is equality
+
+Expected: "Bankwest Operating now uses Perth time (Western Australia), confirmed by you. 1 late match will appear in Sync issues."
+Received: "Bankwest Operating now uses Perth time (Western Australia), confirmed by you. 1 Sync issue was raised for a late match; see Sync issues."
+
+ ❯ apps/web/src/settings/bank-timezone-logic.test.ts:135:7
+    133|         no_longer_late: [],
+    134|       }),
+    135|     ).toBe(
+       |       ^
+    136|       'Bankwest Operating now uses Perth time (Western Australia), con…
+    137|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 2 passed (6)
+   Start at  19:51:04
+   Duration  1.76s (transform 48ms, setup 169ms, import 41ms, tests 28ms, environment 1.23s)
+

@@ -9168,6 +9168,139 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: extend the SQL (rejected: it would copy the label rules of `basLabels`; the check uses `basLabels` itself).
 - ADR: none · Status: accepted
 
+### DL-1781 — T-0500: the statement time zone is suggested by the bank code, confirmed by a person, changed with step-up and audited by the database
+- Date: 2026-12-25 · By: claude · Task: T-0500 · Category: security
+- Decision:
+  - A new bank account gets a suggested zone: Perth for a Bankwest BSB (bank code 30), Sydney otherwise. It is shown with one sentence on why and how to check (a late-evening transaction on a statement).
+  - The API stores an unsent zone as the suggestion, not confirmed (`statement_timezone_set_by` NULL). A sent zone is confirmed by the person adding the account.
+  - Existing accounts keep Sydney, not confirmed. Nothing changes by itself. An unconfirmed account whose suggestion differs shows a notice.
+  - The choice is limited to the seven Australian region zones.
+  - Who may change it: `settings.setup.manage` with a 300 s step-up and an Idempotency-Key, as for the ABA details (DL-0800). No second approver: it moves no money (coordinator, 2026-12-25).
+  - Migration `bank_account_statement_timezone_setting`:
+    - lf_app gets UPDATE on `statement_timezone` only;
+    - the database takes the user from `app.actor_user_id` (a user of the tenant, else refused) and writes `set_by` and `confirmed_at` itself;
+    - an AFTER trigger writes the audit row for every update, whatever path.
+- Why: T-0496 bank review F1 (a release condition). RQ-0263 addendum F5, F6.
+- Alternatives:
+  - Default from the company's state. Rejected: the company stores none, and the branch's state does not decide the bank's zone.
+  - Perth as a fact for Bankwest. Rejected: the evidence is its cut-off, not documented statement dating.
+  - A `set_by` column grant to lf_app. Rejected: a statement could leave a stale user in it. The transaction setting forces each update to name its user.
+  - SoD second approver. Rejected: no money moves.
+- ADR: ADR-0148 (Proposed) · Status: accepted
+
+### DL-1782 — T-0500: a zone change raises what it alters and closes nothing, under one lock with the guard and the late-match handler
+- Date: 2026-12-25 · By: claude · Task: T-0500 · Category: security
+- Decision:
+  - Before saving, the screen shows the counts from `statementTimezoneImpact`:
+    - matches the new zone makes late;
+    - flagged matches (an open late-match issue) it no longer calls late.
+  - On saving, `setStatementTimezone` writes one outbox event per such payout in its own transaction (`bank.account.statement_timezone_changed`, kind `became_late` or `no_longer_late`). The Stripe late-match handler reads it:
+    - became late: the usual late-match issue, prefixed "The statement time zone of bank account … was changed from … to …";
+    - no longer late: a note (PAYOUT_ZONE_CHANGED) while the earlier issue is open. The earlier issue stays open. Once it is resolved or ignored, retrying the note closes it.
+  - One lock, `app.bank_account_zone_lock_key(tenant, account)`:
+    - the change takes it EXCLUSIVE first;
+    - the payout guard (after the payout lock) and the handler take it SHARE before they read the zone.
+- Why: coordinator points 3 and 4. RQ-0263 addendum F7: a change affects only new matches and failures unless it raises the existing ones itself.
+- Alternatives:
+  - A worker re-check after the change. Rejected: it races a later change.
+  - The bank account row lock. Rejected: the 0114 I2 deadlock.
+  - Closing issues the new zone no longer calls late. Rejected: hides what was raised.
+- Tests: SS-PLAT-559 (both commit orders of a change against the handler, and against a match). Four mutations, each red:
+  - no guard lock;
+  - no handler lock;
+  - a shared change lock;
+  - no events.
+- ADR: ADR-0148 (Proposed) · Status: accepted
+
+
+### DL-1803 — T-0500: one late-match rule and one date formula for the guard, the zone change, the handler and the release query
+- Date: 2026-12-25 · By: claude · Task: T-0500 · Category: security
+- Decision:
+  - Migration 0121 (unmerged, amended on its branch) adds `app.payout_failure_bank_date_in(failed_on, failed_at, arrival, zone)`, the one formula (the instant in the zone, never before arrival), and `app.payout_failure_bank_date` now calls it with the account's zone.
+  - It adds `app.payout_match_late(line date, bank date, matched_at, failure received_at)`: late when the line is after the bank date, or on it and the match was made after the failure was received.
+  - The zone change's preview and change, the late-match handler, the nightly recheck (DL-1806) and the T-0466 release query use it. The issue message for a same-day match says it was made after the failure was recorded, under another statement zone.
+- Why: security review 1 F1 (Medium) and bank review 1 F2, F9. The guard refuses a match on or after the bank date, while the handler, the preview and the release query looked only after it. A match refused under Perth could be made under Sydney and stay invisible after the change back (probe A). `impact()` repeated the formula; removing its arrival floor left every test green.
+- This supersedes the P7 expectation of DL-1782's tests ("a match made on the failure date is not flagged", citing DL-1640). DL-1640 (as corrected by DL-1658) is about a match made BEFORE the failure was received, when the money may have arrived and returned; P7's match was made after it. P7 now expects the match to be raised. A match made before the failure arrived is still not raised (new test, Q2).
+- Alternatives: state the limit in the ADR instead. Rejected: the guard bypass is the money-movement finding, and the fix is one shared function.
+- Tests: SS-PLAT-559 round trip Perth→Sydney→Perth (Q1), existing Bankwest on Sydney then Perth (P7), match before receipt (Q2), failure before arrival (Q3), release query. Mutations, each red: arrival floor removed (3 tests), same-day clause removed (2), receipt time ignored (10).
+- ADR: ADR-0148 (Proposed, decision 4 corrected) · Status: accepted
+
+### DL-1804 — T-0500: the zone change locks the account row before the zone lock; a stale change is refused; only an active user may be named
+- Date: 2026-12-25 · By: claude · Task: T-0500 · Category: security
+- Decision:
+  - `setStatementTimezone` locks the bank account row FOR NO KEY UPDATE first, then takes the zone lock EXCLUSIVE, then reads the zone again. Rule: an account row lock comes before the zone lock everywhere.
+  - The PUT requires `previewed_statement_timezone`, the zone the person's preview was made from; a different stored zone is 409 ZONE_CHANGED and nothing changes. The web sends the preview's zone.
+  - The zone trigger accepts only an active user of the tenant as `app.actor_user_id` (insert and update).
+  - `packages/db/src/schema.ts` comment corrected: lf_app cannot write `statement_timezone_set_by`.
+- Why: security review 1 F2 (a matching run locks the row, then the guard takes the zone lock SHARE, while the change took the zone lock, then the row: 40P01, probe D), I3 (a PUT replayed later with its old zone was applied as a new change), I1 (a disabled user was accepted), I4.
+- Alternatives: retry on 40P01 in the API. Rejected: the order removes the cycle. Bind the Idempotency-Key to the body. Rejected: the replay uses a new key; the previewed zone is what makes it stale.
+- Tests: two real sessions (payout lock held, matching run stopped in the guard with the row locked, change started) both commit; RED was 40P01. Module and HTTP stale-change refusals; disabled actor 23514.
+- ADR: ADR-0148 decisions 2, 3, 5 corrected · Status: accepted
+
+### DL-1805 — T-0500: no late-evening check; "most" banks; an archived account's zone may be corrected; unconfirmed accounts listed and shown where people match and reconcile
+- Date: 2026-12-25 · By: claude · Task: T-0500 · Category: accounting
+- Decision:
+  - The suggestion's reason no longer asks the person to check a late-evening transaction. Bankwest: "…so Perth is suggested. Keep it unless your bank tells you otherwise; if you are unsure, ask the bank which time zone its statement dates use." Others: "Most Australian banks date their statements in Sydney or Melbourne time (our assumption from the banks we checked)…". The reason is said once, beside the zone choice.
+  - An archived account's zone may be set (module, API, screen): its old matches are still judged by it.
+  - A notice shows once per page on the match screen and the reconciliation report when the account's zone is unconfirmed and differs from the suggestion; `/bank-rec/accounts` carries the zone fields.
+  - A read-only release query lists unconfirmed accounts, archived ones included, and a release condition says Bankwest accounts are confirmed before go-live.
+  - The late-match issue no longer tells the person to reopen a completed reconciliation: no product path does (0115 refuses any change of a completed reconciliation; only periods reopen, with two approvers). It says what can be done today; card T-0514 is for reopening a completed reconciliation with approval and an audit trail.
+  - After saving, the screen says the issues "will appear in Sync issues". At 390 px a wrapped column name no longer runs into the next row (floated label, cell as flow-root).
+- Why: bank review 1 F1 (major: the check gives the wrong answer for banks with a cut-off; it supersedes the "how to check" sentence of DL-1781 and RQ-0263 F6), F3, F4, F5, F6, F7, F8.
+- Alternatives: keep the check with an explanation of cut-offs. Rejected: most statement lines show no time. Explain why archived accounts do not matter. Rejected: the release query and a late failure still read their zone.
+- Tests: web logic (texts, notices), e2e settings-bank-timezone (390 label check RED with the old CSS) and bank-zone-notice, api-db bank-rec accounts and PUT, db release query.
+- ADR: ADR-0148 decision 1 corrected · Status: accepted
+
+### DL-1806 — T-0500: deploy the worker before the API; the nightly payout sweep rechecks late matches that never got an issue
+- Date: 2026-12-25 · By: claude · Task: T-0500 · Category: security
+- Decision:
+  - `deliver()` is not changed (T-0501 M3 is the coordinator's). Docs/ops/install.md and the release conditions say: deploy every new worker before the new API; change no zone until every worker is new.
+  - `recheckPayoutLateMatches` (connector-stripe), run by the nightly payout sweep after a successful sweep in the payout owner's company, publishes one `stripe.payout.late_match_recheck` event per failed payout with a late match by the DL-1803 rule and no late-match Sync issue in any status, at most one per payout in 20 hours. The late-match handler subscribes to the topic and raises the issue as usual.
+- Why: security review 1 F3. The outbox counts an event without a handler as delivered, so a worker older than `bank.account.statement_timezone_changed` drops the change's events. There was no nightly late-match check; the recheck makes the warning recoverable (also for a direct SQL zone update, I2).
+- Alternatives: re-publish while no inbox row exists for the handler. Rejected: the inbox is per event, and an issue (any status) is the outcome that matters. A separate scheduled job. Rejected: Stripe payouts exist only for the payout owner (DL-1486), whose sweep already runs nightly.
+- Tests: SS-PLAT-559 recheck (published once, raised by the handler, not again the same night, not after the issue is recorded); the sweep job runs it and logs `stripe.payout_late_match_recheck_done`.
+- ADR: ADR-0148 decision 4 · Status: accepted
+
+### DL-1816 — T-0500 re-review fixes: recheck scope and timing, match time from the guard, issue advice in decision order
+- Date: 2026-12-27 · By: claude · Task: T-0500 · Category: security, accounting
+- Decision:
+  - The nightly recheck (DL-1806) is silenced only by a late-match issue created after the current
+    match was made and after the account's zone was last confirmed. An older issue, about another
+    line or from before a later confirmation, no longer hides a late match (security re-review 2
+    L1). A confirmation therefore raises an already ignored late match once more; accepted, because
+    a confirmation is a new decision about the dates and a repeat is preferred to a miss.
+  - The payout sweep job runs the recheck whatever the sweep's outcome, before the job fails; a
+    failure of the recheck itself is logged by class and code and does not hide the sweep's (L2).
+  - The 0112 guard, redefined in 0121, sets a payout match's `matched_at` to the clock after the
+    payout and zone locks. The order of `matched_at` and the failure's `received_at` is then the
+    order of the commits, and direct SQL cannot backdate a payout match (L3, N2). Nothing else
+    sends `matched_at` for a bank match (searched: code and tests).
+  - The recheck test uses nights relative to the real clock and covers: none inside 20 h, again
+    without an issue, silent after an issue about this match, raised for a new match and after a
+    later confirmation (L4; mutations of the issue clause and of the confirmation part are red).
+  - Corrects DL-1804 and ADR-0148 decision 2: the previewed-zone check refuses a replay while the
+    zone differs from the preview; a replay after the zone is set back to the previewed one is
+    applied as a change, with a fresh step-up, audited and with its effects raised (N1).
+  - The late-match advice comes in the order a person decides: is the line this payout? keep the
+    match and ignore the issue with a note; if not and a completed reconciliation covers it, the
+    failure entry already cancelled the payout, so only a missing deposit entry is recorded in an
+    open period and nothing else is posted; otherwise unmatch (a locked period reopened first). The
+    heading reads "on or after its failure date" so it fits a same-day line (bank re-review 2 R2).
+    The connector message keeps the advice whole within 1,000 characters; long names shorten the
+    facts before it (N3, R1; longest case tested). This corrects the advice of DL-1805.
+  - ZONE_CHANGED has plain words asking for the new preview (R3); the page notice lines up at 1440
+    (R4). T-0514 gains the count of locked matches in the preview; "a completed reconciliation
+    cannot be reopened" is a known limit in the release conditions, not a release condition.
+- Why: T-0500 security re-review 2 (PASS, 4 Low, 4 Info) and bank re-review 2 (PASS, 4 minor).
+- Alternatives: compare `statement_timezone_confirmed_at` in the stale-change check (rejected for
+  now: the zone check meets the risk; the replay needs a session and step-up and is audited);
+  silence the recheck with any issue of the match only, ignoring confirmations (rejected: a direct
+  SQL change away and back would stay hidden).
+- Tests: statement-timezone.db (re-review 2 describe), stripe-payout-sweep.db (failed sweep still
+  rechecks), payout-late-match.test (advice, longest case), web sync and settings logic, e2e
+  settings-bank-timezone (changed meanwhile), bank-zone-notice (aligned), sync-issues-payout-late-match.
+- ADR: ADR-0148 decisions 2 and 4, limits · Status: accepted
+
 ### DL-1793 — The invoice approval test names the status message it checks
 - **Date:** 2026-12-25 · **By:** claude (lead) · **Task:** T-0132, T-0487
 - **Decision:** `invoice-approve.spec.ts` finds the "Approved and posted as INV-000123" status by its
@@ -9186,6 +9319,88 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   rewritten (directive 6).
 - **Consequence:** any other finding still fails the scan. Test values shaped like keys are built at run
   time. A pull request starts a second set of checks; the lead waits for those too before merging.
+
+### DL-1739 — T-0464 (RQ-0257): what was lodged is recorded as append-only lodgement statements that supersede the stored snapshot
+- Date: 2026-12-24 · By: claude · Task: T-0464 · Category: accounting
+- Decision: a lodged BAS gets versioned records: the 0116 snapshot is version 0; `entered`, `revision` and `correction` statements are new versions with a reason, the labels as lodged and the decreases claimed (migration `ar_bas_lodgement_statement`, insert-only, RLS ENABLE and FORCE, immutable even for the table owner). The latest version is the effective record, read through security_invoker views. A correction may give the true lodgement day; a revision needs its day. ADR-0140 A10 R18 and R19.
+- Why: the T-0464 release conditions (M4 revision, M3 mistyped day and wrong tick, S3 entered claim, re-review 2 late record): the snapshot was immutable and a second lodgement of the period is refused, so nothing could correct the stored claims and GST was overpaid or claimed twice. The ATO keeps the first lodged BAS and treats a revision as a new version of the period (RQ-0257 F1); Xero cannot record an outside revision and QuickBooks overwrites the first figures (F2), which loses what was first lodged, so LedgerForce keeps both.
+- Alternatives: UPDATE the snapshot (refused: posted records are immutable, directive 6); a second lodgement row (refused: ALREADY_LODGED and the one-claim rule would see two records); a free-text note only (does not change carry-forward).
+- ADR: ADR-0140 A10 · Status: accepted
+
+### DL-1740 — T-0464 (RQ-0257): carry-forward, notes held and the stored-claim warning read the effective record; same permission as recording
+- Date: 2026-12-24 · By: claude · Task: T-0464 · Category: accounting
+- Decision: carry-forward (R10), notes held on the lodgement day, the one-claim rule (checked at commit) and the late-record checks read the effective record. STORED_CLAIM_AFTER_LODGEMENT_DAY replays only effective records stored at lodgement, so an entered, revised or corrected record settles it; until then it shows on every later BAS not yet lodged. Recording a statement needs `tax.bas.prepare`, as recording the lodgement does; no new permission and no security ADR. ADR-0140 A10 R19 to R21.
+- Why: re-review 5 check 2 of T-0457 (the warning stopped after the next BAS was recorded) and T-0488 review 1 item 5; RQ-0257 F4 (who may record a lodgement does not change).
+- Alternatives: a new permission `tax.bas.restate` (rejected: the same person records the lodgement and knows what was lodged; a new permission would need a security ADR for no gain); keeping the warning on the next BAS only (rejected by re-review 5).
+- ADR: ADR-0140 A10 · Status: accepted
+
+### DL-1741 — T-0464: the model test covers confirmations, entered records and revisions, and asserts warned decreases on every later BAS
+- Date: 2026-12-24 · By: claude · Task: T-0464 · Category: testing
+- Decision: `bas-history.model.prop.db.test.ts` gains steps `confirmed` (recorded without a snapshot and confirmed at once), `enter` (the preparer enters the lodged claims where the record differs) and `revise` (revised with the ATO to claim nothing, a partial set of its decreases or a noted decrease of its days it missed, with 1B changed to match, recorded as a revision); records and statements are moved to their simulated moments (test database only, helpers `lodgeConfirmedAt`, `restateAt`). The `acknowledged` skip is removed: since the warning stays on every later BAS (A10 R20), a decrease already warned is asserted again. A warned-again family (a BAS stored as carrying a decrease its lodged form did not, then September lodged while warning and October and November prepared after) makes that case common; the run asserts that entered records, revisions and confirmations are reached and that the warned-again case occurs at least once per ten histories. The statement form names decreases as the warnings do (candidates carry `adjustmentNoteNo` and `sharesReferenceAndDate`, DL-1755).
+- Why: the coordinator's T-0464 assignment (extend the model with entered records, revisions and confirmations); the skip was only right while the warning showed on the next BAS alone.
+- Alternatives: fixed histories only (rejected: the model finds orders nobody imagined).
+- ADR: ADR-0140 A10 · Status: accepted
+
+### DL-1783 — T-0464 review 1: statements record what was really lodged; a double claim is recorded and warned, a claim in another BAS is believed
+- Date: 2026-12-25 · By: claude · Task: T-0464 · Category: accounting
+- Decision: ADR-0140 A11 R19a and R19b (supersede A10 R19's one-claim rule and the ALREADY_CLAIMED consequence). A statement (entered, revision, correction) may claim a decrease another BAS's record claims; the one-claim trigger of migration `ar_bas_lodgement_statement` binds only the recording kinds. DECREASE_CLAIMED_TWICE warns on both BASs (claimed twice, GST under-paid by the amount; revise one with the ATO or correct it where the ATO allows). A decrease of a period that another BAS's effective record claims is left out of that period's preparation (CLAIMED_IN_ANOTHER_BAS, naming the BAS) and recorded as excluded; every single-claimer query takes the first lodged claimer (no SQL 21000). The preparer confirmation keeps ALREADY_CLAIMED, with advice to enter a statement when both BASs claimed it.
+- Why: accounting review 1 B2 and M4 and the coordinator's rule: the record says what was really lodged, even when wrong, and LedgerForce warns until the error is dealt with; refusing a true statement or advising "record what that BAS claimed first" invited a false record. RQ-0257 F1 (an error is corrected once) is kept as a warning, not a refusal, for statements.
+- Alternatives: refuse the later BAS's statement (rejected: it may be what was lodged); keep both claims silently (rejected: GST under-paid unseen).
+- ADR: ADR-0140 A11 · Status: accepted
+
+### DL-1784 — T-0464 review 1: labels as presented on the BAS, only those given, checked and shown; revisions confirmed as lodged with the ATO; the e2e goes through the real API
+- Date: 2026-12-25 · By: claude · Task: T-0464 · Category: accounting
+- Decision: ADR-0140 A11 R23 and R24. Statements store labels as presented (the page's 14 labels with G7 and G18; dollars or dollars and cents; never negative; `label_form = presented`), only those given; no 0.00 fill and never LedgerForce's prepared figures as "lodged". Each version's labels are returned (`history[].presented_labels`), shown in the versions table (also to auditors) and put in the audit entry; 1A or 1B a dollar or more off LedgerForce's figures for the record's claims warns (STATEMENT_LABELS_DIFFER). A revision needs `lodged_with_ato: true` and may carry an ATO reference; the form says LedgerForce sends nothing to the ATO. A correction keeps the revision day and cannot lodge after it; revisions recorded out of revision order warn. The faked Playwright spec missed B1 because `page.route` answered 201 for any body: `tests/e2e/web/bas-lodged-statement-real-api.spec.ts` now drives the page against the real API (`apps/api/e2e/real-api-server.ts`: the SWC build, a migrated throw-away PostgreSQL, the page's origin as the API's public origin for the CSRF guard); `page.route` only forwards. A one-line mutation (labels back to the 12 raw ones) turns it red (422).
+- Why: accounting review 1 B1, M5, M6, minors 1, 2, 3, 4, 7; coordinator: "the e2e test goes through the real API".
+- Alternatives: drop G7/G18 from the form (rejected by the review: stored raw figures are not what a BAS shows); a fake that validates bodies (rejected: it would drift from the API).
+- ADR: ADR-0140 A11 · Status: accepted
+- Superseded in part: label check and label carry-over superseded by DL-1807 and DL-1808 (ADR-0140 A13).
+
+### DL-1785 — T-0464 review 1: only an explicit answer settles a warning; the order check uses the first claim; model extended
+- Date: 2026-12-25 · By: claude · Task: T-0464 · Category: accounting
+- Decision: ADR-0140 A11 R20a (supersedes A10 R20). Statement decrease rows carry `checked` (the preparer answered for the decrease; the form has an "I checked this against the BAS" box per decrease, ticked automatically when the claim tick is changed); a warning about a decrease is settled only by a checked row or a preparer confirmation of the BAS concerned, with the treatment its effective record still has. STORED_CLAIM_AFTER_LODGEMENT_DAY covers every lodgement whose record was stored at lodgement and drops answered decreases. The attribution's order check compares with the time the claiming BAS first stored the claim. Messages say how a record was made ("entered as lodged", "recorded as revised", "corrected", "confirmed by the preparer") instead of calling every statement "confirmed". The model gains `checked` answers, statements that record double claims and claims of an earlier unrecorded period (family statementTruthHistory), and the invariant that a decrease stored by two recorded BASs warns DECREASE_CLAIMED_TWICE on both; the run asserts both cases occur. The ATO's later-BAS correction limits stay out of the product (R25) and are listed in RQ-0257 as open questions for the registered agent. Minor 5 (a debit error added back on a later BAS) is documented in A11, not built.
+- Why: accounting review 1 M1, M2, M3, minor 6, minor 8 and the coordinator's decisions.
+- Alternatives: any statement settles (rejected: M3, a typo correction cleared a real warning); a per-decrease answer radio group with three states (rejected for now: two ticks are enough and keyboard-friendly).
+- ADR: ADR-0140 A11 · Status: accepted
+- Superseded in part: minor 5 part superseded by DL-1807 (ADR-0140 A13 R26).
+
+### DL-1807 — T-0464 re-review 2: GST compared as 1A less 1B with both remedies; a later BAS's correction of an earlier BAS is recorded with it; one table for T-0464 and T-0465
+- Date: 2026-12-27 · By: claude · Task: T-0464 · Category: accounting
+- Decision: ADR-0140 A13 R23a and R26 (supersede the label check of DL-1784 and the minor 5 part of DL-1785). STATEMENT_LABELS_DIFFER compares 1A less 1B (a label not entered is nil) with LedgerForce's figures plus the record's included corrections; the text gives the amount, over-paid or under-paid, "If the BAS as lodged was wrong" (report it less or more on a later BAS and record it there, or revise) and "If LedgerForce's figures are wrong" (correct this record), and that G and W labels are not compared. Statements take `corrections` (`double_claim` paid back with its GST; `labels`, signed) stored in `app.bas_lodgement_included_correction` (migration `ar_bas_lodgement_statement`, 0122 after the merge with the working branch, 0123 after T-0499 took 0122; unmerged, edited in place: FK to the statement, which declares `correction_count`; guard and deferred completeness as for label rows; immutable; RLS ENABLE+FORCE; cross-tenant suite); later label corrections settle the earlier BAS's difference; paybacks settle a double claim on both BASs. The same table carries T-0465's `entry:`/`allocation:` items (amount NULL), so T-0465 uses one mechanism instead of its own `bas_lodgement_included_change`. A property test (`bas-advice.prop.db.test.ts`) follows every advice text with an amount and asserts its warning ends. API `corrections`, `correction_sources`; form fieldset; real-API e2e.
+- Why: accounting re-review 2 R1, R2, m3 and the coordinator: "compare 1A less 1B", "a person states that a later BAS paid the double claim back", "do not make two mechanisms for one idea".
+- Alternatives: compare each label with a 1B allowance (rejected: still accuses a correct BAS); a separate paid-back table (rejected: T-0465 needs the same idea); an xmin-bound guard (rejected: the cross-tenant positive control cannot insert, and it differed from the statement-row pattern).
+- ADR: ADR-0140 A13 · Status: accepted
+
+### DL-1808 — T-0464 re-review 2: one claimer check before any "add"; revisions settle by their remedy; answers and labels across versions; later BASs told
+- Date: 2026-12-27 · By: claude · Task: T-0464 · Category: accounting
+- Decision: ADR-0140 A13 R27, R24a, R28, R29 (supersede DL-1784's revision-order check and the carry-over of labels in DL-1784). `claimersOf` (effective records, first lodged first) is asked before the stored-claim "add … to 1B" text and gives the claimers for the "may be claimed twice" text: a decrease another record claims is never to be added; DECREASE_CLAIMED_TWICE names each claimer ("If the BAS for … did not claim it, correct its record") and offers paying back on a later BAS. REVISIONS_OUT_OF_ORDER looks only at the effective version against earlier recorded revisions and ends with `latest_confirmed` (new statement column, revision only). A correction without `checked`/`corrections` keeps the corrected version's; only a correction keeps labels when none are given. A BAS not yet lodged after all claimers of an open double claim shows it; a BAS not yet lodged that would carry a decrease a later BAS's record claims says so (CLAIMED_IN_ANOTHER_BAS), unless a stored-claim warning there questions that claim. Answered, not built: a label difference is not repeated on later BASs. Reason (corrected after re-review 3): the preparer sees the difference when entering the labels, and it stays on that BAS until it is corrected; it is listed in the release notes as a known limit (page cost was not the reason). m6 (0121 shared with T-0499) is renumbered by the coordinator at merge.
+- Why: accounting re-review 2 R3, R4, m1, m2, m4, m5, m6.
+- Alternatives: suppress "add" only on the BAS that claimed it (rejected: R3 showed October repeating it); keep the pairwise revision check (rejected: R4, it outlives its remedy).
+- ADR: ADR-0140 A13 · Status: accepted · Superseded in part by DL-1836 (R24a's trigger; R26's payback rule)
+
+### DL-1836 — T-0464 re-review 3: one claim count per decrease; an empty 1A or 1B is not known; a correction keeps a revision's answer
+- Date: 2026-12-27 · By: claude · Task: T-0464 · Category: accounting
+- Decision: ADR-0140 A13 R30, R30c, R23b, R24b (supersede in part DL-1807's nil label and DL-1808's revision trigger and payback rule). One function, `claimCountsOf`, counts for every decrease the claims less the paybacks over all effective lodged BAS records, ordered by lodgement day. Two or more is DECREASE_CLAIMED_TWICE (its paybacks now come from this count); below one after a payback is DECREASE_CLAIM_COUNT with the count, the BASs, the GST over-paid and both remedies; nought with no payback stays with the carry and attribution rules. Not refused (it may be what was lodged); the form offers only open double claims. A label correction of a BAS without entered 1A and 1B warns (LABEL_CORRECTION_UNCHECKED). With one of 1A and 1B empty the check says which is missing and states no payment (STATEMENT_LABELS_INCOMPLETE); a nil is typed 0. REVISIONS_OUT_OF_ORDER judges the version a correction keeps, so only a new revision answers it. Minors: the form sends `checked` only when an answer changed (m1); the waiting list names the first lodged claimer (m2); negatives read -$75.01 (m3); m4 answered (release notes, reason as corrected in DL-1808); m5 three conditions go to T-0465; m6 DL-1807 names its migration (0122, now 0123). Mutations filed for merge checks 2, 3 and 6 (check 6 gained a case with the earlier period not recorded, as the first mutation stayed green).
+- Why: accounting re-review 3 S1 to S3 and the coordinator: "do not add one warning per case. Add one rule that covers them all".
+- Alternatives: refuse a payback that brings the count below one (rejected: the reviewer, it may be what was lodged); one warning per case (rejected by the coordinator); a nil default for an empty label (rejected: S3, it states a payment that may not be wrong).
+- ADR: ADR-0140 A13 · Status: accepted · Corrected in part by DL-1840 (R30's remedy text, R24b's answer)
+
+### DL-1840 — T-0464 re-review 4: the claim count states the facts and only the next step; the true total needs the note
+- Date: 2026-12-28 · By: claude · Task: T-0464 · Category: accounting
+- Decision: ADR-0140 A13 R30d corrects DL-1836's remedy text. One rule for both claim count warnings: the text states the fact (how often the decrease is claimed and paid back, in words, each lodged BAS named once with "twice" when it appears twice, and the GST over- or under-paid in all) and then only the NEXT step; after that step the count is taken again. "In all" compares the records (GST x count) with the true total from the documents: the decrease's GST once when its adjustment note is held, nothing before (ADR-0140 R6, GST Act s 29-20(3)). Next step below one: no note held, "get the adjustment note first", and the decrease is on the waiting list (also when its records claimed it); note held, "claim $X on the next BAS you lodge" with X its GST once, or, on an open BAS that already carries it, "this BAS already claims it: lodge it"; "then check here again" while more than one step remains; a payback not on the BAS as lodged is taken out of its record. Above one: pay one claim back (or revise one BAS); without a note, get it as well. Minors: u1 three claims say "claimed 3 times" and the full amount; u2 every warning code has a heading on the page (a test reads the page's list), and the claim count warnings label their periods as lodged BASs in the count, not periods without a record; u3 the statement form is offered every payback the record holds and shows a held payback even when it is not offered, so it never sends what it does not show; u4 an entered statement does not end REVISIONS_OUT_OF_ORDER, only a new revision (or its confirmation) does; u5 wording; u6 the release-conditions row.
+- Why: accounting re-review 4 T1 (a count of -1 advised twice the GST, over-claiming) and T2 (advice to claim with no note held), and the coordinator: "the warning states the fact ... and then only the NEXT step, never the whole route; after that step the count is taken again."
+- Proof: a property follows only the open BAS's next step until no warning is left, on accruals and cash, with and without the note, from random histories and five fixed ones that take every step; it ends at count one with the lodged total equal to the true total to the cent, and every amount named is the GST once. Six one-line mutations turn the tests red (`.agent/evidence/T-0464/review4-mutations.txt`).
+- Alternatives: state the whole route (rejected by the coordinator: a route followed literally gave T1); change the carry rule so the next BAS always carries a decrease counted below one (not done here: a change to the carry rule is wider than this text; the text names the hand claim and says when the open BAS carries it).
+- ADR: ADR-0140 A13 · Status: accepted
+
+### DL-1847 — T-0464 re-review 5: one carry rule for both texts; a lodged BAS never says to claim what the next BAS carries; the note that never comes
+- Date: 2026-12-28 · By: claude · Task: T-0464 · Category: accounting
+- Decision: ADR-0140 A13 R30e. v1: one function, `carryOf`, says whether LedgerForce carries a decrease in by itself once its note is held (no effective lodged record claims it) or it is claimed by hand (a record still claims it, as after a claim and a payback). The waiting list (`carry` on each row, API `carry`) and the claim count warnings read it: a row claimed by hand says "Get the note. Then check the claim count here: LedgerForce does not carry this one in by itself." v2: on a lodged BAS, a decrease no record claims with its note held says "Next step: the next BAS you lodge already carries it in: lodge it as prepared"; the open BAS that carries it still says "this BAS already claims it: lodge it"; neither says to claim it. v3: with no note held and a count of one, the lodged BASs say to get the note and add "If you cannot get the note, pay back the last claim too: pay back $X (one claim) on the next BAS you lodge where the ATO allows ... or revise the BAS that claims it": a DECREASE_CLAIM_COUNT warning on each lodged BAS in the count after a payback, and the attribution warning of a single claim made before any note was held, never paid back. The statement form offers that claim for payback (a claim no other record pays back, count one, no note held today). The rule (counts, carry, true total) is unchanged.
+- Why: accounting re-review 5 (PASS) v1 to v3: the waiting list promised a carry that does not happen; a lodged BAS said to claim what the next BAS already carries (150.02 if taken as an extra claim); with no note the text stopped at count one, still 75.01 under-paid, and the form did not offer the last claim. Coordinator: "One shared function decides 'carried automatically or by hand' for both texts"; "the property test also follows the texts of lodged BASs and the note that never comes".
+- Proof: five RED tests (`bas-claim-count-review5.db.test.ts`, `.agent/evidence/T-0464/review5-red.txt`); the property now also checks each lodged BAS's next step against the open BAS's, the waiting list's carry when the note arrives, and a note that never comes (ends at count nought with the lodged total equal to the true total, nothing); against the pre-fix code it fails on v2 and v3 (`review5-property-red.txt`). Playwright on the real API: December's waiting row says to claim by hand (`review5-v1-playwright-red.txt` with the pre-fix page).
+- Limits: a count below nought with no note held still says "get the adjustment note first" (a payback of a claim never made is not handled by a note that never comes); the open BAS shows no warning at count one with no note (the lodged BASs do).
+- Alternatives: carry a decrease counted below one even while a record claims it (a change of the carry rule, wider than these texts); a warning on the open BAS too at count one (not asked; the lodged BASs carry it).
+- ADR: ADR-0140 A13 · Status: accepted (gate 1 accounting, delegated, DL-0263)
 
 ### DL-1811 — The security contract test accepts the one exception of DL-1797 (owner approved)
 - **Date:** 2026-12-25 · **By:** product owner (approval in the session), claude (lead) · **Task:** T-0501
@@ -9274,6 +9489,320 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - Tested by following the text literally: each kind is claimed exactly once.
   - Other internal numbers in user-facing error and warning texts (about a dozen, in several modules) are listed in the T-0460 card for a card of their own.
   - Goldens: none change.
+
+### DL-1825 — ADR-0148 accepted (T-0500)
+- **Date:** 2026-12-27 · **By:** claude (lead, DL-0691) · **Task:** T-0500
+- **Decision:** ADR-0148 (a bank account's statement time zone is a setting a person confirms) is
+  Accepted. Its migration keeps number 0121; the unmerged T-0499, T-0464 and T-0465 migrations take the
+  next numbers when they merge.
+- **Why:** the independent security and bank reviews failed once and passed on re-review; their
+  remaining Low findings are fixed and were read by the lead.
+- **Limits:** see the ADR (a zone confirmation raises an ignored late match once more; a completed
+  reconciliation cannot be reopened, T-0514).
+
+### DL-1819 — T-0516 plan and scope: company creation here, Salesforce in T-0518 to T-0520
+- **Date:** 2026-12-27 · **By:** claude · **Task:** T-0516 · **Category:** process
+- **Decision:** T-0516 builds parts 1 to 6 of RQ-0270's plan, each merged green:
+  1. docs;
+  2. company-limit migration;
+  3. `createFirstCompany` and `POST /companies`;
+  4. web form and empty states;
+  5. T-0507 AC-3 test;
+  6. a green end-to-end test from an empty database.
+
+  Connecting Salesforce and running its inbound path are release-condition cards T-0518 to T-0520.
+  Not registered for GST (T-0521) and manual customers, products and invoices (T-0522) are known
+  limits.
+- **Why:** the coordinator accepted the plan with changes (DL-1827). No red test is merged.
+- **ADR:** ADR-0150 · **Status:** accepted
+
+### DL-1820 — The first company: what is seeded, who may create it, and the questions
+- **Date:** 2026-12-27 · **By:** claude · **Task:** T-0516 · **Category:** security
+- **Decision:** ADR-0150 decisions 1 to 4, 6, 7 and 8, in summary:
+  - one transaction as lf_app;
+  - Owner-only `settings.company.create` with step-up;
+  - the replay record is `app.company_creation`;
+  - entry series come from `SOURCE_TYPES`, document series from the modules' constants, and both
+    are re-ensured by setup on every start;
+  - the first BAS period is chosen, defaults to the current one, and starts the first tax-settings
+    row;
+  - the wording of the GST basis follows DL-1809.
+
+  The invoice and credit-note series are seeded with INV- and CN-, and the Owner can still change
+  prefix and digits in step 8 until the first number is issued.
+- **Why:** RQ-0270 G1, G2, G4 and G5, and the coordinator's changes 2 to 6.
+- **Alternatives:** leave the invoice series to step 8 unseeded (rejected: it is changeable anyway,
+  and seeding means a first invoice cannot fail on a missing series).
+- **ADR:** ADR-0150 · **Status:** accepted 2026-12-28 (security review PASS with fixes read by the lead, DL-1845; accounting re-review 3 PASS, DL-1849; delegation DL-0691)
+
+### DL-1821 — One company per tenant: advisory lock plus a database trigger reading a limit table
+- **Date:** 2026-12-27 · **By:** claude · **Task:** T-0516 · **Category:** security
+- **Decision:**
+  - `app.tenant_company_limit (tenant_id, max_companies)`: RLS on, lf_app SELECT only. A missing row
+    means 1.
+  - A trigger on `app.company` takes `pg_advisory_xact_lock` on the tenant and counts the active
+    companies.
+  - Fixtures that need two companies raise the limit as admin.
+- **Why:** a column on `app.tenant` would be writable by lf_app, and a unique index would have to be
+  dropped in Phase 2.
+- **ADR:** ADR-0150 decision 5 · **Status:** proposed (security review)
+
+### DL-1822 — T-0516 end-to-end test covers what works without Salesforce
+- **Date:** 2026-12-27 · **By:** claude · **Task:** T-0516 · **Category:** testing
+- **Decision:** The api-db test runs on an empty database with no direct insert. It uses:
+  - the real setup;
+  - `POST /companies`;
+  - a bank account;
+  - billing settings;
+  - a manual journal posted and approved through the API;
+  - a statement line matched to it;
+  - a BAS prepared and recorded (nil at first; since accounting review 1 m7 with figures, see the
+    second amendment);
+  - a check that the trial balance is zero.
+
+  The only stand-in is the signed-in session, as in every api-db test. T-0518 to T-0520 extend it
+  with Salesforce, an invoice and a receipt.
+- **Why:** coordinator change 1 (no red test merged).
+- **Status:** accepted
+- **Amendment (build, part 6, 2026-12-27):** as built in
+  `apps/api/src/e2e/first-company.e2e.db.test.ts`:
+  - No stand-in session: the Owner signs in for the first time through a real OpenID Provider
+    (`oidc-provider`, as auth/oidc.db.test.ts), which completes the invitation setup made.
+  - `runSetup` is imported from `apps/worker/src/setup/setup.ts` by a relative path (test only;
+    apps/api does not depend on the worker package). Chosen over a new workspace dependency.
+  - A statement line can be matched only to a customer receipt, a supplier payment batch or a
+    Stripe payout (packages/modules/bank/src/matching.ts), or turned into a transaction; there is
+    no route that matches a line to a manual journal already posted. So the test turns the fee
+    line into a matched transaction and asserts that the deposit of the posted journal stays
+    unmatched. Reported to the coordinator as a gap needing its own card.
+  - "Trial balance zero" is checked as debits equal credits (net balances, 1,000.00 each side).
+- **Amendment 2 (T-0516 accounting review 1 m7, re-review 2, 2026-12-28, DL-1844, DL-1849):** the
+  BAS is no longer nil. The test posts GST journals with the code id from `GET /setup/tax` and checks
+  G1 1,100, 1A 100, G11 220 and 1B 20, the same labels in the recorded snapshot, and the reviewer's
+  account balances. Last month is added as the first period through `PUT /setup/tax`, which now needs
+  `confirm_earlier_start: true` (refused 422 first, as asserted).
+
+### DL-1827 — Plan for T-0516 accepted; connecting and running Salesforce inbound are release conditions
+- **Date:** 2026-12-27 · **By:** claude (lead, DL-0691) · **Task:** T-0516, T-0518 to T-0522 · **Research:** RQ-0270
+- **Decision:**
+  1. T-0516 makes the first company in one transaction, with everything a posting needs (chart, tax
+     codes and settings, posting profiles, all number series, financial year). Owner only, step-up, one
+     company per tenant, kept by the database.
+  2. T-0518 (connect Salesforce), T-0519 (the worker runs the inbound path) and T-0520 (screens and the
+     whole journey tested) are new release conditions.
+  3. T-0521 (not registered for GST) and T-0522 (manual customers, products, invoices) are known limits.
+  4. No red test is merged: the T-0516 end-to-end test covers what works at that point and grows with
+     T-0518 to T-0520.
+- **Why:** no route creates a company, loads the chart or creates the journal number series, no route
+  connects Salesforce, and `apps/worker/src/main.ts` starts only the write-back. Checked by the lead in
+  the code. Salesforce is the designed source of customers and deals, so connecting it comes before
+  manual entry.
+
+### DL-1838 — The web image's nginx base comes from ghcr.io, same digest
+- **Date:** 2026-12-27 · **By:** claude (lead) · **Task:** — · **ADR:** ADR-0043
+- **Decision:** `infra/docker/Dockerfile` takes nginx-unprivileged 1.30.7-alpine from
+  `ghcr.io/nginx/nginx-unprivileged` instead of `public.ecr.aws/nginx/nginx-unprivileged`, pinned to the
+  same digest (sha256:0c53a1f2...). Replaces the registry named in DL-1240.
+- **Why:** public ECR answered 429 (too many requests) to GitHub's runners on 2026-12-25 and three times
+  on 2026-12-27, failing the image, DAST and install jobs for no reason in the code.
+- **Checked:** the manifest from ghcr.io hashes to that digest, and its tag 1.30.7-alpine points to it. A
+  pinned digest cannot give another image. The build itself runs on GitHub (no Docker here).
+- **Alternatives:** retry in the jobs (a workflow change, owner's); Docker Hub (pull limits).
+
+### DL-1841 — The full check runs the unit and db tests once, not twice (T-0523)
+- Date: 2026-12-28 · By: claude · Task: T-0523 · Category: process
+- Decision: a full `verify.sh` runs the `unit` and `db` projects once, together, with coverage. A failed `*.db.test.*` file fails gate 2b, any other failed file gate 2a, a failure outside a test file both. The other projects of `pnpm test` and `pnpm test:db` run as before in their own gate. `--quick`, or a tree without the scripts or the coverage tooling, keeps the separate runs. No workflow changes.
+- Why: gate 2c repeated both projects on one worker. The job took 31 to 44 of its 45 minutes and was cut off once. Measured on GitHub on the same product code: 43 min 39 s before (run 52165849286, fffc55f1), 25 min 42 s after (b1f9d5c1).
+- Alternatives: only more workers for the second run (saves less, still repeats every test); shards in a CI matrix, or skipping what other CI jobs already ran (both change the workflow, which is the owner's; not needed now).
+- ADR: none (process, ADR-0047) · Status: accepted
+
+### DL-1842 — Coverage is measured on four workers and keeps its measure name (T-0523)
+- Date: 2026-12-28 · By: claude · Task: T-0523 · Category: process
+- Decision: supersedes the one-worker part of DL-0410. The measure stays `unit+db` and main's baseline (93.65 %) stays valid. The worker count is pinned to 4 in `verify.sh`, whatever the caller exports.
+- Why: DL-0410 pinned one worker so that the number repeats, not because more would be wrong. On GitHub the same product code gave 94.93 % on one worker and 94.90 % on four. That 0.03 point comes from lines that depend on timing, and the margin over the baseline is 1.25 points. One pair of runs, so the size of the jitter is an estimate: if the gate ever fails by less than 0.1 point, run it again before looking for lost tests.
+- Alternatives: a new measure name with a re-recorded baseline (the gate would be PENDING until then, for a difference of 0.03).
+- ADR: none · Status: accepted
+
+### DL-1786 — T-0499: refuse a change of GST basis once it could make a BAS wrong; the transition becomes T-0509
+- Date: 2026-12-25 · By: claude · Task: T-0499 · Category: accounting
+- Decision:
+  - A change of GST basis is refused once the company has a posted coded line, a posted payment or refund (a deposit counts without a tax code), a single-supply contract or a recorded BAS, whatever their dates. Enforced in `setTaxSettings` under the BAS recording fence (EXCLUSIVE) and in the database (migration `tax_basis_change_guard`, deferred trigger).
+  - Exception: a basis chosen wrongly at set-up is corrected for the whole history, from the first settings date, while no BAS is recorded, no contract exists and no line is coded GST-ADJ.
+  - A company whose settings already contain a change cannot record a BAS for a period ending on or after it.
+  - Messages in plain words, no promise of a date; release notes text in RQ-0264 Finding 7.
+  - The B1 safeguard is kept, not merged, on `feat/T-0509-basis-change-transition` as the start of T-0509, with the four blocker cases and M1 to M7 as its acceptance criteria. T-0509 is not a release condition; the refusal is.
+  - Supersedes DL-1762 and DL-1763 (the B1 list-and-acknowledge decisions; recorded on the B1 branch, not merged here).
+- Why: the B1 accounting review (FAIL: BASs wrong while the list is empty, wrong instructions in four cases). Comparable systems (RQ-0264 S10, S11, S13, search extracts) leave the transition to the user or an explicit return adjustment; none converts automatically. A refusal never gives a silently wrong BAS.
+- Alternatives: fix the B1 list (rejected for this release: every case needs the transition rule, which is not sourced); warn only (rejected: the review showed warnings missing).
+- ADR: none (ADR-0146 stays to be written for T-0509) · Status: accepted (coordinator instruction; accounting review pending)
+
+### DL-1787 — T-0499 implementation choices
+- Date: 2026-12-25 · By: claude · Task: T-0499 · Category: technical
+- Decision:
+  - The database trigger cannot take the BAS recording fence: its key is built only in `packages/db/src/bas-recording-fence.ts` and a test forbids it elsewhere (DL-1769). The module takes the fence; the trigger is deferred, so a direct write is judged at commit against what is committed then (a posting that commits first makes it fail). A direct write committing before a posting in flight commits is not caught; no product path writes `tax_settings` except `setTaxSettings`.
+  - History includes posted entries of the cash types of the BAS query (`CASH_SETTLEMENT_SOURCE_TYPES`), copied into the SQL function; a test compares the lists.
+  - The set-up correction is detected in the module (different basis saved on the first row's date) and updates every row in the same transaction; the deferred trigger judges the result.
+  - New refusal codes on existing endpoints: `PUT /setup/tax` 422 `BASIS_CHANGE_REFUSED`; `POST /tax/bas/lodgements` 409 `BASIS_CHANGED`. Additive; no new endpoint or field.
+  - Migration committed as 0121 (next free number on the working branch 020e08db); referred to by name in prose so a renumber at merge changes nothing else.
+- Why: coordinator instructions (lock only through `closeBasRecordingFence`; refer to the migration by name), DL-1769.
+- ADR: none · Status: accepted
+
+### DL-1809 — T-0499: one GST basis per company over its whole settings history (supersedes DL-1786)
+- Date: 2026-12-27 · By: claude · Task: T-0499 · Category: accounting
+- Decision (coordinator decision after T-0499 accounting review 2, FAIL: B1, B2, M1, M2, m1, m2):
+  - In the first release a company has ONE GST basis over its whole settings history. This replaces DL-1786's "refuse a change once there is history". "A change" means any difference in the basis in force on any day.
+  - B1: any save that would leave two different bases among the company's rows is refused (`BASIS_CHANGE_REFUSED`, API 422), with or without documents, in `setTaxSettings` and in the database at commit (deferred trigger). Frequency and credit-note rows on the same basis stay allowed.
+  - B2 follows: adding, editing or re-dating rows cannot create two bases; moving a row on one basis changes no basis and is allowed.
+  - Set-up correction (another basis saved from the first settings date changes every row): allowed while there is no recorded BAS, no single-supply contract and no line coded GST-ADJ (lines dated before the first row count).
+  - Older data (settings that already hold two bases, written before this rule): preparing (`BASIS_CHANGED`, new preparation code, API 422) and recording (409, as before) a BAS for a period that ends on or after the first change is refused, with the reason; earlier periods work as before. Any save that keeps two bases is refused, a frequency change included.
+  - M1: undoing is allowed when the result is one basis and every recorded BAS, contract and GST-ADJ line on the days that change was made on that basis (a recorded BAS overlapping them, a GST-ADJ line dated in them, or a contract whose stored basis differs, refuses it); otherwise 422 in plain words, never a 500. Periods from the old change on then prepare and record on the remaining basis (tested: the October document after the undo is in October's accruals BAS).
+  - M2: the messages, the settings note and RQ-0264 Finding 8 say what a company on the wrong basis can do, each step possible today: do not record further BASs in LedgerForce; prepare them with a registered tax or BAS agent, who can work from the documents and the general ledger detail report (`GET /reports/gl/detail`). "Set the company up again" is not offered: LedgerForce has no way yet to create a company (no product path inserts `app.company`; checked 2026-12-27), so the text does not promise it.
+  - m1: every refusal names the three locks, including a line coded GST-ADJ (a bad-debt write-off or an ATO adjustment of a credit note).
+  - m2: migration number 0121 is shared with T-0464; the coordinator renumbers at merge; prose refers to it by name only.
+  - The T-0475 note is corrected: the basis-change notice is needed only for older data.
+- Why: accounting review 2 showed that counting changes let a change be scheduled before the first document and moved over a recorded BAS (GST over-reported by 100.00 in the reviewer's case), and that undoing a change failed with a 500. One basis removes both and is simple to state.
+- Alternatives: refuse only changes over history (DL-1786; the review's B1 and B2); a blocking notice on preparation only (rejected: the save itself must not create the state).
+- ADR: none (DL-1787 covers the codes) · Status: accepted (coordinator decision; delegated accounting gate, DL-0263; accounting re-review pending)
+
+### DL-1810 — T-0499: how existing tests that set two GST bases were changed
+- Date: 2026-12-27 · By: claude · Task: T-0499 · Category: technical
+- Decision: a test-only helper `seedOlderTaxSettings` (`packages/db/src/testing/older-tax-settings.ts`) writes settings with two bases as superuser with `session_replication_role = replica` (as the cross-tenant harness seeds companion rows, DL-0189), keeping an omitted credit-note setting as `setTaxSettings` does. Each existing test that set two bases, and what it now uses:
+  - Older-data helper, assertions unchanged: `packages/modules/ar/src/credit-note-bas.db.test.ts`, `single-supply-cancel.db.test.ts`, `single-supply-final.db.test.ts`, `single-supply-reversal.db.test.ts`, `single-supply-variation-followups.db.test.ts`, `single-supply-variation.db.test.ts`, `single-supply.db.test.ts` (the cash row from 2027-03-01; contracts dated after it keep the cash basis); `packages/modules/tax/src/credit-note-bas.db.test.ts` (the cash row of 2028-07-01; the accruals rows still go through `setTaxSettings`); `packages/modules/tax/src/bas-default-period.db.test.ts` (SS-PLAT-535 P2, the basis change that cuts a period).
+  - Older-data helper, assertion changed to the new rule: `packages/modules/tax/src/bas-preparation.db.test.ts` SS-PLAT-231 March 2027 now expects BASIS_CHANGED with the reason; its former assertion (a cash period prepares on the cash basis with nil labels) is kept on a company on the cash basis throughout. `packages/modules/ar/src/single-supply-bas.db.test.ts` SS-PLAT-232 AC-4 Apr–Jun 2027 now expects BASIS_CHANGED; its aged-unbilled assertion is kept on February 2027 (C2 136 days, C3 100 days, 700.00 each). Its basis-flag assertion (a contract on the cash basis in an accruals period) is no longer reachable: that state exists only after a change, where preparation is refused. The flag code stays; nothing asserts it in a prepared BAS.
+  - One basis: `packages/modules/setup/src/wizard-settings.db.test.ts` SS-PLAT-121 AC-1 (the row from 2026-12-01 is cash, not accruals; the test checks which row is in force on a date, which the basis does not affect). `packages/modules/tax/src/credit-note-bas.db.test.ts` SS-PLAT-251 inserts its default-`net` row in the other tenant's company (one basis), because this company holds two bases.
+  - T-0499's own tests were rewritten for DL-1809: the deposit test and the "no history allows any change" case are replaced (the history function they checked is gone; a second basis is refused whatever the history).
+  - No assertion was removed without its check kept elsewhere, except the unreachable basis flag above.
+- Why: coordinator instruction to state, per test, older-data helper or one basis, and to keep every assertion.
+- ADR: none · Status: accepted
+
+### DL-1823 — T-0499 accounting review 3: one save changes a basis; a recorded BAS always opens; contracts hold the fence (amends DL-1809)
+- Date: 2026-12-27 · By: claude · Task: T-0499 · Category: accounting
+- Decision (coordinator's rulings on review 3, `.agent/evidence/T-0499/accounting-review-3.md`):
+  - R1: the BASIS_CHANGED refusal applies only to preparing a period that has no recorded BAS and to recording a new BAS. A BAS already recorded for exactly that period always opens (`basisForPeriod` skips the refusal when `app.bas_lodgement` holds the period), replays (`recordBasLodgement` answers the replay before its basis check, unchanged), shows its stored snapshot and GST reconciliation, and can be confirmed (`confirmLodgedBasDecreases`), whatever the settings are. Its page carries a lodged-BAS warning `BASIS_CHANGED` (`recordedAfterChangeMessage`: what it stored is shown as recorded; figures prepared now may differ; have an agent check them). The recording trigger `bas_lodgement_basis_guard` is unchanged (it guards new rows only).
+  - R2: replaces the undo and the set-up correction by one rule. The save from the first settings date applies its basis to every row, however many there are. It is allowed when every recorded BAS, contract and GST-ADJ line was made on that basis (none at all counts as yes): the history check `lockedByHistory` over every row on the other basis, under the BAS recording fence (EXCLUSIVE). No other save may change a basis: a save that would leave two bases, or would change one row's basis, is refused (`oneBasisMessage`, `oneRowMessage`), and every refusal names exactly that save with the first existing settings date (m2), so nobody goes in a circle; the preparation and recording refusals name it too (`basisChangedMessage(what, changedOn, firstFrom)`). `PUT /setup/tax` answers "unchanged" only while every row is on the requested basis, so the first-date save of the first row's basis reaches the module.
+  - R3: `createSingleSupplyContract` holds the BAS recording fence (SHARE) before reading the basis it stores, so a basis change and a contract cannot cross. The trigger judges contracts only when a row's basis changes, so a save that changes no basis (a frequency save) is allowed even where an older contract is on another basis, never a 500. Such a contract is flagged in the preparation (`basisFlags`), asserted again (DL-1824).
+  - m1, accepted: two direct writes committing at the same moment (no product path writes so) each see only their own row and can leave two bases; preparation then refuses (BASIS_CHANGED), so no wrong BAS results. Stated in migration `tax_basis_change_guard`. DL-1809's claim that the database prevents it is corrected by this entry.
+  - m3: the first-date save to cash sets `ato_adjustment` rows to `net` (accruals only); m4: its audit entry lists every other row it changed, before and after (`other_rows`); m5, m6: the advice separates a basis wrong from the start (no further BASs; ask the agent whether BASs already lodged must be corrected with the ATO) from a change of method from a date (BASs before it stay right); m7: RQ-0264 Finding 8 names `GET /gl/detail` and keeps "documents and".
+  - T-0464: once it merges, a BAS an agent lodged for a period after the change may be entered with its form, as a statement of what was lodged (noted on both cards).
+- Why: review 3 found recorded BASs closed after a change (R1), an undo that could not be done with more than one later row (R2) and a contract race plus a 500 (R3). The coordinator asked to keep the solution small: there is no released version, so no customer has two bases.
+- ADR: none (amends DL-1809) · Status: accepted
+
+### DL-1824 — T-0499: DL-1810 corrected — the basis flag is reachable; tests changed for review 3
+- Date: 2026-12-27 · By: claude · Task: T-0499 · Category: technical
+- Decision: DL-1810's statement that the basis flag is "no longer reachable" is wrong (review 3 R3): a company on one basis with an older contract on the other basis prepares and is flagged. The SS-PLAT-232 flag assertion is back in `packages/modules/ar/src/single-supply-bas.db.test.ts` on older data (accruals contract, settings rewritten to cash by `seedOlderTaxSettings`, August flagged). DL-1810 is otherwise unchanged. Tests changed for review 3, none weakened:
+  - The M1 undo tests now use the first-date save, the only save that changes a basis: `packages/modules/tax/src/tax-settings-basis-change.db.test.ts` (allowed case from 1 July, plus the October-only save refused naming the first date; the GST-ADJ refusal from 1 July, message names the GST-ADJ line, the direct-write trigger check kept), `apps/api/src/settings/tax-basis-change.db.test.ts` (contract refusal from 1 July plus the October-only refusal; the allowed case from 1 July).
+  - New: R2 three rows both directions and the refusals naming the first date (tax), m2, m3 (tax), R1 recorded BAS opens, replays and confirms; R3 frequency save with an older contract; m4 audit (api-db); R3 flag and contract-creation fence (ar).
+- Why: coordinator instruction on review 3 ("correct DL-1810 by a new entry").
+- ADR: none · Status: accepted
+
+### DL-1837 — T-0499 accounting review 4: settings with two GST bases are not supported; the upgrade refuses them (replaces the older-data parts of DL-1809 and DL-1823)
+- Date: 2026-12-27 · By: claude · Task: T-0499 · Category: accounting
+- Decision (coordinator's ruling on review 4, `.agent/evidence/T-0499/accounting-review-4.md`: there is no released version, so data with two bases is not supported at all):
+  1. Migration `tax_basis_change_guard` first checks every company of every tenant. When one holds two bases it stops, changing nothing, with a plain message: how many companies, their ids (no names), and what to do (keep the old version running, do not record further BASs for these companies in it, contact support). `Docs/ops/install.md` says the same. To see every tenant under FORCE RLS it follows 0014 (`slug_lookup`) and 0064 (`daily_job_fanout`): a permissive SELECT policy `tenant_census` on `app.tenant` for lf_migrator only (the schema owner that already runs every migration and owns the SECURITY DEFINER functions), then each tenant is read with `app.tenant_id` set for the transaction (`set_config(..., true)`). lf_app's view is unchanged. Test: `packages/db/src/tax-basis-census-upgrade.db.test.ts` (refused with two bases in a suspended tenant without a slug, the database unchanged; applies with one).
+  2. After that no product path makes two bases, so S1 to S3 cannot occur. Removed, because it only served older data and made a promise the product does not keep: DL-1823 R1 (a recorded BAS opens after a change in the settings, `isRecorded` in `basisForPeriod`) and its lodged-BAS warning `BASIS_CHANGED` (`recordedAfterChangeMessage`, `basisChangedWarning`, the web title). The page then showed recalculated figures under "as recorded" (S1). Every period from a change is now refused, a recorded one included. The refusals to prepare and record stay as a defence against direct writes, with their tests; their text (`basisChangedMessage`) no longer offers the first-date save as a way out of two bases. It says LedgerForce does not support two bases, to record no further BASs and to contact support. Kept: the first-date save itself, which a company with one basis uses; `oneRowMessage` and the database checks, as defences.
+  3. S2's cause fixed: `app.bas_lodgement.gst_basis` (added in the same migration) stores the basis the BAS was made on, set by the recording trigger from the settings in force on `period_from`, never by the caller, and immutable with the row. The lock (`lockedByHistory`) and the settings trigger read it. A BAS recorded before the migration (NULL) falls back to the old row's basis.
+  4. m4: the refusal names what it found ("Found: the BAS for 1 Aug 2026 to 31 Aug 2026", "the single-supply contract <reference>", "a line coded GST-ADJ dated … (entry …)"). m2: the settings note says that after a change back to accruals the credit-note choice stays net until ATO adjustment is chosen again. m1, answered: the contract flag (`basisFlags`) stays internal (not in the API view or the page). With one basis, a contract on another basis needs a direct write, because contracts take the basis under the fence and a change is refused while any contract is on the other basis. No card. m3: the release-conditions row is updated.
+  - Tests, none weakened:
+    - Removed and replaced: api-db "SS-PLAT-564 a recorded BAS always opens, whatever the settings are (older data) [review 3 R1]". Its replacement is "two bases written directly after a BAS was recorded are refused, the recorded BAS included": September and November 422 with "contact support", no snapshot, and recording November 409. The migration census test also covers it.
+    - Changed: tax "R2: no other save changes a basis…": the preparation refusal now expects "contact support" instead of the first-date save.
+    - New:
+      - tax "review 4": the stored basis; S2 both ways in the module and the database; S1/S3 a recorded BAS refused after a direct change; m4 names;
+      - web: the m2 note;
+      - the census test.
+    - The other older-data tests stay as defence tests (seeded by direct writes) and pass unchanged.
+  - T-0503 m2 (at the merge with T-0499): with one basis, the walk never meets a change of basis, so the merge condition falls away.
+  - T-0464 note: no period after a change exists to be entered.
+- Why: review 4 found three majors, all on older data with two bases. Building for a state nobody has made the product promise what it does not keep.
+- ADR: none (replaces DL-1809's "settings that already hold two bases … can undo" and DL-1823 R1; the one-basis rule, R2 for one basis, R3, m1 and m3 to m7 of DL-1823 stand) · Status: accepted (gate 1 accounting, delegated, DL-0263)
+
+### DL-1839 — T-0499 accounting review 5 and security review 1: fixes, and DL-1837's wording corrected
+- Date: 2026-12-27 · By: claude · Task: T-0499 · Category: accounting
+- Decision. Review 5 passed with n1 to n5; the security review passed with L1 to L3 and I1 to I3. All were fixed RED first (`.agent/evidence/T-0499/red-review-5.txt`).
+- Corrections to DL-1837's wording:
+  - `bas_lodgement.gst_basis` is "the basis in LedgerForce's tax settings in force on `period_from` when the BAS was recorded", not "the basis the BAS was made on" (n3). The T-0464 form does not ask the lodged basis (noted on that card). NULL means no setting was in force, or a row recorded before the migration. The checks treat NULL as made on the other basis, so it blocks every change over its period (I1).
+  - "Nothing was changed" is true of the census step only. Each migration commits on its own, so earlier steps of the same update stay applied. Whether the old version runs on such a database cannot be checked for every version, so the message and `Docs/ops/install.md` say to restore the backup taken before the update before starting the old version again (n4).
+  - DL-1837 m1 said a contract on another basis "needs a direct write". That is not so for data written before this version (n2).
+- Changes:
+  - n2: the upgrade census also refuses a company with a single-supply contract stored on a basis its settings do not hold. A BAS recorded before the migration has no stored basis, so it cannot be checked.
+  - n1: `adjustmentCoding` (credit notes, contract adjustments) holds the BAS recording fence before it reads the settings. Two-session test. No other caller reads the settings before the fence and then posts GST-ADJ: `write-off.ts` codes GST-ADJ from the tax code alone and reads no settings.
+  - L1: `ALTER POLICY tenant_census … USING (false)` after the census. Tested that lf_migrator then sees no tenant through it.
+  - L2: the census first locks `app.tax_settings` and `app.single_supply_contract` (SHARE ROW EXCLUSIVE), waiting at most 5 s, then refuses in plain words ("stop the old version"). Two-session test.
+  - L3: the settings trigger raises when `app.tenant_id` at commit differs from the row's tenant. With no tenant set, it still leaves the row to RLS.
+  - I2: `app.tax_basis_changed_on` is revoked from PUBLIC and granted to lf_app.
+  - I3: the message names at most 20 ids, then "and N more".
+  - n5: leftover comments, the SS-PLAT-564 row and the release-conditions row.
+- Merge: the local working branch (f9b9665b, with T-0500's 0121) is merged in, and this migration is renumbered from 0121 to 0122 with `git mv`, as the coordinator instructed (it was never merged, and the content is unchanged by the move). The census test follows (file name, previous version 121). T-0464 takes 0123.
+- Why: the reviewers' findings; the coordinator merges after these without another review.
+- ADR: none (corrects DL-1837) · Status: accepted (gate 1 accounting, delegated, DL-0263)
+
+### DL-1844 — T-0516 accounting review 1: the first BAS period is this one or the next, chosen by the owner; every year it touches is created
+- Date: 2026-12-28 · By: claude · Task: T-0516 · Category: accounting
+- Decision (coordinator's ruling on `.agent/evidence/T-0516/accounting-review.md`, FAIL with M1, M2, m1 to m7):
+  1. M1. `firstBasPeriodChoices(today, frequency)` offers the period in progress and the next one, nothing earlier, and the screen preselects neither. The question is "Choose the first BAS period that will be complete in LedgerForce: every sale and purchase from its first day is entered here." The note says what to do otherwise ("choose the next quarter and lodge this one from the old system") and that earlier periods are lodged outside LedgerForce (m3). This supersedes RQ-0270 Finding 5 (earlier periods in the current year allowed, current one the default; see the correction there). An earlier start stays possible later through Tax settings, once that period is complete in LedgerForce (the end-to-end test does it that way).
+  2. A settings row that starts later than today works until then:
+     - wizard step 3 is complete when the company's settings start later than the as-of date. This supersedes T-0158's expectation that such a row is "not in force yet" (`wizard-settings.db.test.ts`, the one changed line, with this reason);
+     - `basDefaultPeriod` adds `settingsFirstFrom` (API `settings_first_from`), and the BAS screen then says "LedgerForce prepares your BAS from <day> …" and prepares nothing;
+     - a period prepared by hand before the first row gets the screen's NO_TAX_SETTINGS text, which now names both causes;
+     - documents dated before it post as before (the reviewer's check 4).
+     - T-0503's link is not on this branch and could not be checked here; T-0528 covers the BAS warning.
+     - the Tax settings page was missed here; re-review 2 M3 fixed it (DL-1849).
+  3. M2. `fiscalYearsToCreate` creates every financial year from the one holding the day before the first BAS period (the opening balance date) to the later of the one holding today and the one holding the period's last day. Property test: 500 runs over start month, frequency, creation day (2020-2035) and both choices; each day in that span lies in exactly one created year.
+  4. m1: the basis glosses cover purchases and "or first paid" (ATO, Identify your accounting basis; the reviewer's search extract, page not opened). m2: true now that T-0499 is merged in (single basis; changes after a BAS refused).
+  5. m4: NO_PERIOD (engine and database trigger) and the opening-balance refusal say "no financial year of this company covers <day>. Add the financial year in Company settings.", without the company's internal id. Creating the next year automatically, and a warning before the year runs out, are not done (reported).
+  6. m5: the AU services template names `INPUT-TAXED` (4900, 6110) and `BAS-EXCLUDED` (6400, 6410, 6600) instead of the unknown `INP` and `N-T`. Only new companies read the template, and no Approved golden posting uses `default_tax_code` (checked: `Docs/accounting/postings.md`, `packages/ledger/src/golden`). Test: every default code is a standard code.
+  7. m6: `defineNumberSeries` refuses a prefix that another series of the same company uses (`PREFIX_IN_USE`, 409 over HTTP). Concurrent defines of two series are not serialised (reported).
+  8. m7: the end-to-end test posts the reviewer's figures through the API, with the GST code id from `GET /setup/tax`, which now returns tax code ids. It checks G1 1,100, 1A 100, G11 220 and 1B 20 (this month's sale left out), the same labels in the recorded snapshot, and the trial-balance balances 1010 1,870, 1820 20, 2310 100 credit, 3000 1,000 credit, 4110 1,000 credit, 6110 10 and 6310 200.
+  9. New card T-0528, a release condition: the BAS warns when the opening balance date falls inside its period, or when the books start after its first day.
+- Why: the review showed that a first period not complete in LedgerForce understates the BAS without any warning (M1), and that a first period outside the only year created cannot be posted into (M2).
+- ADR: ADR-0150 item 7 amended · Status: accepted (gate 1 accounting, delegated, DL-0263; accounting re-review 3 PASS, 2026-12-28)
+
+### DL-1845 — T-0516 security review: the company limit fails closed outside READ COMMITTED; backfill; one name check
+- Date: 2026-12-28 · By: claude · Task: T-0516 · Category: security
+- Decision (security review PASS, 1 Low, 5 Info, `.agent/evidence/T-0516/security-review.md`; the coordinator read the fixes, no new security review):
+  - L-1: `app.company_limit_check()` and `createFirstCompany` refuse outside READ COMMITTED (`COMPANY_LIMIT_ISOLATION`, SQLSTATE 55000 in the trigger, 500 over HTTP). Under REPEATABLE READ and SERIALIZABLE the count's snapshot is older than the lock. Tests at both levels, for insert and for reactivation.
+  - I-3: a row that was already active in the same tenant returns early. The migration gives each tenant it can see (active, or with a slug: policies 0064 and 0014, no new policy) that holds several active companies a limit row with that number. Upgrade test: migrations up to the one before, two active companies and one archived, then apply.
+  - I-1: `nameTextProblem` (`@ledgerforce/shared/guards`) refuses C0/C1 controls, line and paragraph separators, bidi marks, embeddings, overrides, isolates and the BOM in the legal and trading names of `POST /companies` and in `legal_name` of `PUT /setup/company`, with a plain message.
+  - I-2: accepted and written into ADR-0150 item 5: a replay is bound to tenant, key and answers, not to the user.
+  - I-4: `Docs/ops/install.md` says that running setup again covers the configured tenant only, and that a hosted multi-tenant set-up needs an upgrade step per tenant.
+  - ADR-0150 item 5 (READ COMMITTED, early return, backfill) and item 6 (the real audit row: action `POST /companies`, entity_type `company`) reworded as the reviewer asked.
+  - Migration renumbered 0123 (T-0499 took 0122), as the coordinator instructed.
+- Why: the review's findings.
+- ADR: ADR-0150 (Proposed; items 5 and 6 reworded) · Status: accepted (gate 1 security, delegated, DL-0691)
+
+### DL-1849 — T-0516 accounting re-review 2: Tax settings shows a row that starts later and confirms an earlier start; T-0528's rule; next-year card
+- Date: 2026-12-28 · By: claude · Task: T-0516, T-0528, T-0536 · Category: accounting
+- Decision (coordinator's ruling on `.agent/evidence/T-0516/accounting-review-2.md`, FAIL with M3, n1 to n3):
+  1. M3. `GET /setup/tax` also returns `starts_later` (the first row that starts after today, when none is in force) and `first_from` (the first settings date). The Tax settings page says "Set from 1 Jan 2027: accrual basis, quarterly BAS. Nothing is in force today." and fills its form from that row, never "Not set yet." while a row exists.
+  2. M3. A save dated before the first settings date first shows "This makes LedgerForce prepare your BAS from <day>. Do this only if every sale and purchase from that day is entered here. It cannot be undone." and a check box; without it the page refuses to send. `PUT /setup/tax` refuses the same save without `confirm_earlier_start: true` (422 `EARLIER_START_NEEDS_CONFIRMATION`, the message and `first_from`), so no other caller slips past. Chosen over a module-level rule: the module's own callers (set-up, tests, T-0499's corrections) already decide the date themselves; the risk is a person choosing a month in a form or an API client.
+  3. Sweep of every reader of tax settings that asks for the row in force today: RQ-0270 Finding 4, correction 2. Only `GET /setup/tax` gave a wrong answer.
+  4. n1. The BAS screen's "not started" text and the set-up note add that a sale or purchase dated before the first period but entered in LedgerForce belongs in the BAS lodged from the old system.
+  5. n2. T-0528's rule is the reviewer's: warn for every BAS period that starts on or before the opening balance date; without an opening balance, for every period that starts before the first posted entry, in words that allow for a business with no sales yet. Card AC-1, AC-2, AC-4 and SS-PLAT-584 corrected.
+  6. n3. New card T-0536 (the next financial year is made or announced before the year ends) and a known-limits row in `Docs/process/release-conditions.md`. Not a release condition (the reviewer: nothing wrong is posted and the refusal says what to do).
+  7. DL-1822 no longer says "nil BAS" (second amendment).
+  8. Re-review 3 (PASS, two minors, `.agent/evidence/T-0516/accounting-review-3.md`): w1, `confirm_earlier_start` is the date it confirms (the API refuses `true` or another day), and the page clears the tick when the month changes and after a save, so a tick for one month can never confirm another. w2, a save before the first settings date is refused when no financial year covers that day (422 `EARLIER_START_NO_FINANCIAL_YEAR`, "No financial year of this company covers 1 Oct 2006. Add the financial year in Company settings first, or choose a later month."), before the confirmation is asked, because nothing could be posted there and a mistyped year would be permanent.
+- Why: a company whose first period is the next one saw an empty Tax settings page and could move the start of its BAS earlier by accident, which understates that BAS without warning (M1 again).
+- ADR: ADR-0150 item 7 amended · Status: accepted (gate 1 accounting, delegated, DL-0263; accounting re-review 3 PASS, 2026-12-28)
+
+### DL-1848 — Finished functions the app does not use: what the first release needs and what it does not (T-0530)
+- Date: 2026-12-28 · By: claude · Task: T-0530 · Category: scope
+- Decision: measured against the first release's use cases (design §9.1). Release conditions: undoing a posted mistake (T-0529), remittance advices (T-0531, UC-06), CSV statement columns and match rules (T-0532, UC-08), and a check whether the GST of a receipt without an invoice can be missing from a BAS unnoticed (T-0534 AC-1). Known limits with a workaround: bad-debt write-off, customer statements, coding suggestions (T-0533); deposits, prepayments and single-supply contracts (T-0534); supplier credit notes, which do not exist at all (T-0535).
+- Why: a search from everything the API, worker and scripts can reach found module functions with green tests that nothing calls. The first release's goal is one real business invoicing, collecting, paying suppliers and closing a month. The conditions are what its use cases promise or what a first month cannot do without; the limits can wait and each has a workaround.
+- Alternatives: everything in the first release (adds weeks, the single-supply part most, for rare cases); nothing but the release notes (the page offers CSV and refuses every file, and UC-06 and UC-08 would not hold).
+- ADR: none (scope inside the design, delegated by DL-0691) · Status: accepted
+
+### DL-1851 — API actions without a page: customer payments and supplier payments are release conditions (T-0530, T-0534)
+- Date: 2026-12-28 · By: claude · Task: T-0530 · Category: scope
+- Decision: adds to DL-1848. Release conditions: recording a customer payment (T-0537, UC-03), paying suppliers from start to finish (T-0538, UC-06), and a list on the BAS page of customer payments not matched to an invoice (T-0540). Known limits: reopening a period, pausing reminders, system accounts, own API tokens (T-0539); deposits as such stay T-0534. A use case counts as done only when a browser test does all of it through the real API from an empty install; T-0520 does that for UC-01 to UC-03, T-0538 for UC-06.
+- Why: DL-1848's search counted an API route as "the app". The accounting check of T-0534 found that no page records a receipt; comparing every write route with the calls of the web app then found the supplier side. Scenarios were marked green on module and API tests. For unmatched payments the app cannot know whether GST is due (deposit, overpayment, security deposit), so it asks instead of posting.
+- Alternatives: leaving these to the API in the first release (a business owner cannot use it); posting GST on every unmatched receipt (wrong for overpayments and security deposits).
+- ADR: none (scope inside the design, delegated by DL-0691) · Status: accepted
+
+### DL-1858 — The temp guard accepts the empty lock file Testcontainers leaves (T-0358)
+- Date: 2026-12-28 · By: claude · Task: T-0358 · Category: tooling
+- Decision: `testcontainers-node-<uid>.lock` joins the guard's list of tool leftovers. Only that exact file name: the lock itself (`….lock.lock`), any other Testcontainers name and every folder of our own tests still fail the run.
+- Why: GitHub's browser run on a3516f20 passed all 490 tests and then failed on this file. T-0464 brought the first Playwright specs that start a real database, so on GitHub they start Testcontainers, whose `withFileLock` (12.2.1, build/common/file-lock.js) writes the file into os.tmpdir() and never removes it. No test creates it, and the guard removes it with the run folder.
+- Alternatives: removing the file in the specs (another container start may be using it); running those specs without a database (they exist to test the real API).
+- ADR: none · Status: accepted
 
 ### DL-1801 — PDF review: a review is pending only while its PDF request can run; a decision to send is bound to the recipients shown (T-0487 security re-review 2, R-1 and R-3)
 - **Date:** 2026-12-27 · **By:** claude (builder C at 0a9571e0, completed by builder E) · **Task:** T-0508 · Category: security

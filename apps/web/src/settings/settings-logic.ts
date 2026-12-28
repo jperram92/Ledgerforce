@@ -4,7 +4,7 @@
  * formats what they answer and says their refusals in words.
  */
 import { AdminApiError } from '../admin/client.ts';
-import type { BasFrequency, CreditNoteBas, GstBasis } from './client.ts';
+import type { BasFrequency, CreditNoteBas, GstBasis, TaxSettingsValue } from './client.ts';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const MONTH_NAMES = [
@@ -82,9 +82,65 @@ const lastDayIn = (message: string) => {
   return last ? dayText(last) : '';
 };
 
+/** Why a company has one GST basis (T-0499, DL-1809); the API says the same. */
+const BASIS_CHANGE_WHY =
+  'LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS after a change of basis would be wrong.';
+
+/**
+ * What a company on the wrong basis can do (T-0499 M2, review 3 m5, m6; DL-1809, DL-1823); each step
+ * is possible today. The two cases differ: wrong from the start, and a change of method from a date.
+ */
+const WRONG_BASIS_ADVICE =
+  'If the basis was wrong from the start, do not record further BASs in LedgerForce: prepare them with a registered tax or BAS agent, and ask the agent whether BASs already lodged must be corrected with the ATO. ' +
+  'If the company must change method from a date (for example because its turnover has grown), its BASs for periods before that date stay right in LedgerForce; prepare those from the change with the agent.';
+
+/** Said on the settings page before the form (T-0499, DL-1809). No promise of when that changes. */
+export const BASIS_CHANGE_NOTE =
+  `A company has one GST basis in LedgerForce. Choose it with care: ${BASIS_CHANGE_WHY} ` +
+  'The basis is changed only by saving it from the first month, which applies it to every settings row; that is allowed until the company has a recorded BAS, a single-supply contract or a line coded GST-ADJ (a bad-debt write-off or an ATO adjustment of a credit note) made on the other basis. ' +
+  'A change to cash sets the credit-note choice to net on every row; after a change back to accruals it stays net until ATO adjustment is chosen again. ' +
+  WRONG_BASIS_ADVICE;
+
 /** A tax-settings refusal in plain words; null for anything else. */
+const EARLIER_START_RISK =
+  'Do this only if every sale and purchase from that day is entered here. It cannot be undone.';
+
+/**
+ * T-0516 accounting re-review 2 M3 (DL-1849): said before a save dated before the first settings
+ * date, which moves the start of LedgerForce's BAS earlier; rows are never removed.
+ */
+export function earlierStartNote(day: string): string {
+  return `This makes LedgerForce prepare your BAS from ${dayText(day)}. ${EARLIER_START_RISK}`;
+}
+
+const BASIS_WORDS: Record<GstBasis, string> = { accrual: 'accrual basis', cash: 'cash basis' };
+const FREQUENCY_WORDS: Record<BasFrequency, string> = {
+  monthly: 'monthly BAS',
+  quarterly: 'quarterly BAS',
+  annual: 'annual GST return',
+};
+
+/** M3: none in force today, but settings start later (the first BAS period is the next one). */
+export function startsLaterText(s: TaxSettingsValue): string {
+  return `Set from ${dayText(s.effective_from)}: ${BASIS_WORDS[s.gst_basis]}, ${FREQUENCY_WORDS[s.bas_frequency]}. Nothing is in force today.`;
+}
+
 export function taxRefusal(error: unknown): string | null {
   if (!(error instanceof AdminApiError)) return null;
+  // Re-review 3 w2 (DL-1849): no financial year covers the earlier day; the API names it.
+  if (error.code === 'EARLIER_START_NO_FINANCIAL_YEAR') return messageOf(error) || null;
+  // T-0516 accounting re-review 2 M3 (DL-1849): a save before the first settings date.
+  if (error.code === 'EARLIER_START_NEEDS_CONFIRMATION') {
+    const first = error.body['first_from'];
+    const day = typeof first === 'string' ? ` than ${dayText(first)}` : '';
+    return `This makes LedgerForce prepare your BAS from an earlier day${day}. ${EARLIER_START_RISK} Tick the box to confirm, then save again.`;
+  }
+  // T-0499 (DL-1809): the API's text names which rule refused the save.
+  if (error.code === 'BASIS_CHANGE_REFUSED') {
+    const own = error.body['message'];
+    if (typeof own === 'string' && own.trim() !== '') return own;
+    return `A company has one GST basis in LedgerForce, and this save was refused. ${BASIS_CHANGE_WHY} ${WRONG_BASIS_ADVICE}`;
+  }
   if (error.code === 'CREDIT_NOTE_BAS_NEEDS_ACCRUALS')
     return 'The ATO adjustment for credit notes applies only on the accruals basis. Choose “Net against sales” for the cash basis.';
   if (error.code === 'CREDIT_NOTE_BAS_NOT_PERIOD_START') {
@@ -183,6 +239,8 @@ export function bankRefusal(error: unknown): string | null {
       return 'That GL account is no longer in the chart. Reload the page and choose again.';
     case 'BANK_ACCOUNT_ARCHIVED':
       return 'This bank account has been archived, so its ABA details cannot change. Add the account again as a new bank account if you still use it.';
+    case 'ZONE_CHANGED': // T-0500 bank re-review 2 R3: changed since the person's preview
+      return 'Someone changed this account’s statement time zone after you checked what would change, so nothing was saved. Check the new preview, then save again.';
     case 'UNKNOWN_BANK_ACCOUNT':
       return 'That bank account is no longer one of this company’s accounts. Reload the page and choose again.';
     case 'kms_not_configured':

@@ -32,6 +32,25 @@ export interface CompanyTable {
   tax_rounding: Generated<'total_invoice' | 'per_line_2dp'>;
 }
 
+/** Migration platform_company_limit (T-0516, ADR-0150): lf_app SELECT only; no row = 1. */
+export interface TenantCompanyLimitTable {
+  tenant_id: TenantId;
+  max_companies: number;
+  set_at: Generated<Date>;
+}
+
+/** Migration platform_company_limit (T-0516, ADR-0150): replay record of POST /companies. */
+export interface CompanyCreationTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  idempotency_key: string;
+  /** Hex SHA-256 of the answers. */
+  request_hash: string;
+  created_by: string;
+  created_at: Generated<Date>;
+}
+
 /** Migration 0032 (T-0118): tax code per company, effective-dated; a rate change is a new row. */
 export interface TaxCodeTable {
   id: Generated<string>;
@@ -667,6 +686,8 @@ export interface BasLodgementTable {
   reference: string | null;
   recorded_by: string | null;
   created_at: Timestamp;
+  /** T-0499 review 4 (DL-1837): the basis the BAS was made on, set by the database at recording. */
+  gst_basis: ColumnType<'cash' | 'accrual' | null, never, never>;
 }
 
 /** What a lodged BAS reported (migration 0116, T-0457, ADR-0140 A4); immutable. */
@@ -703,6 +724,69 @@ export interface BasLodgementSnapshotDecreaseTable {
   entry_id: string;
   decrease_net: string;
   decrease_tax: string;
+}
+
+/** A version of a lodged BAS record (migration ar_bas_lodgement_statement, T-0464, ADR-0140 A10); immutable. */
+export interface BasLodgementStatementTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  lodgement_id: string;
+  version: number;
+  kind: 'entered' | 'revision' | 'correction' | 'at_lodgement' | 'preparer_confirmed';
+  lodged_on: string;
+  revised_on: string | null;
+  reason: string | null;
+  label_count: Generated<number>;
+  decrease_count: Generated<number>;
+  /** Review 1 B1: 'presented' for statements, 'raw' for the recording kinds. */
+  label_form: Generated<'raw' | 'presented'>;
+  lodged_with_ato: Generated<boolean>;
+  ato_reference: string | null;
+  /** Re-review 2 R4: the preparer checked this revision is the latest the ATO holds. */
+  latest_confirmed: Generated<boolean>;
+  /** Re-review 2: the included corrections this statement declares. */
+  correction_count: Generated<number>;
+  recorded_by: string | null;
+  created_at: Timestamp;
+}
+
+/**
+ * GST of an earlier lodged BAS a later BAS record version paid back or corrected (migration ar_bas_lodgement_statement,
+ * T-0464 re-review 2, ADR-0140 A13); immutable.
+ */
+export interface BasLodgementIncludedCorrectionTable {
+  tenant_id: TenantId;
+  company_id: string;
+  lodgement_id: string;
+  record_id: string;
+  source_lodgement_id: string;
+  item_key: string;
+  amount: string | null;
+}
+
+/** Labels of a lodgement statement (migration ar_bas_lodgement_statement); immutable. */
+export interface BasLodgementStatementLabelTable {
+  tenant_id: TenantId;
+  statement_id: string;
+  label: string;
+  amount: string;
+}
+
+/** Decreases of a lodgement statement (migration ar_bas_lodgement_statement); immutable. */
+export interface BasLodgementStatementDecreaseTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  statement_id: string;
+  treatment: 'excluded' | 'claimed_in_period' | 'carried_in';
+  source_type: string;
+  source_id: string;
+  entry_id: string;
+  decrease_net: string;
+  decrease_tax: string;
+  /** Review 1 M3: the preparer answered for this decrease. */
+  checked: Generated<boolean>;
 }
 
 /** Adjustment note issued for a decreasing adjustment (migration 0104, T-0293, ADR-0140); immutable. */
@@ -1767,8 +1851,16 @@ export interface BankAccountTable {
   aba_fi_mnemonic: ColumnType<string | null, string | null | undefined, string>;
   /** The bank's CSV layout; validate with @ledgerforce/bank validateCsvMapping. */
   csv_mapping: ColumnType<unknown, string | null | undefined, string | null>;
-  /** T-0496 (RQ-0263): IANA zone the bank dates its lines in; default Australia/Sydney; set on insert only. */
-  statement_timezone: ColumnType<string, string | undefined, never>;
+  /**
+   * T-0496 (RQ-0263): IANA zone the bank dates its lines in; default Australia/Sydney. T-0500
+   * (0121): lf_app may update this column only, naming an active user in app.actor_user_id; the
+   * database then writes statement_timezone_set_by and _confirmed_at (security review I4).
+   */
+  statement_timezone: ColumnType<string, string | undefined, string>;
+  /** T-0500 (0121): who confirmed the zone; NULL = suggested, not confirmed. Set on insert; lf_app cannot update it. */
+  statement_timezone_set_by: ColumnType<string | null, string | null | undefined, never>;
+  /** T-0500 (0121): when it was confirmed; written by the database only. */
+  statement_timezone_confirmed_at: ColumnType<Date | null, never, never>;
   status: Generated<'active' | 'archived'>;
   created_by: ColumnType<string | null, string | null | undefined, never>;
   created_at: Timestamp;
@@ -1875,6 +1967,8 @@ export interface AuditLogTable {
 export interface Database {
   'app.tenant': TenantTable;
   'app.company': CompanyTable;
+  'app.tenant_company_limit': TenantCompanyLimitTable;
+  'app.company_creation': CompanyCreationTable;
   'app.tax_code': TaxCodeTable;
   'app.tax_settings': TaxSettingsTable;
   'app.app_user': AppUserTable;
@@ -1954,6 +2048,10 @@ export interface Database {
   'app.bas_lodgement_snapshot': BasLodgementSnapshotTable;
   'app.bas_lodgement_snapshot_label': BasLodgementSnapshotLabelTable;
   'app.bas_lodgement_snapshot_decrease': BasLodgementSnapshotDecreaseTable;
+  'app.bas_lodgement_statement': BasLodgementStatementTable;
+  'app.bas_lodgement_statement_label': BasLodgementStatementLabelTable;
+  'app.bas_lodgement_statement_decrease': BasLodgementStatementDecreaseTable;
+  'app.bas_lodgement_included_correction': BasLodgementIncludedCorrectionTable;
   'app.single_supply_receipt_reversal': SingleSupplyReceiptReversalTable;
   'app.single_supply_attribution_renewal': SingleSupplyAttributionRenewalTable;
   'app.single_supply_variation': SingleSupplyVariationTable;

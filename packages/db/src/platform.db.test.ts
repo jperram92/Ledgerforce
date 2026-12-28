@@ -7,6 +7,7 @@ import { sql } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withTenant } from './tenant.ts';
+import { allowCompanies } from './testing/company-limit.ts';
 import { createTestDatabase, type TestDatabase } from './testing/test-db.ts';
 
 let tdb: TestDatabase;
@@ -19,6 +20,9 @@ beforeAll(async () => {
     `INSERT INTO app.tenant (id, name) VALUES ($1, 'Tenant A'), ($2, 'Tenant B')`,
     [A, B],
   );
+  // These tests make several companies per tenant (ADR-0150: raise the limit as the admin).
+  await allowCompanies(tdb.admin, A);
+  await allowCompanies(tdb.admin, B);
 });
 afterAll(async () => {
   await tdb.close();

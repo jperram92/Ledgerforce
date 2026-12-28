@@ -293,3 +293,33 @@ for (const width of [1440, 390]) {
     expect(f.errors).toEqual([]);
   });
 }
+
+// T-0516 accounting review 1 M1 (DL-1844): the owner chose the next BAS period as the first one;
+// until it starts the screen says so and prepares nothing. Dates chosen by hand still prepare.
+const NOT_STARTED = {
+  ...LAST_MONTH,
+  from: '2026-11-01',
+  to: '2026-11-30',
+  today: '2026-12-28',
+  settings_first_from: '2027-01-01',
+};
+test.describe('T-0516 the first BAS period has not started', () => {
+  test.use({ evidenceTaskId: 'T-0516' });
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-574 the BAS screen says when LedgerForce starts preparing and prepares nothing @ ${String(width)} [T-0516 accounting review 1 M1]`, async ({
+      page,
+      evidence,
+    }) => {
+      const f = await fakeApi(page, NOT_STARTED);
+      await open(page, '/reports/bas', width);
+      await expect(page.getByRole('status')).toHaveText(
+        'LedgerForce prepares your BAS from 1 Jan 2027, the first BAS period chosen when the company was set up. Lodge any earlier BAS that is still due from your old system. Include any sale or purchase dated before that day that you entered in LedgerForce.',
+      );
+      await expect(page.getByRole('table', { name: 'BAS labels' })).toHaveCount(0);
+      expect(f.calls).toEqual([DEFAULT_CALL]);
+      await assertPage(page, width);
+      expect(f.errors).toEqual([]);
+      await evidence('SS-PLAT-574', `bas-first-period-not-started-${String(width)}`);
+    });
+  }
+});

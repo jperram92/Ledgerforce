@@ -108,6 +108,14 @@ interface Fake {
       bas_frequency: string;
       credit_note_bas: string;
     } | null;
+    /** T-0516 accounting re-review 2 M3: GET /setup/tax's row that starts later and first date. */
+    starts_later?: {
+      effective_from: string;
+      gst_basis: string;
+      bas_frequency: string;
+      credit_note_bas: string;
+    } | null;
+    first_from?: string | null;
     codes: typeof STANDARD_CODES;
   };
   /** One-off refusals by path, used before the fake's own rules. */
@@ -255,6 +263,16 @@ async function fakeApi(page: Page, who: keyof typeof ME): Promise<Fake> {
         return send(route, 201, { ...fy, periods: 12, replayed: false });
       }
       if (path === '/setup/tax' && method === 'PUT') {
+        // M3: the API's rule — before the first settings date only with the confirmation.
+        const ef = body['effective_from'] ?? '';
+        // Re-review 3 w1: the confirmation names the day it is for.
+        const confirmed = (body as Record<string, unknown>)['confirm_earlier_start'] === ef;
+        if (f.tax.first_from && ef < f.tax.first_from && !confirmed)
+          return send(route, 422, {
+            error: 'EARLIER_START_NEEDS_CONFIRMATION',
+            message: `This makes LedgerForce prepare your BAS from ${ef}.`,
+            first_from: f.tax.first_from,
+          });
         if (!/^\d{4}-\d{2}-01$/.test(body['effective_from'] ?? ''))
           return send(route, 400, {
             error: 'INVALID_TAX_SETTINGS',
@@ -586,4 +604,161 @@ test('SS-PLAT-129: both screens are listed on the Settings page [T-0176]', async
   await expect(page.getByRole('link', { name: 'Company details' })).toBeVisible();
   await page.getByRole('link', { name: 'Tax settings' }).click();
   await expect(page).toHaveURL(/\/settings\/tax$/);
+});
+
+test.describe('T-0499 a company has one GST basis', () => {
+  test.use({ evidenceTaskId: 'T-0499' });
+
+  test('SS-PLAT-563: the page says it before the form, and a refused change is said in plain words with nothing saved [T-0499]', async ({
+    page,
+    evidence,
+  }) => {
+    const f = await fakeApi(page, 'fa');
+    f.tax.settings = {
+      effective_from: '2026-07-01',
+      gst_basis: 'accrual',
+      bas_frequency: 'monthly',
+      credit_note_bas: 'net',
+    };
+    f.refuse.set('/setup/tax', {
+      status: 422,
+      body: {
+        error: 'BASIS_CHANGE_REFUSED',
+        message:
+          'A company has one GST basis in LedgerForce, and after this save its settings would hold both the cash and the accruals basis. LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS after a change of basis would be wrong. The basis is changed only by saving it from the first settings date, 1 Jul 2026: that save applies it to every settings row.',
+      },
+    });
+    await open(page, '/settings/tax', 1440);
+    const note = page.getByText(/^A company has one GST basis in LedgerForce\./);
+    await expect(note).toBeVisible();
+    await expect(note).toContainText(
+      'cannot yet move documents between the cash and accruals methods',
+    );
+    await expect(note).toContainText('GST-ADJ');
+    await expect(note).toContainText('registered tax or BAS agent');
+    // Before the form: the note comes before the basis choice in the page.
+    const before = await note.evaluate(
+      (n) =>
+        !!(
+          n.compareDocumentPosition(document.querySelector('form') as Node) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+        ),
+    );
+    expect(before).toBe(true);
+    await expect(
+      page.getByRole('group', { name: 'How you account for GST' }),
+    ).toHaveAccessibleDescription(/A company has one GST basis in LedgerForce/);
+    await evidence('SS-PLAT-563', 'tax-basis-note');
+    await page.getByRole('radio', { name: /^Cash basis/ }).check();
+    await page.getByLabel('Applies from').fill('2026-10');
+    await page.getByRole('button', { name: 'Save tax settings' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'A company has one GST basis in LedgerForce, and after this save its settings would hold both the cash and the accruals basis.',
+    );
+    await expect(page.getByRole('alert')).toContainText(
+      'The basis is changed only by saving it from the first settings date, 1 Jul 2026',
+    );
+    expect(f.tax.settings?.gst_basis).toBe('accrual');
+    await evidence('SS-PLAT-563', 'tax-basis-refused');
+    await assertPage(page, 1440);
+    expect(f.errors).toEqual([]);
+  });
+});
+
+test.describe('T-0516 tax settings that start later', () => {
+  test.use({ evidenceTaskId: 'T-0516' });
+  const LATER = {
+    effective_from: '2027-01-01',
+    gst_basis: 'accrual',
+    bas_frequency: 'quarterly',
+    credit_note_bas: 'net',
+  };
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ ${String(width)} [T-0516 accounting re-review 2 M3]`, async ({
+      page,
+      evidence,
+    }) => {
+      const f = await fakeApi(page, 'fa');
+      f.tax = {
+        settings: null,
+        starts_later: LATER,
+        first_from: '2027-01-01',
+        codes: [...STANDARD_CODES],
+      };
+      await open(page, '/settings/tax', width);
+      await expect(
+        page.getByText(
+          'Set from 1 Jan 2027: accrual basis, quarterly BAS. Nothing is in force today.',
+        ),
+      ).toBeVisible();
+      await expect(page.getByText('Not set yet.')).toHaveCount(0);
+      await expect(page.getByRole('radio', { name: /^Accrual basis/ })).toBeChecked();
+      await expect(page.getByRole('radio', { name: /^Quarterly/ })).toBeChecked();
+      await expect(page.getByLabel('Applies from')).toHaveValue('2027-01');
+      const note =
+        'This makes LedgerForce prepare your BAS from 1 Oct 2026. Do this only if every sale and purchase from that day is entered here. It cannot be undone.';
+      await expect(page.getByText(note)).toHaveCount(0);
+      await assertPage(page, width);
+      await evidence('SS-PLAT-574', `tax-starts-later-${String(width)}`);
+
+      await page.getByLabel('Applies from').fill('2026-10');
+      await expect(page.getByText(note)).toBeVisible();
+      await page.getByRole('button', { name: 'Save tax settings' }).click();
+      await expect(page.getByRole('alert')).toHaveText(
+        'Tick the box to confirm, or choose a later month.',
+      );
+      expect(f.writes).toEqual([]);
+      await assertPage(page, width);
+      await evidence('SS-PLAT-574', `tax-earlier-start-asks-${String(width)}`);
+
+      const tick = page.getByRole('checkbox', {
+        name: 'Every sale and purchase from that day is entered in LedgerForce.',
+      });
+      await tick.check();
+      // Re-review 3 w1: a tick is for one month; changing the month clears it.
+      await page.getByLabel('Applies from').fill('2025-07');
+      await expect(tick).not.toBeChecked();
+      await page.getByLabel('Applies from').fill('2026-10');
+      await expect(tick).not.toBeChecked();
+      await tick.check();
+      await page.getByRole('button', { name: 'Save tax settings' }).click();
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Tax settings saved.' }),
+      ).toBeVisible();
+      // ... and a save clears it: the next earlier save asks again.
+      await expect(tick).not.toBeChecked();
+      expect(f.writes.map((w) => w.body)).toEqual([
+        {
+          company_id: CO,
+          effective_from: '2026-10-01',
+          gst_basis: 'accrual',
+          bas_frequency: 'quarterly',
+          credit_note_bas: 'net',
+          confirm_earlier_start: '2026-10-01',
+        },
+      ]);
+      expect(f.errors).toEqual([]);
+    });
+  }
+
+  test('SS-PLAT-574 a month on or after the first settings date asks nothing and sends no confirmation [T-0516 accounting re-review 2 M3]', async ({
+    page,
+  }) => {
+    const f = await fakeApi(page, 'fa');
+    f.tax = {
+      settings: null,
+      starts_later: LATER,
+      first_from: '2027-01-01',
+      codes: [...STANDARD_CODES],
+    };
+    await open(page, '/settings/tax', 1440);
+    await page.getByLabel('Applies from').fill('2027-04');
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save tax settings' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Tax settings saved.' })).toBeVisible();
+    expect(
+      f.writes.map((w) => (w.body as Record<string, unknown>)['confirm_earlier_start']),
+    ).toEqual([undefined]);
+    expect(f.errors).toEqual([]);
+  });
 });

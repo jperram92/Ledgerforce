@@ -14,9 +14,10 @@
  * - C5 dated 2027-03-05 on the cash basis, open, no receipt.
  * Plus GP-020 prepayments on 2026-11-12 (progressive_periodic) and 2026-11-13 (security deposit).
  */
-import { generateFiscalYear } from '@ledgerforce/ledger';
+import { seedOlderTaxSettings } from '@ledgerforce/db/testing';
+import { closeBasRecordingFence, generateFiscalYear } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
-import { BAS_LABELS, PRESENTED_BAS_LABELS, setTaxSettings } from '@ledgerforce/tax';
+import { BAS_LABELS, PRESENTED_BAS_LABELS, seedTaxCodes, setTaxSettings } from '@ledgerforce/tax';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { issueAdjustmentNote } from './adjustment-notes.ts';
@@ -55,9 +56,8 @@ async function seedTenant(
     for (const startYear of [2027, 2028]) {
       await generateFiscalYear(trx, { companyId: x.companyId, convention: 'AU', startYear });
     }
-    for (const [effectiveFrom, gstBasis, basFrequency] of settings) {
-      await setTaxSettings(trx, { companyId: x.companyId, effectiveFrom, gstBasis, basFrequency });
-    }
+    // Both bases in one company: older data since T-0499 (DL-1809), seeded past the guard.
+    await seedOlderTaxSettings(x.admin, x.companyId, settings);
   });
   return { party, user };
 }
@@ -271,19 +271,25 @@ describe('SS-PLAT-232: single-supply BAS preparation', () => {
     expect(p.labels).toEqual(full(PRESENTED_BAS_LABELS, { G18: '11000.0000', '1B': '1000.0000' }));
   });
 
-  it('SS-PLAT-232 AC-4 basis flag: in Apr–Jun 2027 (accruals) the open C5 recorded on the cash basis is flagged, not refused; C2 and C3 stay aged [T-0218]', async () => {
-    const p = await prepare('2027-04-01', '2027-06-30');
-    expect(p.basis).toBe('accrual');
-    expect(p.basFrequency).toBe('quarterly');
-    expect(p.basisFlags).toEqual([
-      { contractId: c.C5, reference: 'C5', contractBasis: 'cash', periodBasis: 'accrual' },
-    ]);
-    expect(p.agedUnbilled.map((x) => [x.reference, x.ageDays, x.balance])).toEqual([
-      ['C2', 258, '700.0000'],
-      ['C3', 222, '700.0000'],
-    ]);
+  // Superseded by T-0499 (DL-1809): the basis flag of Apr–Jun 2027 (C5 recorded on the cash
+  // basis in an accruals period) can only arise in settings that hold two bases, and a BAS after
+  // their first change is no longer prepared: the period is refused with the reason instead.
+  it('SS-PLAT-232 AC-4 basis flag: in Apr–Jun 2027, after the older settings change basis, preparation is refused BASIS_CHANGED (T-0499); before the change nothing is flagged [T-0218]', async () => {
+    const e = await prepare('2027-04-01', '2027-06-30').then(
+      () => ({ code: 'accepted', message: '' }),
+      (x: unknown) => x as { code: string; message: string },
+    );
+    expect(e.code).toBe('BASIS_CHANGED');
+    expect(e.message).toContain('1 Mar 2027');
     // January: C5 does not exist yet.
     expect((await prepare('2027-01-01', '2027-01-31')).basisFlags).toEqual([]);
+    // The aged report this test also checked, kept on the last month before the change: C2
+    // (since 2026-10-15) and C3 (since 2026-11-20) are both over 90 days old at 28 February.
+    const feb = await prepare('2027-02-01', '2027-02-28');
+    expect(feb.agedUnbilled.map((x) => [x.reference, x.ageDays, x.balance])).toEqual([
+      ['C2', 136, '700.0000'],
+      ['C3', 100, '700.0000'],
+    ]);
   });
 
   it('SS-PLAT-232 AC-4 the basis guard applies: a period across the cash change is refused BASIS_CHANGED_IN_PERIOD [T-0218]', async () => {
@@ -309,5 +315,90 @@ describe('SS-PLAT-232: single-supply BAS preparation', () => {
       (x: unknown) => x as { code: string },
     );
     expect(leak.code).toBe('NO_TAX_SETTINGS');
+  });
+});
+
+/** Resolves on its own, or 'pending' if not settled within `ms`. */
+const within = <T>(p: Promise<T>, ms: number) =>
+  Promise.race([p, new Promise<'pending'>((r) => setTimeout(() => r('pending'), ms))]);
+
+/** A company of the tenant on accruals from 2026-07-01, with the tax codes and one customer. */
+async function accrualsCompany(name: string): Promise<{ co: string; party: string }> {
+  const co = await f.addCompany(name);
+  const party = await f.inTenant(async (trx) => {
+    await seedTaxCodes(trx, co);
+    await setTaxSettings(trx, {
+      companyId: co,
+      effectiveFrom: '2026-07-01',
+      gstBasis: 'accrual',
+      basFrequency: 'monthly',
+    });
+    const p = await trx
+      .insertInto('app.party')
+      .values({ company_id: co, legal_name: `${name} Customer Pty Ltd`, status: 'active' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return p.id;
+  });
+  return { co, party };
+}
+
+describe('SS-PLAT-232 a contract on another basis than the company’s (T-0499 review 3 R3)', () => {
+  it('SS-PLAT-232 AC-4 basis flag, on older data: a company on the cash basis throughout whose August contract was made on accruals is flagged in August, not refused [T-0218, T-0499]', async () => {
+    const { co, party } = await accrualsCompany('Flag Older Co');
+    const contractId = await f.inTenant(
+      async (trx) =>
+        (
+          await createSingleSupplyContract(trx, {
+            companyId: co,
+            partyId: party,
+            reference: 'FLAG-1',
+            contractDate: '2026-08-01',
+            knownNet: '10000.00',
+            confirmedBy: owner,
+            idempotencyKey: 'flag-older-contract',
+          })
+        ).contractId,
+    );
+    // Older data: the settings rewritten to cash, past the guard, with the contract left on accruals.
+    await seedOlderTaxSettings(f.admin, co, [['2026-07-01', 'cash', 'monthly']]);
+    const p = await prepare('2026-08-01', '2026-08-31', f, co);
+    expect(p.basis).toBe('cash');
+    expect(p.basisFlags).toEqual([
+      { contractId, reference: 'FLAG-1', contractBasis: 'accrual', periodBasis: 'cash' },
+    ]);
+  });
+
+  it('contract creation holds the BAS recording fence before it reads the basis, so it waits for a basis correction in flight [T-0499 R3]', async () => {
+    const { co, party } = await accrualsCompany('Fence Contract Co');
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    let closed: () => void = () => {};
+    const isClosed = new Promise<void>((r) => {
+      closed = r;
+    });
+    const closer = f.inTenant(async (trx) => {
+      await closeBasRecordingFence(trx, co);
+      closed();
+      await held;
+    });
+    await isClosed;
+    const creation = f.inTenant((trx) =>
+      createSingleSupplyContract(trx, {
+        companyId: co,
+        partyId: party,
+        reference: 'FENCE-1',
+        contractDate: '2026-08-01',
+        knownNet: '10000.00',
+        confirmedBy: owner,
+        idempotencyKey: 'fence-contract',
+      }),
+    );
+    expect(await within(creation, 400)).toBe('pending');
+    release();
+    await closer;
+    expect((await creation).contractId).toBeTruthy();
   });
 });

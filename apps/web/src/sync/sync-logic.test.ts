@@ -205,8 +205,8 @@ describe('SS-PLAT-521: a Stripe payout matched to a deposit after its failure ha
 
   it('names the bank reconciliation, not Salesforce, and says to check the statement first', () => {
     expect(explainError(late)).toEqual({
-      heading: 'A failed Stripe payout is matched to a later bank deposit',
-      next: 'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, and the bank may date the line a day later than Stripe, so check first.',
+      heading: 'A failed Stripe payout is matched to a bank deposit on or after its failure date',
+      next: 'Check the bank statement line named below (the bank may date it a day later than Stripe): is it this payout? If so, keep the match and ignore the issue with a note. If not, and a completed bank reconciliation covers the line, it cannot be unmatched: the failure entry already cancelled the payout, so only record the deposit’s own entry, in an open period, if it is missing, and ignore the issue with a note. Otherwise unmatch it on the bank reconciliation screen (have a locked period reopened first; this cannot be undone), match the right entry and retry.',
       code: null,
     });
     expect(JSON.stringify(explainError(late))).not.toContain('Salesforce');
@@ -219,15 +219,15 @@ describe('SS-PLAT-521: a Stripe payout matched to a deposit after its failure ha
         "Stripe payout po_x failed on 2026-11-10 (the bank's date, Australia/Sydney), but its payout entry JNL-000001 is matched …",
     };
     expect(explainError(local)).toEqual({
-      heading: 'A failed Stripe payout is matched to a later bank deposit',
-      next: 'Check the bank statement line named below. If the deposit is not this payout, unmatch it on the bank reconciliation screen (reopen a completed reconciliation first) and match it to the right entry, then retry. Unmatching cannot be undone, so check first.',
+      heading: 'A failed Stripe payout is matched to a bank deposit on or after its failure date',
+      next: 'Check the bank statement line named below: is it this payout? If so, keep the match and ignore the issue with a note. If not, and a completed bank reconciliation covers the line, it cannot be unmatched: the failure entry already cancelled the payout, so only record the deposit’s own entry, in an open period, if it is missing, and ignore the issue with a note. Otherwise unmatch it on the bank reconciliation screen (have a locked period reopened first; this cannot be undone), match the right entry and retry.',
       code: null,
     });
   });
 
   it('the inbox heading is the same from the code alone, whatever the error name', () => {
     expect(explainError({ ...late, name: 'Error' }).heading).toBe(
-      'A failed Stripe payout is matched to a later bank deposit',
+      'A failed Stripe payout is matched to a bank deposit on or after its failure date',
     );
   });
 
@@ -277,6 +277,38 @@ describe('SS-PLAT-99: refusals in plain words', () => {
     ).toContain('sync.issues.manage');
     expect(syncMessageFor(new Error('offline'))).toBe(
       'LedgerForce did not answer. Check your connection, then try again.',
+    );
+  });
+});
+
+describe('SS-PLAT-559: a statement time zone change that no longer calls a flagged match late has its own words (T-0500)', () => {
+  const note = {
+    name: 'StripePayoutZoneChanged',
+    kind: null,
+    code: 'PAYOUT_ZONE_CHANGED',
+    http_status: null,
+    retryable: false,
+    message:
+      'The statement time zone of bank account Bankwest Operating was changed from Australia/Perth to Australia/Sydney. … The earlier issue stays open …',
+  };
+
+  it('SS-PLAT-559 says the earlier issue stays open and how to close the note, without Salesforce', () => {
+    expect(explainError(note)).toEqual({
+      heading: 'A time zone change means a flagged bank match no longer looks late',
+      next: 'The earlier issue about this payout stays open. Check the bank statement line, then retry or ignore that issue; afterwards retry this note to close it.',
+      code: null,
+    });
+    expect(JSON.stringify(explainError(note))).not.toContain('Salesforce');
+  });
+
+  it('SS-PLAT-559 the issue page says the earlier issue still needs a person', () => {
+    expect(issueHeadline(note, 'Journal entry X', 'Stripe', 'open')).toEqual({
+      title: 'Journal entry X: a time zone change affects a flagged bank match',
+      gloss:
+        'Status: Needs a person. Nothing was changed in the books or the bank match; the earlier issue stays open until a person deals with it.',
+    });
+    expect(issueHeadline(note, 'Journal entry X', 'Stripe', 'resolved').title).toBe(
+      'Journal entry X: the note on the time zone change was closed',
     );
   });
 });

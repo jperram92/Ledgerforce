@@ -8,13 +8,16 @@ import {
   bankRefusal,
   companyRefusal,
   dayText,
+  earlierStartNote,
   fiscalStart,
+  startsLaterText,
   percentOf,
   REMOVE_REMITTANCE,
   remittanceChoices,
   remittanceRefusal,
   remittanceText,
   taxRefusal,
+  BASIS_CHANGE_NOTE,
 } from './settings-logic.ts';
 
 describe('T-0176 settings logic', () => {
@@ -102,6 +105,10 @@ describe('T-0185 bank accounts logic (SS-PLAT-130)', () => {
     expect(bankRefusal(e(400, 'invalid_request', 'BSB must be 6 digits, got "06200"'))).toBe(
       'BSB must be 6 digits, got "06200".',
     );
+    // T-0500 bank re-review 2 R3: the zone changed after the person's preview.
+    expect(bankRefusal(e(409, 'ZONE_CHANGED', 'x'))).toBe(
+      'Someone changed this account’s statement time zone after you checked what would change, so nothing was saved. Check the new preview, then save again.',
+    );
     expect(bankRefusal(new Error('x'))).toBeNull();
     expect(bankRefusal(e(500, 'boom'))).toBeNull();
   });
@@ -182,5 +189,77 @@ describe('T-0183 remittance account logic (SS-PLAT-149)', () => {
     ).toBe('A reason is required.');
     expect(remittanceRefusal(new Error('x'))).toBeNull();
     expect(remittanceRefusal(e(500, { error: 'boom' }))).toBeNull();
+  });
+});
+
+describe('SS-PLAT-563 one GST basis per company [T-0499, DL-1809]', () => {
+  it('a refusal shows the API’s own text, which names the reason; without one it still says why and where to get advice', () => {
+    const api =
+      'A company has one GST basis in LedgerForce: this save would give it both the cash and the accruals basis.';
+    expect(
+      taxRefusal(new AdminApiError(422, { error: 'BASIS_CHANGE_REFUSED', message: api })),
+    ).toBe(api);
+    const text = taxRefusal(new AdminApiError(422, { error: 'BASIS_CHANGE_REFUSED' }));
+    expect(text).toContain('one GST basis');
+    expect(text).toContain('cannot yet move documents between the cash and accruals methods');
+    expect(text).toContain('registered tax or BAS agent');
+  });
+
+  it('the settings page says it before the form: one basis, the set-up correction and its three limits, and what a company on the wrong basis can do', () => {
+    for (const words of [
+      'one GST basis',
+      'cannot yet move documents between the cash and accruals methods',
+      'from the first month',
+      'recorded BAS',
+      'contract',
+      'GST-ADJ',
+      'do not record further BASs in LedgerForce',
+      'registered tax or BAS agent',
+      'already lodged must be corrected with the ATO',
+      'stay right in LedgerForce',
+      // T-0499 review 4 m2: what happens to the credit-note choice on the way back.
+      'after a change back to accruals it stays net until ATO adjustment is chosen again',
+    ])
+      expect(BASIS_CHANGE_NOTE).toContain(words);
+    expect(BASIS_CHANGE_NOTE).not.toMatch(/soon|coming|later release/i);
+  });
+});
+
+describe('SS-PLAT-574 tax settings that start later [T-0516 accounting re-review 2 M3]', () => {
+  it('names the row that starts later', () => {
+    expect(
+      startsLaterText({
+        effective_from: '2027-01-01',
+        gst_basis: 'accrual',
+        bas_frequency: 'quarterly',
+        credit_note_bas: 'net',
+      }),
+    ).toBe('Set from 1 Jan 2027: accrual basis, quarterly BAS. Nothing is in force today.');
+  });
+  it('warns before a save dated before the first settings date, and says the refusal the same way', () => {
+    expect(earlierStartNote('2026-10-01')).toBe(
+      'This makes LedgerForce prepare your BAS from 1 Oct 2026. Do this only if every sale and purchase from that day is entered here. It cannot be undone.',
+    );
+    expect(
+      taxRefusal(
+        new AdminApiError(422, {
+          error: 'EARLIER_START_NEEDS_CONFIRMATION',
+          message: 'This makes LedgerForce prepare your BAS from 2026-10-01. …',
+          first_from: '2027-01-01',
+        }),
+      ),
+    ).toBe(
+      'This makes LedgerForce prepare your BAS from an earlier day than 1 Jan 2027. Do this only if every sale and purchase from that day is entered here. It cannot be undone. Tick the box to confirm, then save again.',
+    );
+  });
+});
+
+describe('SS-PLAT-574 an earlier start in a year that does not exist [T-0516 accounting re-review 3 w2]', () => {
+  it("says the API's words", () => {
+    const message =
+      'No financial year of this company covers 1 Oct 2006. Add the financial year in Company settings first, or choose a later month.';
+    expect(
+      taxRefusal(new AdminApiError(422, { error: 'EARLIER_START_NO_FINANCIAL_YEAR', message })),
+    ).toBe(message);
   });
 });

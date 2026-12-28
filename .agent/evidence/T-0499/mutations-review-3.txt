@@ -1,0 +1,50 @@
+## M6 R1: refuse a recorded period too
+file: packages/modules/tax/src/bas-preparation.ts
+result: CAUGHT
+× September recorded with its snapshot and October recorded without one, then older settings change the basis on 1 September: both open with their record and a warning, the replay answers 200, October can be confirmed; November stays refused 296ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 7 skipped (8)
+
+## M7 R2: allow a one-row basis change
+file: packages/modules/tax/src/tax-settings.ts
+result: CAUGHT
+× M1 (review 3 R2): the first-date save to the basis every recorded BAS was made on is allowed and applies to every row; a save of one row is refused; the periods from the change on then prepare and record on it, with the documents posted after the change date right 241ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 17 skipped (18)
+
+## M8 R2: first-date save only converts rows when the first row differs
+file: packages/modules/tax/src/tax-settings.ts
+result: CAUGHT
+× M1 (review 3 R2): the first-date save to the basis every recorded BAS was made on is allowed and applies to every row; a save of one row is refused; the periods from the change on then prepare and record on it, with the documents posted after the change date right 177ms
+     × R2: older data with three rows (accruals July, cash October, cash quarterly January), August recorded on accruals: accruals from 1 July applies to every row, frequencies kept 93ms
+     × R2: the other direction (cash July, accruals October and January), August recorded on cash: cash from 1 July applies to every row 48ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 3 passed | 12 skipped (18)
+
+## M9 R3: contract creation without the fence
+file: packages/modules/ar/src/single-supply.ts
+result: CAUGHT
+× contract creation holds the BAS recording fence before it reads the basis, so it waits for a basis correction in flight [T-0499 R3] 48ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 1 passed | 7 skipped (9)
+
+## M10 R3: trigger judges contracts on every save
+file: packages/db/migrations/0121_tax_basis_change_guard.sql
+result: CAUGHT
+× R3: a cash company with an accruals contract saves a new frequency (200, never 500); then the first-date save to accruals, the contract’s basis, is allowed and applies to every row 167ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 1 passed | 6 skipped (8)
+
+## M11 m3: ato_adjustment left on cash
+file: packages/modules/tax/src/tax-settings.ts
+result: CAUGHT
+× m3: the first-date save to cash sets a later ato_adjustment row to net (ato_adjustment needs accruals); a frequency save then works 57ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 4 passed | 13 skipped (18)
+
+## M12 m4: audit without the other rows
+file: apps/api/src/settings/tax-settings.controller.ts
+result: CAUGHT
+× m4: the first-date save that changes every row is audited with every row it changed 128ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 1 passed | 6 skipped (8)

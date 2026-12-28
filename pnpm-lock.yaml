@@ -820,6 +820,9 @@ importers:
 
   packages/modules/setup:
     dependencies:
+      '@ledgerforce/ap':
+        specifier: workspace:*
+        version: link:../ap
       '@ledgerforce/ar':
         specifier: workspace:*
         version: link:../ar

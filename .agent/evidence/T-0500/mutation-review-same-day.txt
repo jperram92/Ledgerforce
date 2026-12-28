@@ -1,0 +1,5 @@
+MUTATION: same-day-after-receipt clause removed from app.payout_match_late
+     × SS-PLAT-559 a match of the 06/11 line in flight under Sydney, then the change to Perth: the change waits and then counts the committed match 90ms
+     × SS-PLAT-559 Perth to Sydney and back: the match the guard refused under Perth, made under Sydney, is listed, raised and in the release query 64ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 18 passed (20)

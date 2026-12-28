@@ -1,0 +1,54 @@
+Mutation: the payout guard does not take the zone lock (PERFORM pg_advisory_xact_lock_shared(...) -> NULL)
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38311
+stderr | packages/modules/bank/src/statement-timezone.db.test.ts
+pg pool: pool end() timed out; destroyed the remaining connections {"destroyed":2,"endTimeoutMs":5000}
+
+stdout | packages/modules/bank/src/statement-timezone.db.test.ts
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+
+stdout | packages/modules/bank/src/statement-timezone.db.test.ts
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+
+ ❯ |db| packages/modules/bank/src/statement-timezone.db.test.ts (15 tests | 2 failed) 78584ms
+     × SS-PLAT-559 change to Perth in flight, then a match of the 06/11 line: the guard waits and refuses it under Perth 10597ms
+     × SS-PLAT-559 a match of the 06/11 line in flight under Sydney, then the change to Perth: the change waits and then counts the committed match 60008ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/bank/src/statement-timezone.db.test.ts > SS-PLAT-559 a zone change, a match, a failure and the late-match handler at the same time [T-0500] > SS-PLAT-559 change to Perth in flight, then a match of the 06/11 line: the guard waits and refuses it under Perth
+Error: expected 1 advisory lock waiter(s)
+ ❯ waiters packages/modules/bank/src/statement-timezone.db.test.ts:331:9
+    329|     await new Promise((res) => setTimeout(res, 25));
+    330|   }
+    331|   throw new Error(`expected ${String(n)} advisory lock waiter(s)`);
+       |         ^
+    332| }
+    333|
+ ❯ packages/modules/bank/src/statement-timezone.db.test.ts:732:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/modules/bank/src/statement-timezone.db.test.ts > SS-PLAT-559 a zone change, a match, a failure and the late-match handler at the same time [T-0500] > SS-PLAT-559 a match of the 06/11 line in flight under Sydney, then the change to Perth: the change waits and then counts the committed match
+Error: Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ packages/modules/bank/src/statement-timezone.db.test.ts:738:3
+    736|   });
+    737|
+    738|   it('SS-PLAT-559 a match of the 06/11 line in flight under Sydney, th…
+       |   ^
+    739|     await change(bw, 'Australia/Sydney');
+    740|     await payout(bw, P7, 10700, '2026-11-05', FAIL);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 13 passed (15)
+   Start at  01:45:31
+   Duration  81.25s (transform 1.02s, setup 0ms, import 1.40s, tests 78.58s, environment 0ms)
+
