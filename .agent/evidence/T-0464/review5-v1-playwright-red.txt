@@ -1,0 +1,25 @@
+      238 |     await page.evaluate(() => document.fonts.ready);
+      239 |     const row = page.getByRole('row', { name: /BAS-7/ }).filter({ hasText: 'Get the note' });
+    > 240 |     await expect(row).toContainText(
+          |                       ^
+      241 |       'Get the note. Then check the claim count here: LedgerForce does not carry this one in by itself.',
+      242 |     );
+      243 |     await expect(row).not.toContainText('LedgerForce carries the decrease');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109/tests/e2e/web/bas-claim-count-real-api.spec.ts:240:23
+
+    Error Context: test-results/web-bas-claim-count-real-a-6b172--390-T-0464-re-review-5-v1--chromium/error-context.md
+
+    Error Context: test-results/web-bas-claim-count-real-a-6b172--390-T-0464-re-review-5-v1--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-claim-count-real-a-6b172--390-T-0464-re-review-5-v1--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-claim-count-real-a-6b172--390-T-0464-re-review-5-v1--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  1 failed
+    [chromium] › tests/e2e/web/bas-claim-count-real-api.spec.ts:227:1 › SS-PLAT-561 the waiting list does not promise a carry for a decrease a record still claims @ 1440 and 390 [T-0464 re-review 5 v1] 
+  1 passed (19.2s)

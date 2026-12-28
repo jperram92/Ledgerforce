@@ -213,6 +213,10 @@ const REFUSALS: Readonly<Record<string, string>> = {
   invalid_report_query: 'Check the dates: they must be real days, with From on or before To.',
 };
 
+/** T-0464: statement refusals whose server message names the field to fix. */
+// T-0464 review 1 M4: ALREADY_CLAIMED (a preparer confirmation) says why and what to do.
+const SAY_WHY = new Set(['INVALID_STATEMENT', 'NOT_A_CANDIDATE', 'ALREADY_CLAIMED']);
+
 export function reportMessage(error: unknown): string {
   if (error instanceof AdminApiError) {
     // T-0499 (DL-1809): the API names the day the basis changed; its text is the explanation.
@@ -220,6 +224,9 @@ export function reportMessage(error: unknown): string {
       return error.body['message'];
     const known = REFUSALS[error.code];
     if (known) return known;
+    const why = error.body['message'];
+    if (SAY_WHY.has(error.code) && typeof why === 'string' && why.trim() !== '')
+      return `LedgerForce did not record this: ${why}. Fix it and try again.`;
   }
   return messageFor(error);
 }

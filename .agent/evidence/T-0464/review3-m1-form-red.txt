@@ -1,0 +1,6 @@
+  ✘  1 [chromium] › tests/e2e/web/bas-lodged-statement-real-api.spec.ts:202:1 › SS-PLAT-560 October records the GST correction of September it reported, as the warning advises, sending no answers it did not change @ 1440 and 390 [T-0464 re-review 2 R1, re-review 3 m1] (7.4s)
+    Error: expect(received).not.toHaveProperty(path)
+    Expected path: not "checked"
+    Received value: []
+    > 232 |       expect(f.posted.at(-1)).not.toHaveProperty('checked');
+  1 failed
