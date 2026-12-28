@@ -342,12 +342,15 @@ describe('SS-PLAT-579 org rule and disconnect over HTTP [T-0518]', () => {
 
 describe('invoice_from on the billing settings [T-0518, ADR-0151 8a]', () => {
   const PUT = '/setup/salesforce/billing';
-  const put = (invoice_from: unknown) =>
-    call(api, 'PUT', PUT, 'fa', {
+  // DL-1855 (security review 1 L3): a day earlier than the one in force needs a fresh step-up and
+  // a confirmation naming the day, so the helper confirms the day it sends.
+  const put = (invoice_from: unknown, who = 'fa', confirm: unknown = invoice_from) =>
+    call(api, 'PUT', PUT, who, {
       company_id: f.companyId,
       invoice_trigger: 'opportunity',
       won_stages: ['Closed Won'],
       ...(invoice_from === undefined ? {} : { invoice_from }),
+      ...(confirm === undefined ? {} : { confirm_invoice_from: confirm }),
     });
 
   it('GET offers the day of the first connection as the default', async () => {
@@ -359,6 +362,7 @@ describe('invoice_from on the billing settings [T-0518, ADR-0151 8a]', () => {
   });
 
   it('PUT requires a real date, not before the first tax settings, at most a year ahead; a change is audited before and after', async () => {
+    await stepUp('fa');
     expect((await put(undefined)).status).toBe(400);
     expect((await put('2026-02-30')).status).toBe(400);
     const early = await put('2026-06-30');
@@ -383,5 +387,172 @@ describe('invoice_from on the billing settings [T-0518, ADR-0151 8a]', () => {
     ).rows;
     expect(audit.at(-1)?.before?.invoiceFrom).toBe('2026-07-01');
     expect(audit.at(-1)?.after.invoiceFrom).toBe('2026-08-01');
+  });
+});
+
+describe('security review 1 (T-0518): replay, earlier invoice_from, tokens, no pooled connection during the exchange [T-0518, DL-1855]', () => {
+  const PUT = '/setup/salesforce/billing';
+  let token = '';
+
+  it('L4: connecting again with the details of a connection that was disconnected is 409, not a replay of the old connection', async () => {
+    await stepUp('fa');
+    const key = randomUUID();
+    const { res, body } = await connect(ORG_A, key);
+    expect(res.status).toBe(201);
+    const disconnected = await call(api, 'POST', `${BASE}/disconnect`, 'fa', {
+      company_id: f.companyId,
+    });
+    expect(disconnected.status).toBe(200);
+    const again = await call(api, 'POST', BASE, 'fa', body, key);
+    expect(again.status).toBe(409);
+    expect(await again.json()).toMatchObject({ error: 'KEY_PAIR_NOT_PENDING' });
+    const view = (await (
+      await call(api, 'GET', `${BASE}?company_id=${f.companyId}`, 'fa')
+    ).json()) as { connection: unknown };
+    expect(view.connection).toBeNull();
+  });
+
+  it('L3: moving invoice_from earlier needs a fresh step-up and a confirmation that names the day; a later day needs neither', async () => {
+    await stepUp('fa');
+    const set = await call(api, 'PUT', PUT, 'fa', {
+      company_id: f.companyId,
+      invoice_trigger: 'opportunity',
+      won_stages: ['Closed Won'],
+      invoice_from: '2026-12-01',
+      confirm_invoice_from: '2026-12-01',
+    });
+    expect(set.status).toBe(200);
+    const body = (day: string, confirm?: string) => ({
+      company_id: f.companyId,
+      invoice_trigger: 'opportunity',
+      won_stages: ['Closed Won'],
+      invoice_from: day,
+      ...(confirm === undefined ? {} : { confirm_invoice_from: confirm }),
+    });
+    // fa2 never steps up.
+    const stale = await call(api, 'PUT', PUT, 'fa2', body('2026-07-01', '2026-07-01'));
+    expect(stale.status).toBe(401);
+    expect(await stale.json()).toEqual({ error: 'step_up_required', max_age: 300 });
+    const unconfirmed = await call(api, 'PUT', PUT, 'fa', body('2026-07-01'));
+    expect(unconfirmed.status).toBe(409);
+    const words = (await unconfirmed.json()) as { error: string; message: string; day: string };
+    expect(words).toMatchObject({ error: 'INVOICE_FROM_EARLIER', day: '2026-07-01' });
+    expect(words.message).toContain('1 July 2026'); // en-AU short month
+    expect(words.message).toContain('drafted');
+    const otherDay = await call(api, 'PUT', PUT, 'fa', body('2026-07-01', '2026-08-01'));
+    expect(otherDay.status).toBe(409);
+    const later = await call(api, 'PUT', PUT, 'fa2', body('2026-12-15'));
+    expect(later.status).toBe(200);
+    const confirmed = await call(api, 'PUT', PUT, 'fa', body('2026-07-01', '2026-07-01'));
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toMatchObject({ invoice_from: '2026-07-01' });
+  });
+
+  it('L3: an API token can neither move invoice_from earlier nor test the connection', async () => {
+    await stepUp('fa');
+    const issued = await fetch(`${api.url}/api-tokens`, {
+      method: 'POST',
+      headers: {
+        cookie: `lf_session=${cookies.get('fa') ?? ''}`,
+        'sec-fetch-site': 'same-origin',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'setup',
+        scopes: ['settings.read', 'settings.setup.manage'],
+      }),
+    });
+    expect(issued.status).toBe(201);
+    token = ((await issued.json()) as { token: string }).token;
+    const byToken = (method: string, path: string, b: unknown) =>
+      fetch(`${api.url}${path}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+          'idempotency-key': randomUUID(),
+        },
+        body: JSON.stringify(b),
+      });
+    // A later day first (no step-up needed), then the token tries to move it back.
+    const later = await call(api, 'PUT', PUT, 'fa', {
+      company_id: f.companyId,
+      invoice_trigger: 'opportunity',
+      won_stages: ['Closed Won'],
+      invoice_from: '2026-12-01',
+    });
+    expect(later.status).toBe(200);
+    const earlier = await byToken('PUT', PUT, {
+      company_id: f.companyId,
+      invoice_trigger: 'opportunity',
+      won_stages: ['Closed Won'],
+      invoice_from: '2026-07-01',
+      confirm_invoice_from: '2026-07-01',
+    });
+    expect(earlier.status).toBe(403);
+    expect(await earlier.json()).toMatchObject({ error: 'token_not_allowed' });
+    const check = await byToken('POST', `${BASE}/check`, { company_id: f.companyId });
+    expect(check.status).toBe(403);
+    expect(await check.json()).toMatchObject({ error: 'token_not_allowed' });
+  });
+
+  it('L7: Test connection holds no pooled database connection while Salesforce is asked (slow endpoint, pool of 3)', async () => {
+    await stepUp('fa');
+    const { kp, res } = await connect(ORG_A);
+    expect(res.status).toBe(201);
+    activeCert = kp.certificate_pem;
+    const slow = await createApi({
+      databaseUrl: f.tdb.url('lf_app'),
+      sessions: {},
+      kms,
+      documentOutbox: { publish: () => Promise.resolve() },
+      salesforceTokenHttp: fake.http,
+      poolSize: 3,
+    });
+    try {
+      if (!slow.sessions) throw new Error('sessions not configured');
+      const cookie = await slow.sessions.create(f.tenantId, {
+        userId: people['fa']?.id ?? '',
+        amr: ['pwd', 'otp'],
+        acr: null,
+        authTime: new Date(),
+      });
+      const h = {
+        cookie: `lf_session=${cookie}`,
+        'sec-fetch-site': 'same-origin',
+        'content-type': 'application/json',
+      };
+      fake.delayMs = 2_500;
+      const checks = [1, 2, 3].map(() =>
+        fetch(`${slow.url}${BASE}/check`, {
+          method: 'POST',
+          headers: { ...h, 'idempotency-key': randomUUID() },
+          body: JSON.stringify({ company_id: f.companyId }),
+        }),
+      );
+      await new Promise((r) => setTimeout(r, 500));
+      const started = Date.now();
+      const view = await fetch(`${slow.url}${BASE}?company_id=${f.companyId}`, { headers: h });
+      const took = Date.now() - started;
+      expect(view.status).toBe(200);
+      expect(took).toBeLessThan(1_000);
+      const answers = await Promise.all(checks);
+      for (const a of answers) {
+        expect(a.status).toBe(200);
+        expect(await a.json()).toMatchObject({ result: 'ok' });
+      }
+      // Each check is audited, as before, though it ran in its own transactions.
+      const audited = (
+        await f.admin.query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM audit.audit_log
+            WHERE tenant_id = $1 AND action LIKE 'POST %/check'`,
+          [f.tenantId],
+        )
+      ).rows[0]?.n;
+      expect(Number(audited)).toBeGreaterThanOrEqual(3);
+    } finally {
+      fake.delayMs = 0;
+      await slow.close();
+    }
   });
 });

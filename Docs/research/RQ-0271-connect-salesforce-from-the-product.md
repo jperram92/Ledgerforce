@@ -147,6 +147,23 @@ makes the key (F7) in two steps; another org allowed while nothing moved, `is_sa
 username and consumer key masked in the audit, not logged; disconnect during work tested with two
 sessions; setup rows and events in the activation transaction. ADR-0151 records them.
 
+### F9 — The clicks in Salesforce Setup for the screen's step 2 (2026-12-28, coordinator screen point 3)
+
+The names on the screen come from Salesforce's documentation for External Client Apps, read as
+search extracts (developer.salesforce.com could not be opened from this session; DNS refused).
+They have not been checked in a real org; T-0520 confirms or corrects them.
+
+- Setup, Quick Find **External Client App Manager**; open the app or **New External Client App**
+  (S-ECA1, S-ECA2).
+- **Settings** tab, **OAuth Settings**, **Edit**: scope **Manage user data via APIs (api)** (S-ECA3,
+  a vendor guide; Salesforce's own page for the label was not seen), **Enable JWT Bearer Flow** and
+  the certificate upload (S-ECA1, S-ECA3, S-ECA4).
+- **Policies** tab, **Edit**, **OAuth Policies**, **Permitted Users**: **Admin approved users are
+  pre-authorized**, then the profile or permission set of the integration user (S-ECA1, S-ECA4;
+  without it Salesforce answers "user hasn't approved this consumer", RQ-0024 S7).
+- **Settings** tab, **OAuth Settings**, **Consumer Key and Secret**, after a code sent by email
+  (S-ECA2, S-ECA5).
+
 ## Conclusion / plan for T-0518 (for the coordinator)
 
 Written before F8; ADR-0151 supersedes items 1 and 2.
@@ -191,3 +208,13 @@ Written before F8; ADR-0151 supersedes items 1 and 2.
 - RQ-0024 (JWT bearer flow; token response fields), RQ-0036 (Pub/Sub metadata: `tenantid` = org id;
   reference client pozil/pub-sub-api-node-client), RQ-0215 (instance hosts), RQ-0270 (G6, G7, C1–C3).
 - simple-salesforce issue #672 (My Domain token URL, `aud` login/test only) — secondary; Q5 open.
+- S-ECA1 Salesforce, "Configure a JWT Bearer Flow" (Analytics SDK guide),
+  https://developer.salesforce.com/docs/analytics/sdk/guide/sdk-setup-auth-extended.html — search extract, 2026-12-28.
+- S-ECA2 Salesforce, "Create an External Client App in Your Org" (Salesforce DX guide),
+  https://developer.salesforce.com/docs/platform/sfdx-dev/guide/sfdx-dev-auth-eca.html — search extract, 2026-12-28.
+- S-ECA3 Cloudaware, "Ext client app with JWT bearer flow",
+  https://docs.cloudaware.com/automation/ca-apis/connect-to-cloudaware-cmdb/ext-client-app-with-jwt-bearer-flow/ — secondary, search extract.
+- S-ECA4 Snowflake, "Openflow Connector for Salesforce Bulk API: Set up Salesforce",
+  https://docs.snowflake.com/user-guide/data-integration/openflow/connectors/salesforce-bulk-api/setup-salesforce — secondary, search extract.
+- S-ECA5 Salesforce, "Create an OAuth-Enabled External Client App" (headless identity guide),
+  https://developer.salesforce.com/docs/platform/headless-identity-impl-guide/guide/headless-identity-get-consumer-key.html — search extract.

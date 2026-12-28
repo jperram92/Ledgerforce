@@ -32,7 +32,8 @@ import {
 } from '../authz/permission.decorator.ts';
 import type { Clock } from '../auth/session.service.ts';
 import { commitPointOf } from './commit-point.decorator.ts';
-import { ownTransactionsOf } from './own-transactions.decorator.ts';
+import { MUTATING_OWN_TRANSACTION_ROUTES } from './own-transactions.check.ts';
+import { ownTransactionsMutatingOf, ownTransactionsOf } from './own-transactions.decorator.ts';
 import { SavepointTracker } from './savepoint-tracker.ts';
 import {
   runInTenantTx,
@@ -134,6 +135,8 @@ export class TenantInterceptor implements NestInterceptor {
     const stepUpWhen = stepUpWhenOf(ctx.getHandler(), ctx.getClass());
     const sod = sodOf(ctx.getHandler());
     const own = ownTransactionsOf(ctx.getHandler());
+    const ownMutating = ownTransactionsMutatingOf(ctx.getHandler());
+    const routeName = `${ctx.getClass().name}.${ctx.getHandler().name}`;
     const declaresCommitPoint = commitPointOf(ctx.getHandler()) !== undefined;
     const req = ctx.switchToHttp().getRequest<Request>();
     return from(this.resolver.resolve(req)).pipe(
@@ -143,7 +146,18 @@ export class TenantInterceptor implements NestInterceptor {
         const authorize = (trx: Transaction<Database>) =>
           this.authorize(trx, req, claim, { access, stepUp, stepUpWhen, sod });
         const handled: Promise<unknown> = own
-          ? this.runOwnTransactions(req, claim.tenantId, authorize, sod !== undefined, stepUp, next)
+          ? this.runOwnTransactions(
+              req,
+              claim.tenantId,
+              authorize,
+              sod !== undefined,
+              stepUp,
+              next,
+              {
+                mutating: ownMutating,
+                routeName,
+              },
+            )
           : withTenant(this.db, claim.tenantId, async (trx) => {
               const { userId, permissions, stepUpMet, sodCheck } = await authorize(trx);
               // The commit point (ADR-0119 and its r15 addendum): only on a route that declares
@@ -284,19 +298,42 @@ export class TenantInterceptor implements NestInterceptor {
     hasSod: boolean,
     stepUp: number | null,
     next: CallHandler,
+    route: { mutating: boolean; routeName: string } = { mutating: false, routeName: '' },
   ): Promise<unknown> {
     // Defence in depth: OwnTransactionsCheck already refuses to boot with such a route (T-0256).
-    if (!READ_METHODS.has(req.method) || hasSod) {
+    // A mutating route needs the flag and a place on the pinned allow-list (DL-1855).
+    const mutatingAllowed =
+      route.mutating && MUTATING_OWN_TRANSACTION_ROUTES.has(route.routeName) && !hasSod;
+    if ((!READ_METHODS.has(req.method) && !mutatingAllowed) || hasSod) {
       throw new Error('@OwnTransactions is only for read-method routes without @SoD (ADR-0108)');
     }
     const found = (a: Authorized): RunAccess => runAccessOf(a, stepUp);
     const first = await withTenant(this.db, tenantId, authorize);
-    return runOutsideTenantTx(
+    const mutating = !READ_METHODS.has(req.method);
+    let audited = false;
+    const result = await runOutsideTenantTx(
       (fn) => withTenant(this.db, tenantId, fn),
       async (trx) => found(await authorize(trx)),
       found(first),
       () => lastValueFrom(next.handle(), { defaultValue: undefined }),
+      mutating
+        ? {
+            recordAudit: async (trx, audit) => {
+              if (audited) throw new Error('AuditTrail.record: the request is already audited');
+              await this.writeAudit(trx, req, audit);
+              audited = true;
+            },
+          }
+        : {},
     );
+    // Every successful mutation is audited (design §6.8): a mutating own-transactions handler
+    // that recorded no row is a programming error, answered 500 (DL-1855).
+    if (mutating && !audited) {
+      throw new Error(
+        `${route.routeName}: a mutating @OwnTransactions route recorded no audit row`,
+      );
+    }
+    return result;
   }
 
   /** The request audit row (design §6.8): one per successful mutation, and one per commit point. */

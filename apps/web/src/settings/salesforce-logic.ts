@@ -22,8 +22,34 @@ const CHECK_WORDS: Record<string, string> = {
   invalid_user: 'Salesforce does not know this username, or the user is inactive.',
   not_preauthorized: 'The integration user is not pre-authorised for the External Client App.',
   token_endpoint_unavailable: 'Salesforce did not answer in time. Try again in a few minutes.',
-  org_changed: 'These details now sign in to another Salesforce org.',
+  org_changed:
+    'Salesforce answered for another org than the one this company is connected to. Nothing was stored or sent. A refreshed sandbox is the usual cause: a refresh gives it a new org id. To use the new org, connect it again below.',
+  org_unknown:
+    'Salesforce accepted the sign-in but did not say which org it belongs to. Nothing was stored. Test again; if it says the same, connect again below.',
 };
+
+const DAY = new Intl.DateTimeFormat('en-AU', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** 2026-07-01 → "1 July 2026" (the API's dates are calendar days, not instants). */
+export function dayText(iso: string): string {
+  return DAY.format(new Date(`${iso}T00:00:00Z`));
+}
+
+/** The sentence after "Connected" or "Saved": what is invoiced from which day, or that nothing is yet. */
+export function invoicingText(invoiceFrom: string | null, suggested: string | null): string {
+  if (invoiceFrom) return `Deals won from ${dayText(invoiceFrom)} are invoiced.`;
+  return (
+    'Nothing is imported or drafted yet: choose the day to invoice deals from under What starts an invoice and save it' +
+    (suggested
+      ? ` (suggested: ${dayText(suggested)}, the day Salesforce was first connected).`
+      : '.')
+  );
+}
 
 export function checkText(result: string | null): string {
   if (result === null) return 'Not checked yet.';

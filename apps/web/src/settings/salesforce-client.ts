@@ -86,7 +86,13 @@ export interface SalesforceClient {
   billing(companyId: string): Promise<BillingSetup>;
   saveBilling(
     companyId: string,
-    input: { invoice_trigger: string; won_stages: string[]; invoice_from: string },
+    input: {
+      invoice_trigger: string;
+      won_stages: string[];
+      invoice_from: string;
+      /** The day again, when it is earlier than the one in force (security review 1 L3). */
+      confirm_invoice_from?: string;
+    },
     key: string,
   ): Promise<BillingSetup>;
 }

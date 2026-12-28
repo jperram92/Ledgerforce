@@ -19,16 +19,20 @@
  * - `GET` / `PUT /setup/salesforce/billing` {company_id, invoice_trigger, won_stages, invoice_from}
  *   (settings.read / settings.setup.manage): invoice_from is required and validated (decision 8a).
  *
- * The connect and check routes run in the request transaction (@OwnTransactions is for read
- * methods only, ADR-0108). No lock is held during the token exchange: the key is read without one,
- * the exchange is limited to 15 s, and the writes and locks come after it. The transaction's idle
- * timeout is set for the exchange, as the bills mailbox Test does. Without a key service the routes
- * that seal or open a key answer 503 `kms_not_configured`; without the outbox, connect and
- * disconnect answer 503 `outbox_unavailable`.
+ * The connect and check routes run their own short transactions (@OwnTransactions({ mutating:
+ * true }), allow-listed by DL-1855, the ADR-0108 amendment of security review 1 L7): no pooled
+ * connection or lock is held while Salesforce is asked (at most 15 s). The access checks are
+ * repeated in each transaction, and the audit row is written in the transaction that makes the
+ * change. Test connection refuses API tokens (L3). Moving invoice_from earlier than the day in
+ * force needs a 300 s step-up and `confirm_invoice_from` naming the day, and is refused to API
+ * tokens (L3). Without a key service the routes that seal or open a key answer 503
+ * `kms_not_configured`; without the outbox, connect and disconnect answer 503
+ * `outbox_unavailable`.
  */
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   HttpCode,
@@ -40,8 +44,10 @@ import {
   Post,
   Put,
   Query,
+  Req,
   Res,
   ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import type { DocumentOutbox } from '@ledgerforce/ar';
 import {
@@ -59,21 +65,63 @@ import {
   trustedInstanceOrigin,
   type ConnectionEvents,
   type HttpPost,
-  type TenantRun,
 } from '@ledgerforce/connector-salesforce';
 import type { Database } from '@ledgerforce/db';
 import type { Kms } from '@ledgerforce/shared/crypto';
-import type { Response } from 'express';
-import { sql, type Transaction } from 'kysely';
+import type { Request, Response } from 'express';
+import type { Transaction } from 'kysely';
+import { tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
 import type { Clock } from '../auth/session.service.ts';
 import { RequirePermission, RequireStepUp } from '../authz/permission.decorator.ts';
 import { bad, bodyOf, companyOf, requireKey, uuid } from '../settings/settings-common.ts';
+import { OwnTransactions } from '../tenancy/own-transactions.decorator.ts';
 import { AuditTrail, scope, TenantTx } from '../tenancy/tenant-tx.ts';
 import { CLOCK, DOCUMENT_OUTBOX, KMS, SALESFORCE_TOKEN_HTTP } from '../tokens.ts';
 
 const STEP_UP_SECONDS = 300;
-/** Longer than the 15 s exchange limit, so the request transaction survives it. */
-const EXCHANGE_IDLE_TIMEOUT = '25s';
+
+const tokenRefused = (what: string) =>
+  new ForbiddenException({
+    error: 'token_not_allowed',
+    message: `${what} needs a person signed in; an API token cannot do it.`,
+  });
+
+const DAY = new Intl.DateTimeFormat('en-AU', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+/** 2026-07-01 → "1 Jul 2026". */
+const dayWords = (iso: string) => DAY.format(new Date(`${iso}T00:00:00Z`));
+
+/**
+ * The day deals are invoiced from now: the saved invoice_from, else the default (the day of the
+ * first connection), else null (never connected, nothing saved).
+ */
+async function invoiceFromInForce(
+  trx: Transaction<Database>,
+  companyId: string,
+): Promise<string | null> {
+  const s = await getBillingSetup(trx, companyId);
+  return s.invoiceFrom ?? s.invoiceFromDefault;
+}
+
+/**
+ * The conditional step-up of PUT billing (security review 1 L3, ADR-0083): a session moving
+ * invoice_from earlier than the day in force. An API token is not asked for a step-up here: the
+ * handler refuses it outright (403 token_not_allowed).
+ */
+async function invoiceFromEarlier(req: Request, trx: Transaction<Database>): Promise<boolean> {
+  if (tokenPrincipalOf(req)) return false;
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  const companyId = b['company_id'];
+  const day = b['invoice_from'];
+  if (typeof companyId !== 'string' || typeof day !== 'string') return false;
+  if (!/^[0-9a-f-]{36}$/i.test(companyId)) return false;
+  const inForce = await invoiceFromInForce(trx, companyId);
+  return inForce !== null && day < inForce;
+}
 
 const noKms = () => new ServiceUnavailableException({ error: 'kms_not_configured' });
 const noOutbox = () =>
@@ -130,15 +178,6 @@ export class SalesforceConnectionController {
     const outbox = this.outbox;
     if (!outbox) throw noOutbox();
     return { publish: (trx, e) => outbox.publish(trx, e) };
-  }
-
-  /** The request transaction as a runner; the exchange gets a longer idle timeout. */
-  private async runner(): Promise<TenantRun> {
-    const trx = this.tx.get();
-    await sql`SELECT set_config('idle_in_transaction_session_timeout', ${EXCHANGE_IDLE_TIMEOUT}, true)`.execute(
-      trx,
-    );
-    return <R>(fn: (t: Transaction<Database>) => Promise<R>) => fn(trx);
   }
 
   private userId(): string | null {
@@ -270,6 +309,7 @@ export class SalesforceConnectionController {
   @Post('connection')
   @RequirePermission('settings.setup.manage')
   @RequireStepUp(STEP_UP_SECONDS)
+  @OwnTransactions({ mutating: true })
   async connect(
     @Res({ passthrough: true }) res: Response,
     @Headers('idempotency-key') key: string | undefined,
@@ -284,23 +324,25 @@ export class SalesforceConnectionController {
     const environment = environmentOf(b['environment']);
     if (!this.kms) throw noKms();
     const events = this.events();
-    const trx = this.tx.get();
-    await companyOf(trx, companyId);
-    const replay = await this.replayOf(
-      trx,
-      companyId,
-      keyPairId,
-      consumerKey,
-      username,
-      environment,
-    );
+    const replay = await this.tx.run(async (trx) => {
+      await companyOf(trx, companyId);
+      return this.replayOf(trx, companyId, keyPairId, consumerKey, username, environment);
+    });
     if (replay) {
+      // Nothing changed: the audit row says the answer was replayed.
+      await this.tx.run((trx) =>
+        this.audit.record(trx, {
+          entityType: 'salesforce_connection',
+          entityId: replay.connection_id,
+          after: { company_id: companyId, replayed: true },
+        }),
+      );
       res.status(200);
       return replay;
     }
     let r;
     try {
-      r = await connectSalesforce(await this.runner(), this.kms, companyId, {
+      r = await connectSalesforce((fn) => this.tx.run(fn), this.kms, companyId, {
         keyPairId,
         consumerKey,
         username,
@@ -309,24 +351,25 @@ export class SalesforceConnectionController {
         events,
         createdBy: this.userId(),
         now: this.clock.now(),
+        beforeCommit: (trx, made) =>
+          this.audit.record(trx, {
+            entityType: 'salesforce_connection',
+            entityId: made.connectionId,
+            after: {
+              company_id: companyId,
+              event: made.event,
+              org_id: made.orgId,
+              is_sandbox: made.isSandbox,
+              org_changed: made.orgChanged,
+              previous_connection_id: made.previousConnectionId,
+              username: masked(username),
+              consumer_key: masked(consumerKey),
+            },
+          }),
       });
     } catch (e) {
       refusal(e);
     }
-    this.audit.describe({
-      entityType: 'salesforce_connection',
-      entityId: r.connectionId,
-      after: {
-        company_id: companyId,
-        event: r.event,
-        org_id: r.orgId,
-        is_sandbox: r.isSandbox,
-        org_changed: r.orgChanged,
-        previous_connection_id: r.previousConnectionId,
-        username: masked(username),
-        consumer_key: masked(consumerKey),
-      },
-    });
     res.status(201);
     return {
       connection_id: r.connectionId,
@@ -355,6 +398,9 @@ export class SalesforceConnectionController {
       .where('k.id', '=', keyPairId)
       .where('k.company_id', '=', companyId)
       .where('k.status', '=', 'used')
+      // Security review 1 L4: only the connection in force is replayed; a disconnected or
+      // replaced one is not (the key pair is then simply no longer pending).
+      .where('c.status', '=', 'active')
       .executeTakeFirst();
     if (
       !c ||
@@ -375,25 +421,33 @@ export class SalesforceConnectionController {
   @Post('connection/check')
   @HttpCode(200)
   @RequirePermission('settings.setup.manage')
-  async check(@Headers('idempotency-key') key: string | undefined, @Body() body: unknown) {
+  @OwnTransactions({ mutating: true })
+  async check(
+    @Req() req: Request,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: unknown,
+  ) {
+    // Security review 1 L3: a check signs in to Salesforce and stores a token; a person does it.
+    if (tokenPrincipalOf(req)) throw tokenRefused('Testing the Salesforce connection');
     requireKey(key);
     const companyId = uuid(bodyOf(body)['company_id'], 'company_id');
     if (!this.kms) throw noKms();
-    await companyOf(this.tx.get(), companyId);
+    await this.tx.run((trx) => companyOf(trx, companyId));
     let r;
     try {
-      r = await checkConnection(await this.runner(), this.kms, companyId, {
+      r = await checkConnection((fn) => this.tx.run(fn), this.kms, companyId, {
         http: this.http,
         now: this.clock.now(),
+        beforeCommit: (trx, checked) =>
+          this.audit.record(trx, {
+            entityType: 'salesforce_connection',
+            entityId: checked.connectionId,
+            after: { checked_at: checked.checkedAt.toISOString(), result: checked.result },
+          }),
       });
     } catch (e) {
       refusal(e);
     }
-    this.audit.describe({
-      entityType: 'salesforce_connection',
-      entityId: r.connectionId,
-      after: { checked_at: r.checkedAt.toISOString(), result: r.result },
-    });
     return {
       connection_id: r.connectionId,
       result: r.result,
@@ -442,7 +496,12 @@ export class SalesforceConnectionController {
 
   @Put('billing')
   @RequirePermission('settings.setup.manage')
-  async setBilling(@Headers('idempotency-key') key: string | undefined, @Body() body: unknown) {
+  @RequireStepUp(STEP_UP_SECONDS, invoiceFromEarlier)
+  async setBilling(
+    @Req() req: Request,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: unknown,
+  ) {
     requireKey(key);
     const b = bodyOf(body);
     const companyId = uuid(b['company_id'], 'company_id');
@@ -458,6 +517,29 @@ export class SalesforceConnectionController {
     if (typeof invoiceFrom !== 'string') bad('invoice_from is required (YYYY-MM-DD)');
     const trx = this.tx.get();
     await companyOf(trx, companyId);
+    const inForce = await invoiceFromInForce(trx, companyId);
+    if (inForce !== null && typeof invoiceFrom === 'string' && invoiceFrom < inForce) {
+      // Security review 1 L3: an earlier day drafts invoices for deals already won. A person
+      // decides it, freshly stepped up, confirming the day by name.
+      if (tokenPrincipalOf(req)) throw tokenRefused('Invoicing deals from an earlier day');
+      if (!this.tx.stepUpVerified(STEP_UP_SECONDS)) {
+        throw new UnauthorizedException({ error: 'step_up_required', max_age: STEP_UP_SECONDS });
+      }
+      if (b['confirm_invoice_from'] !== invoiceFrom) {
+        throw new HttpException(
+          {
+            error: 'INVOICE_FROM_EARLIER',
+            day: invoiceFrom,
+            in_force: inForce,
+            message:
+              `Deals won from ${dayWords(invoiceFrom)} on will be drafted as invoices, including ` +
+              `deals won before ${dayWords(inForce)}, the day in force now. Confirm ` +
+              `${dayWords(invoiceFrom)} to go ahead.`,
+          },
+          HttpStatus.CONFLICT,
+        );
+      }
+    }
     let r;
     try {
       r = await setBillingSetup(trx, companyId, {

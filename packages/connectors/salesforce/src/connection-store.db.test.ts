@@ -285,6 +285,24 @@ describe('SS-PLAT-51: Salesforce connection secrets encrypted at rest, never ret
         .set({ status: 'active' })
         .where('company_id', '=', otherCompanyId)
         .execute(),
+      // DL-1855 (security review 1 L6): reactivating the superseded row is now refused by the
+      // trigger before the one-active index is reached; the index has its own test below.
+    ).rejects.toMatchObject({ code: '23514' });
+  });
+
+  it('two active connections for one company are refused by the one-active index (23505)', async () => {
+    // A second active row inserted directly (no reactivation, so the trigger does not apply).
+    await expect(
+      sql`INSERT INTO app.salesforce_connection
+            (id, tenant_id, company_id, auth_flow, login_url, username, consumer_key,
+             private_key_ct, private_key_iv, private_key_tag, private_key_dek_wrapped,
+             private_key_kek_id, private_key_enc_version, cert_not_after, cert_sha256, status)
+          SELECT gen_random_uuid(), tenant_id, company_id, auth_flow, login_url, username,
+                 consumer_key, private_key_ct, private_key_iv, private_key_tag,
+                 private_key_dek_wrapped, private_key_kek_id, private_key_enc_version,
+                 cert_not_after, cert_sha256, 'active'
+            FROM app.salesforce_connection
+           WHERE company_id = ${otherCompanyId} AND status = 'active'`.execute(su),
     ).rejects.toMatchObject({ code: '23505' });
   });
 

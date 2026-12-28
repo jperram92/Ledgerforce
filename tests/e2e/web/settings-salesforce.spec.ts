@@ -252,6 +252,15 @@ async function fakeApi(page: Page, who: Who): Promise<Fake> {
             message:
               "invoice_from may not be before 2026-07-01, the start of the company's tax settings.",
           });
+        // Security review 1 L3 (DL-1855): an earlier day than the one in force is confirmed by name.
+        const inForce = f.billing.invoice_from ?? (f.connection ? '2026-12-28' : null);
+        if (inForce !== null && from < inForce && body['confirm_invoice_from'] !== from)
+          return send(route, 409, {
+            error: 'INVOICE_FROM_EARLIER',
+            day: from,
+            in_force: inForce,
+            message: `Deals won from 1 July 2026 on will be drafted as invoices, including deals won before 28 Dec 2026, the day in force now. Confirm 1 July 2026 to go ahead.`,
+          });
         f.billing = {
           invoice_trigger: String(body['invoice_trigger']),
           won_stages: body['won_stages'] as string[],
@@ -329,6 +338,29 @@ for (const width of [1440, 390]) {
       'href',
       `/setup/salesforce/connection/key-pairs/${f.pending ?? ''}/certificate`,
     );
+    // Point 3: step 2 is numbered clicks with the names in Salesforce Setup, each with its reason.
+    const steps = ready.getByRole('list', { name: 'In Salesforce Setup' });
+    await expect(steps.getByRole('listitem')).toHaveCount(5);
+    await expect(steps).toContainText('External Client App Manager');
+    await expect(steps).toContainText('Enable JWT Bearer Flow');
+    await expect(steps).toContainText('Admin approved users are pre-authorized');
+    await expect(steps).toContainText('Consumer Key and Secret');
+    await expect(steps).toContainText('Why:');
+    // Point 4: each radio button sits beside its words, on the same line.
+    for (const name of ['Production (login.salesforce.com)', 'Sandbox (test.salesforce.com)']) {
+      const radio = ready.getByLabel(name);
+      const label = ready.locator('label').filter({ hasText: name });
+      const r = await radio.boundingBox();
+      const l = await label.boundingBox();
+      if (!r || !l) throw new Error(`no box for ${name}`);
+      expect(l.height, `${name}: one line`).toBeLessThan(40);
+      expect(
+        Math.abs(r.y + r.height / 2 - (l.y + l.height / 2)),
+        `${name}: same line`,
+      ).toBeLessThan(6);
+      // The native radio keeps its 5 px margin.
+      expect(r.x - l.x, `${name}: at the start of its label`).toBeLessThan(8);
+    }
     await ready.getByLabel('Sandbox (test.salesforce.com)').check();
     await ready.getByLabel('Integration username').fill(USER);
     await ready.getByLabel('Consumer key of the External Client App').fill(CONSUMER_KEY);
@@ -343,6 +375,19 @@ for (const width of [1440, 390]) {
     await expect(conn).toContainText(USER);
     await expect(conn).toContainText('…K7Q2');
     await expect(conn).toContainText('Salesforce accepted the connection.');
+    // Coordinator screen point 1: the day of the first connection is shown, and the green line
+    // says plainly that nothing is imported or drafted until a day is saved.
+    await expect(page.getByRole('status').filter({ hasText: 'Connected to org' })).toContainText(
+      'Nothing is imported or drafted yet',
+    );
+    await expect(
+      region(page, 'What starts an invoice').getByLabel('Invoice deals won from'),
+    ).toHaveValue('2026-12-28');
+    // Point 2: the replace form is behind a button once connected.
+    await expect(page.getByLabel('Integration username')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Replace the certificate or connect another org' }),
+    ).toBeVisible();
     const write = f.writes.find((w) => w.path === '/setup/salesforce/connection');
     expect(write?.body).toEqual({
       company_id: CO,
@@ -379,6 +424,9 @@ test('SS-PLAT-579: an expiring certificate is warned about; another org is refus
   await expect(conn.getByRole('status')).toContainText('in 45 days. Prepare a new one');
   await expect(conn).toContainText('Production');
 
+  await page
+    .getByRole('button', { name: 'Replace the certificate or connect another org' })
+    .click();
   const replace = region(page, 'Replace the certificate or connect another org');
   await expect(replace).toContainText('The current connection keeps working');
   await replace.getByRole('button', { name: 'Make a certificate' }).click();
@@ -404,10 +452,27 @@ test('SS-PLAT-579: an expiring certificate is warned about; another org is refus
   await billing.getByRole('button', { name: 'Save' }).click();
   await expect(billing.getByRole('alert')).toContainText('may not be before 2026-07-01');
   await billing.getByLabel('Invoice deals won from').fill('2026-07-01');
+  // An earlier day than the one in force: a fresh sign-in, then a confirmation naming the day.
+  f.stepUp.push('billing');
   await billing.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Confirm it’s you' })).toBeFocused();
+  await expect(page.getByText(/drafts invoices for deals already won/)).toBeVisible();
+  await page.getByRole('button', { name: 'Not now' }).click();
+  const again = region(page, 'What starts an invoice');
+  await again.getByLabel('Invoice deals won from').fill('2026-07-01');
+  await again.getByRole('button', { name: 'Save' }).click();
+  const confirm = again.getByRole('alertdialog', { name: 'Invoice from 1 July 2026?' });
+  await expect(confirm).toContainText('will be drafted as invoices');
+  await expect(confirm.getByRole('button', { name: 'Invoice from 1 July 2026' })).toBeFocused();
+  expect(f.billing.invoice_from).toBeNull();
+  await assertPage(page, 1440);
+  await evidence('SS-PLAT-579', 'salesforce-invoice-from-earlier-confirm-1440');
+  await confirm.getByRole('button', { name: 'Invoice from 1 July 2026' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toContainText(
-    'Deals won from 2026-07-01 are invoiced.',
+    'Deals won from 1 July 2026 are invoiced.',
   );
+  const saved = f.writes.filter((w) => w.path === '/setup/salesforce/billing').at(-1);
+  expect(saved?.body['confirm_invoice_from']).toBe('2026-07-01');
   expect(f.billing.invoice_from).toBe('2026-07-01');
 
   f.stepUp.push('connection/disconnect');

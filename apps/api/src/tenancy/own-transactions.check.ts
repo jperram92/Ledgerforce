@@ -3,9 +3,20 @@ import { METHOD_METADATA } from '@nestjs/common/constants';
 import { DiscoveryService } from '@nestjs/core';
 import { sodOf } from '../sod/sod.decorator.ts';
 import { commitPointOf } from './commit-point.decorator.ts';
-import { ownTransactionsOf } from './own-transactions.decorator.ts';
+import { ownTransactionsMutatingOf, ownTransactionsOf } from './own-transactions.decorator.ts';
 
 const READ = new Set<RequestMethod>([RequestMethod.GET, RequestMethod.HEAD, RequestMethod.OPTIONS]);
+
+/**
+ * The mutating routes that may run their own transactions (DL-1855, the ADR-0108 amendment of
+ * T-0518 security review 1 L7): each waits up to 15 s for a Salesforce token exchange, and a
+ * request transaction would hold a pooled connection all that time. Each writes its audit row
+ * with AuditTrail.record inside the run that makes its change. Adding a route needs a DL entry.
+ */
+export const MUTATING_OWN_TRANSACTION_ROUTES: ReadonlySet<string> = new Set([
+  'SalesforceConnectionController.connect',
+  'SalesforceConnectionController.check',
+]);
 
 /**
  * Every handler of `controllers` that uses @OwnTransactions where it is not allowed (ADR-0108 and
@@ -19,11 +30,28 @@ export function ownTransactionsMisuse(controllers: readonly Type[]): string[] {
     if (!ownTransactionsOf(r.handler)) continue;
     const mutating = !READ.has(r.method);
     const sod = sodOf(r.handler) !== undefined;
-    if (mutating || sod) {
-      out.push(`${r.name} (${RequestMethod[r.method]}${sod ? ', @SoD' : ''})`);
+    // DL-1855: a mutating route is allowed with `{ mutating: true }`, without @SoD and on the
+    // pinned list; ALL never (it would match read and write methods alike).
+    const flagged = ownTransactionsMutatingOf(r.handler);
+    const listed =
+      flagged &&
+      !sod &&
+      r.method !== RequestMethod.ALL &&
+      MUTATING_OWN_TRANSACTION_ROUTES.has(r.name);
+    if ((mutating && !listed) || sod) {
+      out.push(
+        `${r.name} (${RequestMethod[r.method]}${sod ? ', @SoD' : ''}${flagged && !listed ? ', not allow-listed' : ''})`,
+      );
     }
   }
   return out;
+}
+
+/** The mounted mutating routes that declare `@OwnTransactions({ mutating: true })`. */
+export function mutatingOwnTransactionRoutes(controllers: readonly Type[]): string[] {
+  return routesOf(controllers)
+    .filter((r) => ownTransactionsMutatingOf(r.handler) && !READ.has(r.method))
+    .map((r) => r.name);
 }
 
 /**

@@ -44,7 +44,11 @@ export interface FakeTokenEndpoint {
   delayMs: number;
   /** T-0518: trust another certificate from now on (a key pair LedgerForce prepared). */
   trust(certificatePem: string): void;
-  /** T-0518: the org id the success response names in `id` (default the documented one). */
+  /**
+   * T-0518: the org id the success response names in `id`. Default FAKE_ORG_ID: every token
+   * exchange now refuses an answer without an org (security review 1 L1, DL-1855); null keeps the
+   * documented fixture's identity URL, whose 19-character ids name no org.
+   */
   orgId: string | null;
   close(): Promise<void>;
 }
@@ -58,6 +62,9 @@ const read = (req: IncomingMessage): Promise<string> =>
     });
     req.on('error', reject);
   });
+
+/** The org the fake answers for unless a test says otherwise (an 18-character Salesforce id). */
+export const FAKE_ORG_ID = '00DTEST00000000AAA';
 
 export async function startFakeTokenEndpoint(
   opts: FakeEndpointOptions,
@@ -73,7 +80,7 @@ export async function startFakeTokenEndpoint(
     trust: (pem: string) => {
       publicKey = new X509Certificate(pem).publicKey;
     },
-    orgId: null,
+    orgId: FAKE_ORG_ID,
     close: () => Promise.resolve(),
   };
 

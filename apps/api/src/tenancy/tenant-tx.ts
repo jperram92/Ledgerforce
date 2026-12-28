@@ -51,6 +51,11 @@ interface RequestScope {
    * returns the result of the repeated access checks.
    */
   commit?: ((audit: AuditDescription) => Promise<RunAccess>) | null;
+  /**
+   * Only on a mutating @OwnTransactions route (DL-1855): writes the request audit row in the
+   * given run transaction and marks the request audited.
+   */
+  recordAudit?: ((trx: Transaction<Database>, audit: AuditDescription) => Promise<void>) | null;
 }
 
 const storage = new AsyncLocalStorage<RequestScope>();
@@ -80,12 +85,14 @@ export function runOutsideTenantTx<T>(
   authorize: (trx: Transaction<Database>) => Promise<RunAccess>,
   first: RunAccess,
   fn: () => Promise<T>,
+  extra: Pick<RequestScope, 'recordAudit'> = {},
 ): Promise<T> {
   const request: RequestScope = {
     trx: null,
     run: null,
     access: first.access,
     stepUpVerified: first.stepUpVerified,
+    ...extra,
   };
   request.run = async <R>(work: (trx: Transaction<Database>) => Promise<R>): Promise<R> => {
     if (storage.getStore()?.inRun) {
@@ -174,5 +181,19 @@ export class TenantTx {
 export class AuditTrail {
   describe(d: AuditDescription): void {
     scope().audit = d;
+  }
+
+  /**
+   * On a mutating @OwnTransactions route only (DL-1855): write the request audit row now, in
+   * `trx` — the run transaction that makes the change — so the row and the change commit
+   * together. The interceptor refuses to answer when such a route recorded none. Refused on
+   * every other route (their audit row is written by the interceptor from `describe`).
+   */
+  async record(trx: Transaction<Database>, d: AuditDescription): Promise<void> {
+    const recordAudit = scope().recordAudit;
+    if (!recordAudit) {
+      throw new Error('AuditTrail.record is only for mutating @OwnTransactions routes (DL-1855)');
+    }
+    await recordAudit(trx, d);
   }
 }

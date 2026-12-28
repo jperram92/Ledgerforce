@@ -9,6 +9,7 @@
 --   A pending key is never a connection: wizard step 5 and the worker read only
 --   app.salesforce_connection. lf_app: SELECT, INSERT, UPDATE of status, used_at, connection_id
 --   only; a status never goes back to pending (trigger).
+--   A used key pair names a real connection of its company (foreign key; L6, DL-1855).
 -- * app.salesforce_connection, new columns:
 --   - org_id: the org the token response names (decision 5); set once, never changed (trigger);
 --   - is_sandbox: from the chosen login host;
@@ -17,6 +18,8 @@
 --   - disabled_at, disabled_by: the disconnect (decision 8);
 --   - refresh_claim_id, refresh_claimed_at: the token helper's claim (decision 8);
 --   - expiry_notified_at: the certificate-expiring Sync issue was raised (decision 6).
+--   A superseded or disabled connection never becomes active again (trigger; security review 1
+--   L6, DL-1855).
 -- * app.salesforce_billing_settings.invoice_from: deals won before it are not invoiced (decision
 --   8a; the rule is T-0519's, ADR-0152 decision 5).
 -- Every new function pins search_path.
@@ -117,6 +120,11 @@ CREATE FUNCTION app.salesforce_connection_org_guard() RETURNS trigger
   SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
+  -- Security review 1 L6 (DL-1855): a superseded or disabled connection is closed for good.
+  IF OLD.status <> 'active' AND NEW.status = 'active' THEN
+    RAISE EXCEPTION USING ERRCODE = 'check_violation',
+      MESSAGE = 'salesforce_connection: a superseded or disabled connection never becomes active again (T-0518)';
+  END IF;
   IF OLD.org_id IS NOT NULL AND NEW.org_id IS DISTINCT FROM OLD.org_id THEN
     RAISE EXCEPTION USING ERRCODE = 'check_violation',
       MESSAGE = 'salesforce_connection: org_id is set once and never changes (T-0518)';
@@ -135,3 +143,11 @@ ALTER TABLE app.salesforce_billing_settings ADD COLUMN invoice_from date;
 COMMENT ON COLUMN app.salesforce_billing_settings.invoice_from IS
   'T-0518 / T-0519 (ADR-0151 decision 8a, ADR-0152 decision 5): deals won before this day are not invoiced. Required by PUT /setup/salesforce/billing.';
 GRANT UPDATE (invoice_from) ON app.salesforce_billing_settings TO lf_app;
+
+-- Security review 1 L6 (DL-1855): a used key pair names a real connection of the same company.
+ALTER TABLE app.salesforce_connection
+  ADD CONSTRAINT salesforce_connection_tenant_company_id_uq UNIQUE (tenant_id, company_id, id);
+ALTER TABLE app.salesforce_key_pair
+  ADD CONSTRAINT salesforce_key_pair_connection_fk
+    FOREIGN KEY (tenant_id, company_id, connection_id)
+    REFERENCES app.salesforce_connection (tenant_id, company_id, id);

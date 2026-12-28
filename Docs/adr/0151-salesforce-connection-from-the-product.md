@@ -1,11 +1,11 @@
 ---
 adr: 0151
 title: "Connecting Salesforce from the product: LedgerForce makes the key pair, a pending key becomes active only after one good token exchange, one org per company once data has moved"
-status: Proposed
+status: Accepted
 date: 2026-12-27
 author: claude
 category: security
-human_gate: yes (delegated, DL-0691) — independent security review before acceptance
+human_gate: yes (delegated, DL-0691) — independent security review done (PASS, 7 Low, 6 Info; .agent/evidence/T-0518/security-review-1.md), fixes DL-1855
 supersedes: none (amends ADR-0007 on who makes the key; the uploaded-key path stays a library function with no route)
 superseded_by: none
 ---
@@ -14,7 +14,10 @@ superseded_by: none
 
 ## Status
 
-Proposed, 2026-12-27 (T-0518). Research: RQ-0271 (answered; Q5 moved to T-0520), RQ-0270 (G6,
+Accepted, 2026-12-28 (T-0518), under the standing delegation of security ADRs (DL-0691), after an
+independent security review (PASS, 7 Low, 6 Info; `.agent/evidence/T-0518/security-review-1.md`)
+whose findings are fixed as recorded in DL-1855 and below. The text was brought in line with the
+code before acceptance (decisions 1, 3, 5, 9, 10). Proposed 2026-12-27. Research: RQ-0271 (answered; Q5 moved to T-0520), RQ-0270 (G6,
 G7, C1). Decisions: DL-1828 to DL-1830. The plan was accepted by the coordinator on 2026-12-27 with
 five changes, all of which are in this ADR; two further points of 2026-12-27 (what an org change
 resets, and one definition of "nothing moved" under a lock) are decisions 5a and 5b. The names in decision 7 are proposed to builder E for
@@ -35,7 +38,7 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
      (envelope encryption, ADR-0018). The seal is AAD-bound to tenant, company, the key-pair row and
      the field.
    - It writes a self-signed X.509 v3 certificate (sha256WithRSAEncryption, CN `LedgerForce
-     <company legal name>`, a random 16-byte positive serial, valid 12 months as design §5.2 says).
+     connection` (fixed: no company or personal name in a file that leaves LedgerForce), a random 16-byte positive serial, valid 12 months as design §5.2 says).
    - Only the certificate is offered for download and for upload into the customer's Salesforce
      External Client App.
    - The certificate writer is the minimal DER writer that already exists for tests
@@ -59,18 +62,19 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
    - `pending`, `discarded` and `used` key pairs never complete wizard step 5. The worker never
      reads them, because they are not in `salesforce_connection`.
 3. **The check.** One token exchange (existing code; refusals keep their eleven codes and T-0320's
-   plain words), then one describe of Account on the checked instance origin:
-   - when the LedgerForce package fields are missing, the check answers `package_missing` as a
-     warning, and the connection is still saved;
-   - `untrusted_instance_url` is refused (T-0314, T-0321).
-   The result and the time are stored (`last_check_result`, `last_checked_at`). "Test connection"
-   runs the same check on the active connection.
+   plain words); `untrusted_instance_url` is refused (T-0314, T-0321). The answer must name an org,
+   and on Test connection the connection's org (decision 5c): otherwise the result is `org_unknown`
+   or `org_changed` and no token is stored. The result and the time are stored
+   (`last_check_result`, `last_checked_at`). "Test connection" runs the same check on the active
+   connection. **Not built here, for T-0520:** a describe of Account after the exchange (and with it
+   a `package_missing` warning when the LedgerForce package fields are missing), and a cross-check
+   of the sandbox choice against the instance host. Both need a real org to confirm their answers.
 4. **The token host stays login/test.** A My Domain token endpoint (RQ-0271 Q5) goes to T-0520's
    check with a real org.
 5. **One org per company once data has moved.**
    - The org id is parsed from the token response's `id` (`…/id/<orgId>/<userId>`) and stored
-     (`org_id`), with `is_sandbox` (from the chosen environment, cross-checked against the
-     instance host).
+     (`org_id`), with `is_sandbox` (from the chosen environment; the cross-check against the
+     instance host is T-0520's, decision 3).
    - While nothing has been imported from or written back to Salesforce for the company, another
      org may be connected (the wrong org was connected, or a sandbox was tried). Everything keyed to
      the old org is reset in the same transaction (decision 5b).
@@ -79,6 +83,19 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
      company stays connected to the org it started with."
    - The screen (C3) says to try a sandbox in a separate LedgerForce, because its test customers
      would stay in the books.
+5c. **Every token is checked against the connection's org** (security review 1 L1, L2, L5; DL-1855).
+   - One helper, `orgOfGrant(recordedOrgId, grant)` in `token-client.ts`, is called by every way to
+     a token: connect, `obtainAccessToken`, `getAccessToken` (the write-back) and Test connection.
+     An answer that names no org, or another org than the recorded one, throws
+     `SalesforceOrgMismatch` (permanent, `retryable: false`) before anything is stored or sent. Its
+     message names both orgs, says that a refreshed sandbox is the usual cause and what to do; a
+     write-back that meets it becomes a Sync issue at once.
+   - `obtainAccessToken` releases its claim in its own committed transaction before it throws, so
+     the next caller does not wait for the claim limit.
+   - A connection without a recorded org (made by script before T-0518) learns it from the next
+     successful exchange, before anything is read or written with the token. While it has none and
+     data has moved, connecting any org is refused (`ORG_CHANGE_REFUSED`) until Test connection has
+     recorded the org.
 5a. **"Nothing moved yet" has one definition, in one function, under one lock** (coordinator, 2026-12-27).
    - `salesforceDataMoved(trx, companyId)` returns the first evidence found, or null. It looks at
      exactly these, for the company:
@@ -201,13 +218,17 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
    | `POST /setup/salesforce/connection/key-pairs` | `settings.setup.manage` | 300 s | Prepare. 201 with the certificate PEM, fingerprint and dates. A replay answers the same pending row. |
    | `GET /setup/salesforce/connection/key-pairs/:id/certificate` | `settings.read` | no | Certificate PEM as an attachment (public). |
    | `POST /setup/salesforce/connection` `{key_pair_id, consumer_key, username, environment}` | `settings.setup.manage` | 300 s | Check and connect. 201, or 200 replayed for the same key pair, username, consumer key and environment. Auth refusals 422 with code and plain words; `ORG_CHANGE_REFUSED` 409. |
-   | `POST /setup/salesforce/connection/check` | `settings.setup.manage` | no | Test connection; updates the check columns and the token cache. |
+   | `POST /setup/salesforce/connection/check` | `settings.setup.manage` | no | Test connection; updates the check columns and the token cache. Refused to API tokens (403 `token_not_allowed`). |
    | `POST /setup/salesforce/connection/disconnect` | `settings.setup.manage` | 300 s | Disconnect. |
-   | `GET` / `PUT /setup/salesforce/billing` `{invoice_trigger, won_stages, invoice_from}` | read / `settings.setup.manage` | no | `setSalesforceBillingSettings`. Completes step 5 with an active connection. |
+   | `GET` / `PUT /setup/salesforce/billing` `{invoice_trigger, won_stages, invoice_from, confirm_invoice_from?}` | read / `settings.setup.manage` | 300 s when `invoice_from` moves earlier | `setBillingSetup`. Completes step 5 with an active connection. A day earlier than the one in force (saved, else the default) drafts invoices for deals already won: it needs a 300 s step-up and `confirm_invoice_from` equal to the day (else 409 `INVOICE_FROM_EARLIER` with words naming the day), and is refused to API tokens (403 `token_not_allowed`). |
 
-   - Connect and check are POST routes, so they run in the request transaction (@OwnTransactions is
-     for read methods only, ADR-0108). The key is read with no lock, the exchange is limited to 15 s,
-     the transaction's idle timeout is 25 s, and locks come only after the exchange (DL-1846).
+   - Connect and check run their own short transactions (`@OwnTransactions({ mutating: true })`,
+     on the allow-list of DL-1855, the ADR-0108 amendment of security review 1 L7): no pooled
+     connection or lock is held during the exchange (at most 15 s). The access checks are repeated
+     in each transaction, and the request audit row is written with `AuditTrail.record` in the
+     transaction that makes the change (the `beforeCommit` hook of `connectSalesforce` and
+     `checkConnection`). This supersedes the request-transaction design of DL-1846.
+   - A connect replay answers only a connection that is still active (security review 1 L4).
    - Prepare stores its Idempotency-Key on the key pair, so a replay answers the same row. The
      connector functions write no audit rows; the API's request row does, with masked details.
    - Without a key service the routes answer 503 `kms_not_configured` (ADR-0030).
@@ -217,8 +238,8 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
     - The private key is never in a request, response, log line, audit row or error message.
     - The access token is never returned.
     - The username and consumer key are not secret, but they are personal or internal: the audit
-      masks them (username `a***@domain`, consumer key last 4); they are not written to logs. The
-      certificate is public.
+      keeps only the last 4 characters of each (`…` and the last 4); they are not written to logs.
+      The certificate is public.
 11. **Data model** (migration 0123, provisional number, additive):
     - the new table `app.salesforce_key_pair`:
       - tenant_id, company_id;
@@ -233,6 +254,10 @@ id, the setup rows and a start/stop signal (RQ-0271 F2).
       `disabled_by`.
     - No CHECK is dropped: a pending key is a row in its own table, not a new connection status.
     - Both tables join the cross-tenant suite.
+    - Security review 1 L6 (DL-1855): a used key pair names a real connection of its company
+      (foreign key `(tenant_id, company_id, connection_id)` to a new unique key on the
+      connection), and a superseded or disabled connection never becomes active again (trigger,
+      `check_violation`).
 
 ## Consequences
 

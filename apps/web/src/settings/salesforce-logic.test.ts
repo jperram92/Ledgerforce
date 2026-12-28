@@ -3,8 +3,10 @@ import { AdminApiError } from '../admin/client.ts';
 import {
   certificateText,
   checkText,
+  dayText,
   environmentText,
   fingerprintText,
+  invoicingText,
   salesforceRefusal,
   stagesOf,
 } from './salesforce-logic.ts';
@@ -40,5 +42,20 @@ describe('Salesforce connection words [T-0518]', () => {
     expect(environmentText(false)).toBe('Production');
     expect(stagesOf('Closed Won\n\n  Won - Signed  \n')).toEqual(['Closed Won', 'Won - Signed']);
     expect(fingerprintText('ab01cd')).toBe('AB:01:CD');
+  });
+
+  it('security review 1: another org and no org are said with what to do [DL-1855]', () => {
+    expect(checkText('org_changed')).toContain('refreshed sandbox');
+    expect(checkText('org_unknown')).toContain('did not say which org');
+  });
+
+  it('screen point 1: says what is invoiced from which day, or plainly that nothing is yet', () => {
+    expect(dayText('2026-07-01')).toBe('1 July 2026');
+    expect(invoicingText('2026-07-01', '2026-12-28')).toBe(
+      'Deals won from 1 July 2026 are invoiced.',
+    );
+    expect(invoicingText(null, '2026-12-28')).toContain('Nothing is imported or drafted yet');
+    expect(invoicingText(null, '2026-12-28')).toContain('28 December 2026');
+    expect(invoicingText(null, null)).toMatch(/Nothing is imported or drafted yet.*save it\.$/);
   });
 });

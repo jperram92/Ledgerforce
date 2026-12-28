@@ -5,12 +5,17 @@
  * connection. It shows the org, whether it is a sandbox, the certificate's expiry (a warning from
  * 60 days ahead), the last check, and lets the Owner or a Finance Admin test, replace or disconnect
  * it, and choose what triggers invoicing and from which day. Preparing, connecting and
- * disconnecting ask for a fresh sign-in. The private key and tokens never reach the browser; the
- * consumer key is shown masked. The API decides every rule; this screen says what it answered.
+ * disconnecting ask for a fresh sign-in, and so does moving "Invoice deals won from" to an earlier
+ * day, which is then confirmed by name (security review 1 L3). Once connected, replacing the
+ * certificate or connecting another org is behind a button. Step 2 lists the clicks in Salesforce
+ * Setup by the names in Salesforce's documentation (not yet checked in a real org: T-0520). The
+ * private key and tokens never reach the browser; the consumer key is shown masked. The API decides
+ * every rule; this screen says what it answered.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { AdminApiError } from '../admin/client.ts';
 import {
   Failure,
   Forbidden,
@@ -33,8 +38,10 @@ import {
 import {
   certificateText,
   checkText,
+  dayText,
   environmentText,
   fingerprintText,
+  invoicingText,
   salesforceRefusal,
   stagesOf,
 } from './salesforce-logic.ts';
@@ -48,6 +55,8 @@ const CONNECT_WHY =
   'Connecting decides which Salesforce org feeds your books, so LedgerForce asks you to confirm your sign-in first.';
 const DISCONNECT_WHY =
   'Disconnecting stops every import from and write-back to Salesforce, so LedgerForce asks you to confirm your sign-in first.';
+const EARLIER_WHY =
+  'An earlier day drafts invoices for deals already won, so LedgerForce asks you to confirm your sign-in first.';
 const newKey = () => `salesforce-${crypto.randomUUID()}`;
 const viewKey = (companyId: string) => ['setup', 'salesforce', companyId];
 const billingKey = (companyId: string) => ['setup', 'salesforce', 'billing', companyId];
@@ -169,6 +178,50 @@ function Connection({
   );
 }
 
+/**
+ * Step 2, in Salesforce. The names are those of Salesforce's documentation for External Client
+ * Apps (RQ-0271); T-0520 confirms them in a real org.
+ */
+function SalesforceSteps({ id }: { id: string }) {
+  return (
+    <>
+      <p className="admin-note" id={id}>
+        In Salesforce Setup
+      </p>
+      <ol aria-labelledby={id}>
+        <li>
+          In Setup, type <strong>External Client App Manager</strong> in Quick Find and open it.
+          Open your app, or click <strong>New External Client App</strong> to make one. Why: the app
+          is how Salesforce knows LedgerForce.
+        </li>
+        <li>
+          On the app’s <strong>Settings</strong> tab, under <strong>OAuth Settings</strong>, click{' '}
+          <strong>Edit</strong>. Choose the scope <strong>Manage user data via APIs (api)</strong>.
+          Why: LedgerForce reads accounts and deals and writes invoice status back through the API.
+        </li>
+        <li>
+          Still there, tick <strong>Enable JWT Bearer Flow</strong>, upload the certificate you
+          downloaded above, and save. Why: Salesforce checks with this certificate that it really is
+          LedgerForce signing in; no password is stored anywhere.
+        </li>
+        <li>
+          On the <strong>Policies</strong> tab, click <strong>Edit</strong>. Under{' '}
+          <strong>OAuth Policies</strong>, set <strong>Permitted Users</strong> to{' '}
+          <strong>Admin approved users are pre-authorized</strong>, add the integration user’s
+          profile or permission set, and save. Why: nobody sees a sign-in screen, so Salesforce must
+          know beforehand that this user may use the app.
+        </li>
+        <li>
+          Back on the <strong>Settings</strong> tab, under <strong>OAuth Settings</strong>, click{' '}
+          <strong>Consumer Key and Secret</strong> (Salesforce emails you a code first) and copy the
+          consumer key into the form below. Why: it tells Salesforce which app LedgerForce signs in
+          through. LedgerForce does not need the secret.
+        </li>
+      </ol>
+    </>
+  );
+}
+
 function Connect({
   v,
   client,
@@ -181,6 +234,8 @@ function Connect({
   onNotice: (n: string) => void;
 }) {
   const queryClient = useQueryClient();
+  // Coordinator screen point 2: once connected, the form is behind a button.
+  const [opened, setOpened] = useState(false);
   const [prepared, setPrepared] = useState<PreparedKeyPair | null>(null);
   const [environment, setEnvironment] = useState<'production' | 'sandbox'>('production');
   const [username, setUsername] = useState('');
@@ -192,6 +247,7 @@ function Connect({
     k: useId(),
     env: useId(),
     note: useId(),
+    steps: useId(),
   };
   const refresh = () => queryClient.invalidateQueries({ queryKey: viewKey(companyId) });
   const prepare = useMutation({
@@ -213,11 +269,20 @@ function Connect({
         },
         newKey(),
       ),
-    onSuccess: (r) => {
+    onSuccess: async (r) => {
       setPrepared(null);
       setConsumerKey('');
+      setOpened(false);
+      // The billing default (the day of the first connection) exists only now: read it again.
+      const now = await queryClient.fetchQuery({
+        queryKey: billingKey(companyId),
+        queryFn: () => client.billing(companyId),
+      });
       onNotice(
-        `Connected to org ${r.org_id} (${environmentText(r.is_sandbox)}). LedgerForce starts reading from Salesforce within 15 minutes.`,
+        `Connected to org ${r.org_id} (${environmentText(r.is_sandbox)}). ${invoicingText(
+          now.invoice_from,
+          now.invoice_from_default,
+        )}`,
       );
     },
     onError: (e) => setPrompt(isStepUp(e) ? 'connect' : null),
@@ -241,6 +306,14 @@ function Connect({
 
   const fingerprint = prepared?.sha256_fingerprint ?? v.pending_key_pair?.sha256_fingerprint;
   const until = prepared?.not_after ?? v.pending_key_pair?.not_after;
+  if (v.connection && !opened)
+    return (
+      <div className="gl-actions">
+        <button type="button" className="secondary" onClick={() => setOpened(true)}>
+          Replace the certificate or connect another org
+        </button>
+      </div>
+    );
   return (
     <section className="admin-block" aria-labelledby={ids.h}>
       <h2 id={ids.h}>
@@ -277,10 +350,7 @@ function Connect({
           ) : null}
         </li>
         <li>
-          <p className="admin-note">
-            In Salesforce Setup, open your External Client App, turn on JWT bearer flow, upload the
-            certificate, and pre-authorise the integration user’s profile or permission set.
-          </p>
+          <SalesforceSteps id={ids.steps} />
         </li>
         <li>
           <form
@@ -291,24 +361,24 @@ function Connect({
               if (pendingId && username.trim() && consumerKey.trim()) connect.mutate();
             }}
           >
-            <fieldset>
+            <fieldset className="settings-choices">
               <legend>Which Salesforce</legend>
-              <label>
+              <label className="check">
                 <input
                   type="radio"
                   name={ids.env}
                   checked={environment === 'production'}
                   onChange={() => setEnvironment('production')}
-                />{' '}
+                />
                 Production (login.salesforce.com)
               </label>
-              <label>
+              <label className="check">
                 <input
                   type="radio"
                   name={ids.env}
                   checked={environment === 'sandbox'}
                   onChange={() => setEnvironment('sandbox')}
-                />{' '}
+                />
                 Sandbox (test.salesforce.com)
               </label>
             </fieldset>
@@ -369,22 +439,63 @@ function Billing({
   const queryClient = useQueryClient();
   const [trigger, setTrigger] = useState(b.invoice_trigger);
   const [stages, setStages] = useState(b.won_stages.join('\n'));
+  // Coordinator screen point 1: the day in force is shown, the default included.
   const [from, setFrom] = useState(b.invoice_from ?? b.invoice_from_default ?? '');
-  const ids = { h: useId(), t: useId(), s: useId(), f: useId(), fn: useId() };
+  const [prompting, setPrompting] = useState(false);
+  const ids = {
+    h: useId(),
+    t: useId(),
+    s: useId(),
+    f: useId(),
+    fn: useId(),
+    ch: useId(),
+    ct: useId(),
+  };
+  const yes = useRef<HTMLButtonElement>(null);
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (confirmed: string | null) =>
       client.saveBilling(
         companyId,
-        { invoice_trigger: trigger, won_stages: stagesOf(stages), invoice_from: from },
+        {
+          invoice_trigger: trigger,
+          won_stages: stagesOf(stages),
+          invoice_from: from,
+          ...(confirmed ? { confirm_invoice_from: confirmed } : {}),
+        },
         newKey(),
       ),
     onSuccess: async (r) => {
       // The form remounts with the saved values, so the notice is the page's.
-      onNotice(`Saved. Deals won from ${r.invoice_from ?? from} are invoiced.`);
+      onNotice(`Saved. ${invoicingText(r.invoice_from ?? from, null)}`);
       await queryClient.invalidateQueries({ queryKey: billingKey(companyId) });
     },
+    onError: (e) => setPrompting(isStepUp(e)),
   });
-  useFailureRouting(save.error);
+  useMutationFailureRouting(save.error);
+  // An earlier day than the one in force (security review 1 L3): the API names the day; the
+  // person confirms it by name.
+  const earlier =
+    save.error instanceof AdminApiError && save.error.code === 'INVOICE_FROM_EARLIER'
+      ? save.error
+      : null;
+  const earlierDay =
+    earlier && typeof earlier.body['day'] === 'string' ? earlier.body['day'] : null;
+  useEffect(() => {
+    if (earlierDay) yes.current?.focus();
+  }, [earlierDay]);
+
+  if (prompting && isStepUp(save.error))
+    return (
+      <StepUpPrompt
+        error={save.error}
+        why={EARLIER_WHY}
+        onCancel={() => {
+          setPrompting(false);
+          save.reset();
+        }}
+      />
+    );
+
   return (
     <section className="admin-block" aria-labelledby={ids.h}>
       <h2 id={ids.h}>What starts an invoice</h2>
@@ -393,7 +504,7 @@ function Billing({
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate();
+          save.mutate(null);
         }}
       >
         <label htmlFor={ids.t}>Invoice when</label>
@@ -413,20 +524,52 @@ function Billing({
           type="date"
           aria-describedby={ids.fn}
           value={from}
-          onChange={(e) => setFrom(e.target.value)}
+          onChange={(e) => {
+            setFrom(e.target.value);
+            if (earlier) save.reset();
+          }}
         />
         <p className="admin-note" id={ids.fn}>
           Deals won before this day are not invoiced by LedgerForce: they were invoiced before.
           {b.invoice_from === null && b.invoice_from_default
-            ? ' Suggested: the day Salesforce was first connected.'
+            ? ` Suggested: ${dayText(b.invoice_from_default)}, the day Salesforce was first connected. Nothing is imported or drafted until you save a day.`
             : ''}
         </p>
         <div className="gl-actions">
-          <button type="submit" className="secondary" disabled={save.isPending || from === ''}>
+          <button
+            type="submit"
+            className="secondary"
+            disabled={save.isPending || from === '' || earlier !== null}
+          >
             Save
           </button>
         </div>
-        {save.isError ? <Said error={save.error} /> : null}
+        {earlier && earlierDay ? (
+          <div
+            role="alertdialog"
+            aria-labelledby={ids.ch}
+            aria-describedby={ids.ct}
+            className="admin-block"
+          >
+            <h3 id={ids.ch}>Invoice from {dayText(earlierDay)}?</h3>
+            <p id={ids.ct}>{salesforceRefusal(earlier)}</p>
+            <div className="gl-actions">
+              <button
+                type="button"
+                className="secondary"
+                ref={yes}
+                disabled={save.isPending}
+                onClick={() => save.mutate(earlierDay)}
+              >
+                Invoice from {dayText(earlierDay)}
+              </button>
+              <button type="button" className="secondary" onClick={() => save.reset()}>
+                Keep the day in force
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {save.isError && !earlier && !isStepUp(save.error) ? <Said error={save.error} /> : null}
       </form>
     </section>
   );

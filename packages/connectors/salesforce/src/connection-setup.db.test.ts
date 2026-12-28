@@ -20,6 +20,7 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   assertActiveOrg,
+  checkConnection,
   connectSalesforce,
   DEFAULT_REFRESH_CLAIM_MS,
   disableConnection,
@@ -33,9 +34,13 @@ import {
   type ConnectionEvent,
   type TenantRun,
 } from './connection-setup.ts';
-import { SalesforceConnectionNotFound } from './connection-store.ts';
+import { getAccessToken, SalesforceConnectionNotFound } from './connection-store.ts';
 import { lockInbound } from './inbound/apply.ts';
-import { SalesforceAuthError, TOKEN_EXCHANGE_TIMEOUT_MS } from './token-client.ts';
+import {
+  SalesforceAuthError,
+  SalesforceOrgMismatch,
+  TOKEN_EXCHANGE_TIMEOUT_MS,
+} from './token-client.ts';
 import { startFakeTokenEndpoint, type FakeTokenEndpoint } from './testing/fake-token-endpoint.ts';
 import { generateTestKeyPair, selfSignedCertificate } from './testing/keys.ts';
 
@@ -580,6 +585,191 @@ describe('SS-PLAT-579 the token helper: no open transaction during the exchange;
       expect(a.accessToken).toBe(issued[1]);
     } finally {
       fake.delayMs = 0;
+    }
+  });
+});
+
+/** An active connection whose org is not recorded (connections made by script before T-0518). */
+async function withoutOrg(connectionId: string): Promise<void> {
+  await sql`
+    DO $$ BEGIN
+      SET LOCAL session_replication_role = replica;
+      UPDATE app.salesforce_connection SET org_id = NULL WHERE id = ${sql.lit(connectionId)};
+    END $$`.execute(su);
+}
+
+const expire = (connectionId: string) =>
+  su
+    .updateTable('app.salesforce_connection')
+    .set({ access_token_obtained_at: new Date('2020-01-01T00:00:00Z') })
+    .where('id', '=', connectionId)
+    .execute();
+
+const tokenRow = (connectionId: string) =>
+  su
+    .selectFrom('app.salesforce_connection')
+    .select(['org_id', 'access_token_obtained_at', 'refresh_claim_id', 'last_check_result'])
+    .where('id', '=', connectionId)
+    .executeTakeFirstOrThrow();
+
+describe('security review 1 (T-0518): every token is checked against the connection org; claims are released; an unrecorded org is learnt, never assumed [T-0518, DL-1855]', () => {
+  it('L1: the write-back token (getAccessToken) refuses an answer from another org or without an org; nothing is stored', async () => {
+    const co = await company();
+    const { result } = await connect(co);
+    await expire(result.connectionId);
+    const before = await tokenRow(result.connectionId);
+    for (const answered of [ORG_B, null]) {
+      fake.orgId = answered;
+      const e = await refusal(
+        inTenant((trx) => getAccessToken(trx, kms, result.connectionId, { http: fake.http })),
+      );
+      expect(e).toBeInstanceOf(SalesforceOrgMismatch);
+      expect((e as unknown as SalesforceOrgMismatch).retryable).toBe(false);
+      expect(e?.message).toContain(ORG_A);
+      expect(e?.message).toContain('Nothing was stored or sent');
+      if (answered) {
+        expect(e?.message).toContain(ORG_B);
+        expect(e?.message).toContain('refreshed sandbox');
+      } else expect(e?.message).toContain('did not say which org');
+      expect(await tokenRow(result.connectionId)).toEqual(before);
+    }
+    fake.orgId = ORG_A;
+  });
+
+  it('L1: the token helper (obtainAccessToken) refuses an answer without an org as well as another org; nothing is stored', async () => {
+    const co = await company();
+    const { result } = await connect(co);
+    await expire(result.connectionId);
+    const before = await tokenRow(result.connectionId);
+    for (const answered of [ORG_B, null]) {
+      fake.orgId = answered;
+      const e = await refusal(
+        obtainAccessToken(run, kms, result.connectionId, { http: fake.http }),
+      );
+      expect(e).toBeInstanceOf(SalesforceOrgMismatch);
+      expect(await tokenRow(result.connectionId)).toEqual(before);
+    }
+    fake.orgId = ORG_A;
+  });
+
+  it('L1: Test connection records org_unknown for an answer without an org and org_changed for another org, and stores no token', async () => {
+    const co = await company();
+    const { result } = await connect(co);
+    await expire(result.connectionId);
+    fake.orgId = null;
+    const unknown = await checkConnection(run, kms, co, { http: fake.http });
+    expect(unknown.result).toBe('org_unknown');
+    fake.orgId = ORG_B;
+    const changed = await checkConnection(run, kms, co, { http: fake.http });
+    expect(changed.result).toBe('org_changed');
+    fake.orgId = ORG_A;
+    expect(await tokenRow(result.connectionId)).toMatchObject({
+      org_id: ORG_A,
+      access_token_obtained_at: new Date('2020-01-01T00:00:00Z'),
+      last_check_result: 'org_changed',
+    });
+  });
+
+  it('L2: after an org mismatch the claim is released at once, so the next caller does not wait for the claim limit', async () => {
+    const co = await company();
+    const { result } = await connect(co);
+    await expire(result.connectionId);
+    fake.orgId = ORG_B;
+    try {
+      for (let i = 0; i < 2; i += 1) {
+        const started = Date.now();
+        const e = await refusal(
+          obtainAccessToken(run, kms, result.connectionId, { http: fake.http }),
+        );
+        expect(e).toBeInstanceOf(SalesforceOrgMismatch);
+        expect(Date.now() - started).toBeLessThan(5_000);
+        expect((await tokenRow(result.connectionId)).refresh_claim_id).toBeNull();
+      }
+    } finally {
+      fake.orgId = ORG_A;
+    }
+  });
+
+  it('L5: a connection without a recorded org learns it from the next successful exchange, before any token is returned', async () => {
+    const co = await company();
+    const { result } = await connect(co);
+    await withoutOrg(result.connectionId);
+    await expire(result.connectionId);
+    const t = await inTenant((trx) =>
+      getAccessToken(trx, kms, result.connectionId, { http: fake.http }),
+    );
+    expect(t.accessToken.length).toBeGreaterThan(0);
+    expect((await tokenRow(result.connectionId)).org_id).toBe(ORG_A);
+    // Learnt once, then held to: another org is refused from now on.
+    await expire(result.connectionId);
+    fake.orgId = ORG_B;
+    const e = await refusal(obtainAccessToken(run, kms, result.connectionId, { http: fake.http }));
+    fake.orgId = ORG_A;
+    expect(e).toBeInstanceOf(SalesforceOrgMismatch);
+  });
+
+  it('L5: with an active connection whose org is not recorded and data moved, connecting any org is refused until a test records the org', async () => {
+    const co = await company();
+    const { result } = await connect(co);
+    await withoutOrg(result.connectionId);
+    await sql`
+      UPDATE app.salesforce_sync_object SET watermark = '2026-12-01T00:00:00Z'
+       WHERE company_id = ${co} AND entity_name = 'Account'`.execute(su);
+    const kp = await prepare(co);
+    fake.trust(kp.certificatePem);
+    fake.orgId = ORG_B;
+    const r = await refusal(
+      connectSalesforce(run, kms, co, {
+        keyPairId: kp.keyPairId,
+        consumerKey: KEY,
+        username: USER,
+        environment: 'sandbox',
+        http: fake.http,
+        events: { publish },
+      }),
+    );
+    fake.orgId = ORG_A;
+    expect(r?.code).toBe('ORG_CHANGE_REFUSED');
+    expect(r?.message).toContain('does not know which org');
+    expect(r?.message).toContain('Test connection');
+    const active = await su
+      .selectFrom('app.salesforce_connection')
+      .select('id')
+      .where('company_id', '=', co)
+      .where('status', '=', 'active')
+      .execute();
+    expect(active).toEqual([{ id: result.connectionId }]);
+  });
+
+  it('L6: as lf_app, a key pair cannot point at a connection that does not exist, and a disabled or superseded connection never becomes active again', async () => {
+    const co = await company();
+    const first = (await connect(co)).result;
+    const second = (await connect(co)).result;
+    expect(second.event).toBe('replaced');
+    const pending = await prepare(co);
+    const fk = await refusal(
+      inTenant((trx) =>
+        trx
+          .updateTable('app.salesforce_key_pair')
+          .set({ status: 'used', connection_id: randomUUID(), used_at: new Date() })
+          .where('id', '=', pending.keyPairId)
+          .execute(),
+      ),
+    );
+    expect(fk).toMatchObject({ code: '23503' });
+    await inTenant((trx) => disableConnection(trx, co, { events: { publish } }));
+    for (const id of [first.connectionId, second.connectionId]) {
+      const back = await refusal(
+        inTenant((trx) =>
+          trx
+            .updateTable('app.salesforce_connection')
+            .set({ status: 'active' })
+            .where('id', '=', id)
+            .execute(),
+        ),
+      );
+      expect(back).toMatchObject({ code: '23514' });
+      expect(back?.message).toContain('never becomes active again');
     }
   });
 });

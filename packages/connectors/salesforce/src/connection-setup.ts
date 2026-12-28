@@ -35,7 +35,9 @@ import { assertLoginUrl, buildJwtAssertion, SalesforceConfigError } from './jwt.
 import { ORG_KEYED_STATE } from './org-state.ts';
 import {
   exchangeJwtAssertion,
+  orgOfGrant,
   SalesforceAuthError,
+  SalesforceOrgMismatch,
   TOKEN_EXCHANGE_TIMEOUT_MS,
   type HttpPost,
   type TokenGrant,
@@ -338,6 +340,12 @@ export interface ConnectInput {
   events: ConnectionEvents;
   createdBy?: string | null;
   now?: Date;
+  /**
+   * Runs last in the transaction that makes the connection, with its result (security review 1
+   * L7, DL-1855): the API writes the request audit row here, so the row and the change commit
+   * together although the exchange ran outside any transaction.
+   */
+  beforeCommit?: (trx: Transaction<Database>, result: ConnectResult) => Promise<void>;
 }
 
 export interface ConnectResult {
@@ -426,13 +434,17 @@ export async function connectSalesforce(
     audience,
     buildJwtAssertion({ consumerKey, username, audience, privateKeyPem: pending.pem, now }),
   );
-  if (grant.orgId === null) {
+  let orgId: string;
+  try {
+    // A new connection has no recorded org: the helper only insists that the answer names one.
+    orgId = orgOfGrant(null, grant);
+  } catch (e) {
+    if (!(e instanceof SalesforceOrgMismatch)) throw e;
     throw new SalesforceSetupError(
       'ORG_UNKNOWN',
       'Salesforce accepted the details but did not say which org they belong to. Nothing was saved.',
     );
   }
-  const orgId = grant.orgId;
 
   // 3. Write everything in one transaction, under the inbound lock.
   const tenantId = pending.tenantId;
@@ -473,6 +485,21 @@ export async function connectSalesforce(
           .executeTakeFirst()
       )?.org_id ??
       null;
+    // Security review 1 L5: an active connection that never recorded its org (made by script
+    // before T-0518) cannot be compared; once data has moved, nothing replaces it until a
+    // successful test records the org.
+    if (active && active.org_id === null) {
+      const evidence = await salesforceDataMoved(trx, companyId);
+      if (evidence !== null) {
+        throw new SalesforceSetupError(
+          'ORG_CHANGE_REFUSED',
+          `LedgerForce does not know which org this company's current connection belongs to, and ` +
+            `data has already moved: ${evidence}. Use Test connection first: a successful test ` +
+            'records the org. Then connect again; another org is refused once data has moved. ' +
+            'The current connection is unchanged.',
+        );
+      }
+    }
     const orgChanged = previousOrg !== null && previousOrg !== orgId;
     if (orgChanged) {
       const evidence = await salesforceDataMoved(trx, companyId);
@@ -559,7 +586,16 @@ export async function connectSalesforce(
       aggregateId: connectionId,
       payload: { companyId, connectionId, orgId, isSandbox, previousConnectionId, orgChanged },
     });
-    return { connectionId, orgId, isSandbox, event, orgChanged, previousConnectionId };
+    const made: ConnectResult = {
+      connectionId,
+      orgId,
+      isSandbox,
+      event,
+      orgChanged,
+      previousConnectionId,
+    };
+    if (input.beforeCommit) await input.beforeCommit(trx, made);
+    return made;
   });
 }
 
@@ -749,11 +785,14 @@ async function exchangeAndStore(
       }),
       { timeoutMs: opts.exchangeTimeoutMs ?? TOKEN_EXCHANGE_TIMEOUT_MS },
     );
+    // The org rule (security review 1 L1): checked before anything is stored. A refusal releases
+    // the claim in its own committed transaction, so the next caller does not wait (L2).
+    orgOfGrant(claim.orgId, grant);
   } catch (e) {
     await releaseClaim(run, connectionId, claim.claimId);
     throw e;
   }
-  return run(async (trx) => {
+  const saved = await run(async (trx): Promise<ObtainedToken | null | { mismatch: string }> => {
     const tenantId = await tenantOf(trx);
     const r = await trx
       .selectFrom('app.salesforce_connection')
@@ -766,13 +805,15 @@ async function exchangeAndStore(
       throw new SalesforceConnectionNotFound();
     }
     if (r.refresh_claim_id !== claim.claimId) return null;
-    if (r.org_id !== null && grant.orgId !== null && grant.orgId !== r.org_id) {
+    // The org may have been learnt since the claim: hold the answer to it too. The claim is
+    // cleared and committed before the refusal is thrown (security review 1 L2).
+    if (r.org_id !== null && grant.orgId !== r.org_id) {
       await trx
         .updateTable('app.salesforce_connection')
         .set({ refresh_claim_id: null, refresh_claimed_at: null })
         .where('id', '=', connectionId)
         .execute();
-      throw new SalesforceOrgChanged();
+      return { mismatch: r.org_id };
     }
     const sealed = await sealField(
       kms,
@@ -790,7 +831,7 @@ async function exchangeAndStore(
         access_token_kek_id: sealed.keyId,
         access_token_enc_version: sealed.version,
         access_token_obtained_at: now,
-        ...(r.org_id === null && grant.orgId !== null ? { org_id: grant.orgId } : {}),
+        ...(r.org_id === null ? { org_id: grant.orgId } : {}),
         refresh_claim_id: null,
         refresh_claimed_at: null,
       })
@@ -802,6 +843,8 @@ async function exchangeAndStore(
       orgId: r.org_id ?? grant.orgId,
     };
   });
+  if (saved && 'mismatch' in saved) throw new SalesforceOrgMismatch(saved.mismatch, grant.orgId);
+  return saved;
 }
 
 async function releaseClaim(run: TenantRun, connectionId: string, claimId: string): Promise<void> {
@@ -891,7 +934,13 @@ export async function checkConnection(
   run: TenantRun,
   kms: Kms,
   companyId: string,
-  opts: { http: HttpPost; now?: Date; exchangeTimeoutMs?: number },
+  opts: {
+    http: HttpPost;
+    now?: Date;
+    exchangeTimeoutMs?: number;
+    /** Runs last in the transaction that records the check (L7, DL-1855; see ConnectInput). */
+    beforeCommit?: (trx: Transaction<Database>, result: CheckResult) => Promise<void>;
+  },
 ): Promise<CheckResult> {
   const now = opts.now ?? new Date();
   const loaded = await run(async (trx) => {
@@ -933,13 +982,17 @@ export async function checkConnection(
       }),
       { timeoutMs: opts.exchangeTimeoutMs ?? TOKEN_EXCHANGE_TIMEOUT_MS },
     );
-    if (grant.orgId !== null && r.org_id !== null && grant.orgId !== r.org_id) {
-      result = 'org_changed';
-      grant = null;
-    }
+    // The org rule (security review 1 L1): no org named is org_unknown, another org is
+    // org_changed; neither stores a token. An unrecorded org is learnt below (L5).
+    orgOfGrant(r.org_id, grant);
   } catch (e) {
-    if (!(e instanceof SalesforceAuthError)) throw e;
-    result = e.code;
+    if (e instanceof SalesforceOrgMismatch) {
+      result = e.answeredOrgId === null ? 'org_unknown' : 'org_changed';
+      grant = null;
+    } else if (e instanceof SalesforceAuthError) {
+      result = e.code;
+      grant = null;
+    } else throw e;
   }
   return run(async (trx) => {
     const cur = await trx
@@ -965,7 +1018,7 @@ export async function checkConnection(
         access_token_kek_id: sealed.keyId,
         access_token_enc_version: sealed.version,
         access_token_obtained_at: now,
-        ...(cur.org_id === null && grant.orgId !== null ? { org_id: grant.orgId } : {}),
+        ...(cur.org_id === null ? { org_id: grant.orgId } : {}),
       };
     }
     await trx
@@ -973,12 +1026,14 @@ export async function checkConnection(
       .set({ ...tokenColumns, last_checked_at: now, last_check_result: result })
       .where('id', '=', r.id)
       .execute();
-    return {
+    const checked: CheckResult = {
       connectionId: r.id,
       result,
       checkedAt: now,
       orgId: cur.org_id ?? grant?.orgId ?? null,
     };
+    if (opts.beforeCommit) await opts.beforeCommit(trx, checked);
+    return checked;
   });
 }
 

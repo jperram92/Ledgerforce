@@ -83,6 +83,49 @@ export class SalesforceAuthError extends Error {
   }
 }
 
+/**
+ * A token answer that does not belong to the connection's org (security review 1 L1, DL-1855):
+ * another org answered (a refreshed sandbox is the usual cause), or the answer named no org.
+ * Permanent: a retry gets the same answer, so the delivery becomes a Sync issue at once. Nothing
+ * is stored or sent when it is thrown.
+ */
+export class SalesforceOrgMismatch extends Error {
+  readonly retryable = false;
+  /** The connection's recorded org, or null when it has none yet. */
+  readonly expectedOrgId: string | null;
+  /** The org the answer named, or null when it named none. */
+  readonly answeredOrgId: string | null;
+
+  constructor(expectedOrgId: string | null, answeredOrgId: string | null) {
+    super(
+      answeredOrgId === null
+        ? `Salesforce accepted the sign-in but did not say which org it belongs to` +
+            (expectedOrgId === null ? '' : ` (this company is connected to org ${expectedOrgId})`) +
+            '. Nothing was stored or sent. Use Test connection in Settings, Salesforce connection; if ' +
+            'it says the same, connect again.'
+        : `Salesforce answered for org ${answeredOrgId}, but this company is connected to org ` +
+            `${expectedOrgId ?? 'unknown'}. Nothing was stored or sent. A refreshed sandbox is the usual ` +
+            'cause: a refresh gives the sandbox a new org id. Check the connection in Settings, ' +
+            'Salesforce connection; to use the new org, connect it again (refused once data has moved).',
+    );
+    this.name = 'SalesforceOrgMismatch';
+    this.expectedOrgId = expectedOrgId;
+    this.answeredOrgId = answeredOrgId;
+  }
+}
+
+/**
+ * The org rule every token exchange goes through (security review 1 L1, DL-1855): the answer must
+ * name an org, and when the connection has one recorded, the same one. Returns the answer's org
+ * (a connection without a recorded org learns it from here, L5).
+ */
+export function orgOfGrant(recordedOrgId: string | null, grant: Pick<TokenGrant, 'orgId'>): string {
+  if (grant.orgId === null || (recordedOrgId !== null && grant.orgId !== recordedOrgId)) {
+    throw new SalesforceOrgMismatch(recordedOrgId, grant.orgId);
+  }
+  return grant.orgId;
+}
+
 function parseJson(text: string): Record<string, unknown> | null {
   try {
     const v: unknown = JSON.parse(text);
