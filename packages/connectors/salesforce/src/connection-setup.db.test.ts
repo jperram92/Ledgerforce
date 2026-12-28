@@ -30,6 +30,7 @@ import {
   SalesforceOrgChanged,
   SalesforceSetupError,
   type ConnectionEvent,
+  type TenantRun,
 } from './connection-setup.ts';
 import { SalesforceConnectionNotFound } from './connection-store.ts';
 import { lockInbound } from './inbound/apply.ts';
@@ -57,6 +58,7 @@ const publish = (_trx: Transaction<Database>, e: ConnectionEvent) => {
   return Promise.resolve();
 };
 const inTenant = <R>(fn: (trx: Transaction<Database>) => Promise<R>) => withTenant(db, T, fn);
+const run: TenantRun = (fn) => withTenant(db, T, fn);
 let n = 0;
 
 async function company(): Promise<string> {
@@ -79,7 +81,7 @@ async function connect(co: string, opts: { org?: string; consumerKey?: string } 
   fake.orgId = opts.org ?? ORG_A;
   return {
     kp,
-    result: await connectSalesforce(db, kms, T, co, {
+    result: await connectSalesforce(run, kms, co, {
       keyPairId: kp.keyPairId,
       consumerKey: opts.consumerKey ?? KEY,
       username: USER,
@@ -232,7 +234,7 @@ describe('SS-PLAT-578 LedgerForce makes the key pair; a pending key is never a c
     const kp = await prepare(co);
     fake.trust(kp.certificatePem);
     const r = await refusal(
-      connectSalesforce(db, kms, T, co, {
+      connectSalesforce(run, kms, co, {
         keyPairId: kp.keyPairId,
         consumerKey: ['3MVG9', randomBytes(12).toString('hex')].join(''),
         username: USER,
@@ -264,7 +266,7 @@ describe('SS-PLAT-578 LedgerForce makes the key pair; a pending key is never a c
     const other = await company();
     const kp = await prepare(other);
     const r = await refusal(
-      connectSalesforce(db, kms, T, co, {
+      connectSalesforce(run, kms, co, {
         keyPairId: kp.keyPairId,
         consumerKey: KEY,
         username: USER,
@@ -354,7 +356,7 @@ describe('SS-PLAT-579 one org per company once data has moved [T-0518]', () => {
     fake.trust(kp.certificatePem);
     fake.orgId = ORG_B;
     const r = await refusal(
-      connectSalesforce(db, kms, T, co, {
+      connectSalesforce(run, kms, co, {
         keyPairId: kp.keyPairId,
         consumerKey: KEY,
         username: USER,
@@ -395,7 +397,7 @@ describe('SS-PLAT-579 one org per company once data has moved [T-0518]', () => {
     });
     await isLocked;
     const change = refusal(
-      connectSalesforce(db, kms, T, co, {
+      connectSalesforce(run, kms, co, {
         keyPairId: kp.keyPairId,
         consumerKey: KEY,
         username: USER,
@@ -449,8 +451,8 @@ describe('SS-PLAT-579 the token helper: no open transaction during the exchange;
     fake.delayMs = 300;
     try {
       const [a, b] = await Promise.all([
-        obtainAccessToken(db, kms, T, result.connectionId, { http: fake.http }),
-        obtainAccessToken(db, kms, T, result.connectionId, { http: fake.http }),
+        obtainAccessToken(run, kms, result.connectionId, { http: fake.http }),
+        obtainAccessToken(run, kms, result.connectionId, { http: fake.http }),
       ]);
       expect(a.accessToken).toBe(b.accessToken);
       expect(a.orgId).toBe(ORG_A);
@@ -471,7 +473,7 @@ describe('SS-PLAT-579 the token helper: no open transaction during the exchange;
     fake.delayMs = 400;
     try {
       const pending = refusal(
-        obtainAccessToken(db, kms, T, result.connectionId, { http: fake.http }),
+        obtainAccessToken(run, kms, result.connectionId, { http: fake.http }),
       );
       await new Promise((r) => setTimeout(r, 150));
       await inTenant((trx) => disableConnection(trx, co, { events: { publish } }));
@@ -489,7 +491,7 @@ describe('SS-PLAT-579 the token helper: no open transaction during the exchange;
       'salesforce.connection.disconnected',
     );
     expect(
-      await refusal(obtainAccessToken(db, kms, T, result.connectionId, { http: fake.http })),
+      await refusal(obtainAccessToken(run, kms, result.connectionId, { http: fake.http })),
     ).toBeInstanceOf(SalesforceConnectionNotFound);
   });
 
@@ -505,7 +507,7 @@ describe('SS-PLAT-579 the token helper: no open transaction during the exchange;
       })
       .where('id', '=', result.connectionId)
       .execute();
-    const t = await obtainAccessToken(db, kms, T, result.connectionId, {
+    const t = await obtainAccessToken(run, kms, result.connectionId, {
       http: fake.http,
       claimMs: 30_000,
     });

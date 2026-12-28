@@ -14,10 +14,10 @@
  * - assertActiveOrg: every apply transaction checks, under the inbound lock, that the company is
  *   still connected to the org its token came from.
  */
-import { withTenant, type Database } from '@ledgerforce/db';
+import type { Database } from '@ledgerforce/db';
 import { openField, sealField, type Kms, type SealedField } from '@ledgerforce/shared/crypto';
 import { randomUUID } from 'node:crypto';
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { generateConnectionKeyPair } from './certificate-writer.ts';
 import { inspectCredentials } from './certificate.ts';
 import {
@@ -44,6 +44,12 @@ export { ORG_KEYED_STATE } from './org-state.ts';
 export type { OrgKeyedClass } from './org-state.ts';
 
 type Trx = Transaction<Database>;
+
+/**
+ * Runs `fn` in a fresh tenant transaction and commits it (the API's `TenantTx.run`, which repeats
+ * the session and permission checks; the worker's `withTenant(db, tenantId, …)`).
+ */
+export type TenantRun = <R>(fn: (trx: Trx) => Promise<R>) => Promise<R>;
 
 /** The objects T-0519 reads, one sync_object row each (ADR-0151 decision 7; polling only). */
 export const INBOUND_SETUP_ENTITIES = [
@@ -348,9 +354,8 @@ function orgChangeRefused(current: string, next: string, evidence: string): Sale
  * company's active connection. Nothing is written when the exchange is refused.
  */
 export async function connectSalesforce(
-  db: Kysely<Database>,
+  run: TenantRun,
   kms: Kms,
-  tenantId: string,
   companyId: string,
   input: ConnectInput,
 ): Promise<ConnectResult> {
@@ -369,7 +374,8 @@ export async function connectSalesforce(
   const audience = LOGIN[input.environment];
 
   // 1. Read and open the pending key (short transaction; nothing written).
-  const pending = await withTenant(db, tenantId, async (trx) => {
+  const pending = await run(async (trx) => {
+    const tenantId = await tenantOf(trx);
     const kp = await trx
       .selectFrom('app.salesforce_key_pair')
       .selectAll()
@@ -390,7 +396,7 @@ export async function connectSalesforce(
       },
       keyPairAad(tenantId, companyId, kp.id),
     );
-    return { kp, pem };
+    return { kp, pem, tenantId };
   });
   if (!pending) {
     throw new SalesforceSetupError(
@@ -415,7 +421,9 @@ export async function connectSalesforce(
   const orgId = grant.orgId;
 
   // 3. Write everything in one transaction, under the inbound lock.
-  return withTenant(db, tenantId, async (trx) => {
+  const tenantId = pending.tenantId;
+  return run(async (trx) => {
+    if ((await tenantOf(trx)) !== tenantId) throw new Error('connection setup: tenant changed');
     await lockInbound(trx, companyId);
     const kp = await trx
       .selectFrom('app.salesforce_key_pair')
@@ -601,9 +609,8 @@ type ClaimStep =
  * (SalesforceConnectionNotFound).
  */
 export async function obtainAccessToken(
-  db: Kysely<Database>,
+  run: TenantRun,
   kms: Kms,
-  tenantId: string,
   connectionId: string,
   opts: ObtainTokenOptions,
 ): Promise<ObtainedToken> {
@@ -612,7 +619,7 @@ export async function obtainAccessToken(
   const deadline = Date.now() + claimMs * 2 + 5_000;
   for (;;) {
     const now = opts.now ?? new Date();
-    const step = await withTenant(db, tenantId, async (trx): Promise<ClaimStep> => {
+    const step = await run(async (trx): Promise<ClaimStep> => {
       const r = await trx
         .selectFrom('app.salesforce_connection')
         .selectAll()
@@ -704,14 +711,13 @@ export async function obtainAccessToken(
       await new Promise((r) => setTimeout(r, CLAIM_POLL_MS));
       continue;
     }
-    return exchangeAndStore(db, kms, tenantId, connectionId, step, opts.http, now);
+    return exchangeAndStore(run, kms, connectionId, step, opts.http, now);
   }
 }
 
 async function exchangeAndStore(
-  db: Kysely<Database>,
+  run: TenantRun,
   kms: Kms,
-  tenantId: string,
   connectionId: string,
   claim: Extract<ClaimStep, { kind: 'claimed' }>,
   http: HttpPost,
@@ -732,10 +738,11 @@ async function exchangeAndStore(
       }),
     );
   } catch (e) {
-    await releaseClaim(db, tenantId, connectionId, claim.claimId);
+    await releaseClaim(run, connectionId, claim.claimId);
     throw e;
   }
-  return withTenant(db, tenantId, async (trx) => {
+  return run(async (trx) => {
+    const tenantId = await tenantOf(trx);
     const r = await trx
       .selectFrom('app.salesforce_connection')
       .select(['status', 'refresh_claim_id', 'org_id'])
@@ -784,13 +791,8 @@ async function exchangeAndStore(
   });
 }
 
-async function releaseClaim(
-  db: Kysely<Database>,
-  tenantId: string,
-  connectionId: string,
-  claimId: string,
-): Promise<void> {
-  await withTenant(db, tenantId, (trx) =>
+async function releaseClaim(run: TenantRun, connectionId: string, claimId: string): Promise<void> {
+  await run((trx) =>
     trx
       .updateTable('app.salesforce_connection')
       .set({ refresh_claim_id: null, refresh_claimed_at: null })
