@@ -17,9 +17,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 166 |
-| todo | 58 |
-| verifying | 116 |
-| **total** | **352** |
+| todo | 67 |
+| verifying | 118 |
+| **total** | **363** |
 
 | Phase | Cards |
 |---|---:|
@@ -448,7 +448,7 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0482](T-0482.md) | BAS recording fence: fence changes to account_system_role (GST account roles) | MVP | verifying | T-0457 | UC-04, UC-11 | 0 |
 | [T-0492](T-0492.md) | Bank reconciliation screen marks a match that a later Stripe payout failure made impossible | MVP | todo | T-0466 | UC-08 | 0 |
 | [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | verifying | T-0466 | UC-03, UC-08 | 0 |
-| [T-0499](T-0499.md) | BAS after a change of GST basis: documents crossing the change are reported twice or never; warn, then report each once | MVP | todo | T-0456 | UC-04, UC-11 | 0 |
+| [T-0499](T-0499.md) | A change of GST basis is refused once it could make a BAS wrong (LedgerForce cannot yet move documents between the methods; T-0509) | MVP | verifying | T-0456, T-0510 | UC-04, UC-11 | 0 |
 | [T-0505](T-0505.md) | R6 on the cash basis by settled share, for the day a split settlement can be recorded | MVP | todo | T-0456 | UC-04, UC-11 | 0 |
 | [T-0503](T-0503.md) | BAS screen: a link to the oldest period not recorded as lodged | MVP | todo | T-0481 | UC-04, UC-11 | 0 |
 | [T-0506](T-0506.md) | BAS coverage warnings: name the periods with the same rule as the default period after a settings change | MVP | todo | T-0481, T-0464 | UC-04, UC-11 | 0 |
@@ -462,6 +462,7 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0507](T-0507.md) | Settings change waiting for a BAS recording holds the session row when last_seen_at is due | MVP | todo | T-0482 | UC-11 | 0 |
 | [T-0510](T-0510.md) | Cash-basis BAS: a reversed allocation of cash was counted as more cash moved (abs() of the base releases) | MVP | verifying | — | UC-04, UC-11 | 1 |
 | [T-0511](T-0511.md) | Cash-basis BAS: reversing a GST-free receipt in a later month makes G3 negative and the whole BAS is refused | MVP | todo | T-0510 | UC-04, UC-11 | 0 |
+| [T-0509](T-0509.md) | Change of GST basis: report each document crossing the change once (transition rule), from the T-0499 B1 code | MVP | todo | T-0499 | UC-04, UC-11 | 0 |
 | [T-0516](T-0516.md) | First company: a fresh install can create its first company and reach a first invoice, payment and BAS through the product only (release condition) | MVP | todo | — | UC-01, UC-11 | 0 |
 | [T-0517](T-0517.md) | No internal reference numbers (ADR, RQ, DL, T) in texts shown to users | MVP | todo | T-0464 | UC-04 | 0 |
 | [T-0514](T-0514.md) | Reopen a completed bank reconciliation, with a reason, a second approver and an audit trail (T-0500 bank review F3) | MVP | todo | T-0500 | UC-08 | 0 |
@@ -472,4 +473,8 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0525](T-0525.md) | Salesforce write-back: no open database transaction during the call to Salesforce | MVP | todo | T-0518 | UC-01, UC-12 | 0 |
 | [T-0521](T-0521.md) | Businesses not registered for GST | MVP | todo | — | UC-11 | 0 |
 | [T-0522](T-0522.md) | Customers, products and invoices entered by hand | MVP | todo | — | UC-01 | 0 |
-| [T-0523](T-0523.md) | verify.sh finishes well inside the 45-minute CI limit without running fewer checks | MVP | todo | — | — | 0 |
+| [T-0523](T-0523.md) | verify.sh finishes well inside the 45-minute CI limit without running fewer checks | MVP | verifying | — | — | 0 |
+| [T-0526](T-0526.md) | Match a bank statement line to a journal that is already posted | MVP | todo | T-0516 | UC-08 | 0 |
+| [T-0527](T-0527.md) | Choose the next invoice number when moving from another system | MVP | todo | T-0516 | UC-01 | 0 |
+| [T-0529](T-0529.md) | Undo a posted mistake from the app: journal, customer receipt, supplier bill | MVP | todo | — | UC-10 | 0 |
+| [T-0530](T-0530.md) | Finished functions that nothing in the app uses: wire, card or record each as a known limit | MVP | todo | — | UC-01 | 0 |

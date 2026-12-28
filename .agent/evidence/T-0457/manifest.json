@@ -838,6 +838,168 @@
       "provider": "claude",
       "timestamp": "2026-12-23T15:28:17.726Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-468",
+      "file": ".agent/evidence/T-0457/20261227-201819-SS-PLAT-468-bas-unrecorded-periods-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ 1440 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:18:19.468Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-476",
+      "file": ".agent/evidence/T-0457/20261227-201821-SS-PLAT-476-bas-uncovered-days-390.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-476 a BAS range that does not line up with the quarterly setting names and links the exact uncovered days @ 390 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:18:21.975Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-471",
+      "file": ".agent/evidence/T-0457/20261227-201827-SS-PLAT-471-bas-lodged-stored-preparation-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-471 a lodged August says its figures are a preparation, flags the late record and shows both warnings @ 1440 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:18:27.362Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-477",
+      "file": ".agent/evidence/T-0457/20261227-201829-SS-PLAT-477-bas-check-as-lodged-390.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-477 SS-PLAT-478 a confirmed October asks to check it as lodged and never says every note was held @ 390 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:18:29.905Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-476",
+      "file": ".agent/evidence/T-0457/20261227-201835-SS-PLAT-476-bas-uncovered-days-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-476 a BAS range that does not line up with the quarterly setting names and links the exact uncovered days @ 1440 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:18:35.296Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-480",
+      "file": ".agent/evidence/T-0457/20261227-201837-SS-PLAT-480-bas-later-and-overlap-390.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-480 SS-PLAT-481 a quarter prepared after July was recorded names the overlap and the unrecorded later days @ 390 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:18:37.165Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-477",
+      "file": ".agent/evidence/T-0457/20261227-201843-SS-PLAT-477-bas-check-as-lodged-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-477 SS-PLAT-478 a confirmed October asks to check it as lodged and never says every note was held @ 1440 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:18:43.466Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-483",
+      "file": ".agent/evidence/T-0457/20261227-201844-SS-PLAT-483-bas-stored-claim-after-batch-390.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 390 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:18:44.535Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-480",
+      "file": ".agent/evidence/T-0457/20261227-201851-SS-PLAT-480-bas-later-and-overlap-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-480 SS-PLAT-481 a quarter prepared after July was recorded names the overlap and the unrecorded later days @ 1440 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:18:51.856Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-483",
+      "file": ".agent/evidence/T-0457/20261227-201900-SS-PLAT-483-bas-stored-claim-after-batch-1440.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-483 SS-PLAT-485 a BAS after a batch of late records names the stored claim; the page says what LedgerForce knows and what to do when the lodged figures differ @ 1440 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:19:00.523Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-468",
+      "file": ".agent/evidence/T-0457/20261227-201907-SS-PLAT-468-bas-unrecorded-periods-390.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-468 SS-PLAT-469 September names and links August, the period without a lodgement record @ 390 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:19:07.274Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-471",
+      "file": ".agent/evidence/T-0457/20261227-201913-SS-PLAT-471-bas-lodged-stored-preparation-390.png",
+      "test": "web/bas-lodged-review.spec.ts › SS-PLAT-471 a lodged August says its figures are a preparation, flags the late record and shows both warnings @ 390 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:19:13.848Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261227-201924-SS-PLAT-447-bas-lodged-attribution-1440.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 a lodged October shows what it stored and the attribution warning naming August @ 1440 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:19:24.587Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261227-201925-SS-PLAT-447-bas-lodged-attribution-390.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 a lodged October shows what it stored and the attribution warning naming August @ 390 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:19:25.065Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261227-201930-SS-PLAT-447-bas-lodged-confirm-390.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 390 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:19:30.429Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261227-201932-SS-PLAT-447-bas-lodged-confirmed-390.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 390 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:19:32.532Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261227-201930-SS-PLAT-447-bas-lodged-confirm-1440.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 1440 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:19:30.642Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-447",
+      "file": ".agent/evidence/T-0457/20261227-201933-SS-PLAT-447-bas-lodged-confirmed-1440.png",
+      "test": "web/bas-lodged-snapshot.spec.ts › SS-PLAT-447 July lodged before snapshots asks the preparer to confirm its decreases @ 1440 [T-0457]",
+      "commit": "fea0253af94d-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-27T20:19:33.244Z",
+      "result": "passed"
     }
   ]
 }
