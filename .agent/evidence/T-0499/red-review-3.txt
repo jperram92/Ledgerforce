@@ -1,0 +1,248 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae86f4972bb94dc45
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35251
+ ❯ |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts (18 tests | 5 failed | 13 skipped) 1155ms
+     × R2: older data with three rows (accruals July, cash October, cash quarterly January), August recorded on accruals: accruals from 1 July applies to every row, frequencies kept 57ms
+     × R2: the other direction (cash July, accruals October and January), August recorded on cash: cash from 1 July applies to every row 72ms
+     × R2: no other save changes a basis; each refusal names exactly the one save that does (the basis and the first settings date) 63ms
+     × m2: another basis saved before the first row is refused naming the first existing row, not the refused date 31ms
+     × m3: the first-date save to cash sets a later ato_adjustment row to net (ato_adjustment needs accruals); a frequency save then works 52ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] > R2: older data with three rows (accruals July, cash October, cash quarterly January), August recorded on accruals: accruals from 1 July applies to every row, frequencies kept
+TaxSettingsError: A company has one GST basis in LedgerForce: this save would give it both the cash and the accruals basis. LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS after a change of basis would be wrong. To correct a basis chosen wrongly at set-up, save the other basis from the first settings date, 1 Jul 2026.
+ ❯ setTaxSettings packages/modules/tax/src/tax-settings.ts:246:11
+    244|   if (new Set(after).size > 1) {
+    245|     const from = [s.effectiveFrom, ...existing.map((r) => r.effective_…
+    246|     throw new TaxSettingsError('BASIS_CHANGE_REFUSED', oneBasisMessage…
+       |           ^
+    247|   }
+    248|   // The days whose basis this save changes: each existing row on anot…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/tax/src/tax-settings-basis-change.db.test.ts:525:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] > R2: the other direction (cash July, accruals October and January), August recorded on cash: cash from 1 July applies to every row
+TaxSettingsError: A company has one GST basis in LedgerForce: this save would give it both the cash and the accruals basis. LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS after a change of basis would be wrong. To correct a basis chosen wrongly at set-up, save the other basis from the first settings date, 1 Jul 2026.
+ ❯ setTaxSettings packages/modules/tax/src/tax-settings.ts:246:11
+    244|   if (new Set(after).size > 1) {
+    245|     const from = [s.effectiveFrom, ...existing.map((r) => r.effective_…
+    246|     throw new TaxSettingsError('BASIS_CHANGE_REFUSED', oneBasisMessage…
+       |           ^
+    247|   }
+    248|   // The days whose basis this save changes: each existing row on anot…
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ packages/modules/tax/src/tax-settings-basis-change.db.test.ts:542:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] > R2: no other save changes a basis; each refusal names exactly the one save that does (the basis and the first settings date)
+AssertionError: expected 'This BAS cannot be prepared: the comp…' to contain 'from the first settings date, 1 Jul 2…'
+
+Expected: "from the first settings date, 1 Jul 2026"
+Received: "This BAS cannot be prepared: the company's settings change its GST basis on 1 Oct 2026, written before LedgerForce allowed one basis only. LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS after a change of basis would be wrong. Undo the change in the tax settings if every recorded BAS was made on the remaining basis. If the basis is wrong, do not record further BASs in LedgerForce: its BAS figures would be on the wrong basis. Prepare them with a registered tax or BAS agent, who can work from the company's documents and the general ledger detail report."
+
+ ❯ packages/modules/tax/src/tax-settings-basis-change.db.test.ts:565:24
+    563|     const p = await refusalOf(prepare(co, '2026-10-01', '2026-10-31'));
+    564|     expect(p?.code).toBe('BASIS_CHANGED');
+    565|     expect(p?.message).toContain('from the first settings date, 1 Jul …
+       |                        ^
+    566|     // The first-date save towards the basis the August BAS was not ma…
+    567|     // way out, including what to do about BASs already lodged.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] > m2: another basis saved before the first row is refused naming the first existing row, not the refused date
+AssertionError: expected 'A company has one GST basis in Ledger…' to contain 'from the first settings date, 1 Jul 2…'
+
+Expected: "from the first settings date, 1 Jul 2026"
+Received: "A company has one GST basis in LedgerForce: this save would give it both the cash and the accruals basis. LedgerForce cannot yet move documents between the cash and accruals methods, so a BAS after a change of basis would be wrong. To correct a basis chosen wrongly at set-up, save the other basis from the first settings date, 1 May 2026."
+
+ ❯ packages/modules/tax/src/tax-settings-basis-change.db.test.ts:584:24
+    582|     const r = await refusalOf(save(co, '2026-05-01', 'cash'));
+    583|     expect(r?.code).toBe('BASIS_CHANGE_REFUSED');
+    584|     expect(r?.message).toContain('from the first settings date, 1 Jul …
+       |                        ^
+    585|     expect(r?.message).not.toContain('1 May 2026');
+    586|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |db| packages/modules/tax/src/tax-settings-basis-change.db.test.ts > SS-PLAT-563 the one save that changes a basis: from the first settings date, applied to every row [T-0499 review 3 R2, m2, m3, m5] > m3: the first-date save to cash sets a later ato_adjustment row to net (ato_adjustment needs accruals); a frequency save then works
+AssertionError: expected [ Array(2) ] to deeply equal [ Array(2) ]
+
+- Expected
++ Received
+
+@@ -7,8 +7,8 @@
+    ],
+    [
+      "2026-10-01",
+      "cash",
+      "monthly",
+-     "net",
++     "ato_adjustment",
+    ],
+  ]
+
+ ❯ packages/modules/tax/src/tax-settings-basis-change.db.test.ts:601:31
+    599|     );
+    600|     await save(co, '2026-07-01', 'cash');
+    601|     expect(await allRows(co)).toEqual([
+       |                               ^
+    602|       ['2026-07-01', 'cash', 'monthly', 'net'],
+    603|       ['2026-10-01', 'cash', 'monthly', 'net'],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 13 skipped (18)
+   Start at  05:21:49
+   Duration  2.89s (transform 393ms, setup 0ms, import 636ms, tests 1.15s, environment 0ms)
+
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae86f4972bb94dc45
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34263
+[Nest] 5560  - 12/27/2026, 5:22:34 AM   ERROR [ExceptionsHandler] unexpected error error 23514 on PUT /setup/tax (request 7009e3a8-ac8d-463a-98d9-512c3a21107f)
+ ❯ |api-db| apps/api/src/settings/tax-basis-change.db.test.ts (8 tests | 3 failed | 5 skipped) 1252ms
+     × October recorded with its snapshot and November recorded without one, then older settings change the basis on 1 October: both open with their record and a warning, the replay answers 200, November can be confirmed; December stays refused 198ms
+     × R3: a cash company with an accruals contract saves a new frequency (200, never 500); then the first-date save to accruals, the contract’s basis, is allowed and applies to every row 66ms
+     × m4: the first-date save that changes every row is audited with every row it changed 80ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/settings/tax-basis-change.db.test.ts > SS-PLAT-564 a recorded BAS always opens, whatever the settings are (older data) [T-0499 review 3 R1] > October recorded with its snapshot and November recorded without one, then older settings change the basis on 1 October: both open with their record and a warning, the replay answers 200, November can be confirmed; December stays refused
+AssertionError: expected 422 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 422
+
+ ❯ apps/api/src/settings/tax-basis-change.db.test.ts:254:24
+    252|
+    253|     const oct = await prepVia(co, '2026-10-01', '2026-10-31');
+    254|     expect(oct.status).toBe(200);
+       |                        ^
+    255|     const ob = await json(oct);
+    256|     expect(ob['lodgement']).toMatchObject({ lodged_on: '2026-11-21' });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |api-db| apps/api/src/settings/tax-basis-change.db.test.ts > SS-PLAT-563 a contract on another basis than the company’s one basis (older data) [T-0499 review 3 R3, m4] > R3: a cash company with an accruals contract saves a new frequency (200, never 500); then the first-date save to accruals, the contract’s basis, is allowed and applies to every row
+AssertionError: expected 500 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 500
+
+ ❯ apps/api/src/settings/tax-basis-change.db.test.ts:302:71
+    300|     );
+    301|     await seedOlderTaxSettings(f.admin, co, [['2026-07-01', 'cash', 'm…
+    302|     expect((await put(co, '2027-01-01', 'cash', 'quarterly')).status).…
+       |                                                                       ^
+    303|     expect((await put(co, '2026-07-01', 'accrual')).status).toBe(200);
+    304|     expect(await rowsOf(co)).toEqual([
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |api-db| apps/api/src/settings/tax-basis-change.db.test.ts > SS-PLAT-563 a contract on another basis than the company’s one basis (older data) [T-0499 review 3 R3, m4] > m4: the first-date save that changes every row is audited with every row it changed
+AssertionError: expected undefined to deeply equal [ ObjectContaining{…} ]
+
+- Expected:
+[
+  ObjectContaining {
+    "effective_from": "2026-10-01",
+    "gst_basis": "cash",
+  },
+]
+
++ Received:
+undefined
+
+ ❯ apps/api/src/settings/tax-basis-change.db.test.ts:323:36
+    321|       )
+    322|     ).rows[0];
+    323|     expect(a?.after['other_rows']).toEqual([
+       |                                    ^
+    324|       expect.objectContaining({ effective_from: '2026-10-01', gst_basi…
+    325|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 5 skipped (8)
+   Start at  05:22:27
+   Duration  6.94s (transform 3.33s, setup 0ms, import 4.80s, tests 1.25s, environment 0ms)
+
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ae86f4972bb94dc45
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:44025
+stderr | packages/modules/ar/src/single-supply-bas.db.test.ts
+pg pool: pool end() timed out; destroyed the remaining connections {"destroyed":1,"endTimeoutMs":5000}
+
+stdout | packages/modules/ar/src/single-supply-bas.db.test.ts
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+pg pool: pool connection error during end() {"code":null,"severity":null,"message":"Connection terminated unexpectedly"}
+
+ ❯ |db| packages/modules/ar/src/single-supply-bas.db.test.ts (9 tests | 1 failed | 7 skipped) 6140ms
+     × contract creation holds the BAS recording fence before it reads the basis, so it waits for a basis correction in flight [T-0499 R3] 50ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/single-supply-bas.db.test.ts > SS-PLAT-232 a contract on another basis than the company’s (T-0499 review 3 R3) > contract creation holds the BAS recording fence before it reads the basis, so it waits for a basis correction in flight [T-0499 R3]
+AssertionError: expected { …(18) } to be 'pending' // Object.is equality
+
+- Expected:
+"pending"
+
++ Received:
+{
+  "attributedTax": null,
+  "attributionDate": null,
+  "contractDate": "2026-08-01",
+  "contractId": "1e411def-6814-442c-9cff-a24beaabca8d",
+  "dimensionValueId": "01a2b5f3-d218-7cfd-89cc-620d69f58fdb",
+  "gstBasis": "accrual",
+  "knownNet": "10000.0000",
+  "lastVariationDate": null,
+  "originalNet": "10000.0000",
+  "partyId": "01a2b5f3-d200-7081-b92c-99ac74bf1a58",
+  "receivedGross": "0.0000",
+  "receivedNet": "0.0000",
+  "receivedTax": "0.0000",
+  "reference": "FENCE-1",
+  "replayed": false,
+  "status": "open",
+  "taxCodeId": "01a2b5f3-d1fe-7641-8ff0-ade058c00475",
+  "unbilledTax": "0.0000",
+}
+
+ ❯ packages/modules/ar/src/single-supply-bas.db.test.ts:399:41
+    397|       }),
+    398|     );
+    399|     expect(await within(creation, 400)).toBe('pending');
+       |                                         ^
+    400|     release();
+    401|     await closer;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed | 7 skipped (9)
+   Start at  05:23:02
+   Duration  7.59s (transform 561ms, setup 0ms, import 731ms, tests 6.14s, environment 0ms)
+
