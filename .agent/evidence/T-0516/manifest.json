@@ -478,6 +478,123 @@
       "provider": "unknown",
       "timestamp": "2026-12-28T11:02:53.318Z",
       "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-213411-SS-PLAT-576-first-company-missing-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "da20a631f50a",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:34:11.452Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-213412-SS-PLAT-576-first-company-form-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "da20a631f50a",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:34:12.361Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-213413-SS-PLAT-576-first-company-created-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "da20a631f50a",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:34:13.382Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-213414-SS-PLAT-576-first-company-missing-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "da20a631f50a",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:34:14.410Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-213415-SS-PLAT-576-first-company-form-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "da20a631f50a",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:34:15.237Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-213415-SS-PLAT-576-first-company-created-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "da20a631f50a",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:34:15.965Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-213417-SS-PLAT-576-first-company-not-owner-1440.png",
+      "test": "SS-PLAT-576 real API: an accountant sees that the owner has not set up the company yet [T-0516]",
+      "commit": "da20a631f50a",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:34:17.250Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-213628-SS-PLAT-574-bas-first-period-not-started-1440.png",
+      "test": "web/bas-default-period.spec.ts › T-0516 the first BAS period has not started › SS-PLAT-574 the BAS screen says when LedgerForce starts preparing and prepares nothing @ 1440 [T-0516 accounting review 1 M1]",
+      "commit": "da20a631f50a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:36:28.116Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-213630-SS-PLAT-574-bas-first-period-not-started-390.png",
+      "test": "web/bas-default-period.spec.ts › T-0516 the first BAS period has not started › SS-PLAT-574 the BAS screen says when LedgerForce starts preparing and prepares nothing @ 390 [T-0516 accounting review 1 M1]",
+      "commit": "da20a631f50a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:36:30.618Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-213645-SS-PLAT-574-tax-starts-later-1440.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 1440 [T-0516 accounting re-review 2 M3]",
+      "commit": "da20a631f50a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:36:45.127Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-213646-SS-PLAT-574-tax-earlier-start-asks-1440.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 1440 [T-0516 accounting re-review 2 M3]",
+      "commit": "da20a631f50a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:36:46.589Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-213650-SS-PLAT-574-tax-starts-later-390.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 390 [T-0516 accounting re-review 2 M3]",
+      "commit": "da20a631f50a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:36:50.223Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-213651-SS-PLAT-574-tax-earlier-start-asks-390.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 390 [T-0516 accounting re-review 2 M3]",
+      "commit": "da20a631f50a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:36:51.378Z",
+      "result": "passed"
     }
   ]
 }
