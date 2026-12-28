@@ -41,6 +41,7 @@ import {
   basDefaultNote,
   basNotStarted,
   basPeriod,
+  booksStartText,
   dayWords,
   localToday,
   reportMessage,
@@ -432,6 +433,17 @@ function StoredNote({ snapshot, lodgedOn }: { snapshot: LodgedBasSnapshot; lodge
   );
 }
 
+/** T-0528 (SS-PLAT-584): the books start inside this period; the fact and the next step. */
+function BooksStartWarning({ text }: { text: string }) {
+  const id = useId();
+  return (
+    <section className="admin-block bas-warning" aria-labelledby={id}>
+      <h2 id={id}>Sales and purchases missing from this BAS</h2>
+      <p>{text}</p>
+    </section>
+  );
+}
+
 function LodgedWarning({
   w,
   here,
@@ -707,6 +719,9 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   </>
                 )}
               </div>
+              {bas.books_start ? (
+                <BooksStartWarning text={booksStartText(bas.books_start)} />
+              ) : null}
               {(bas.lodged_bas_warnings ?? []).map((w, i) => (
                 <LodgedWarning
                   key={`${w.code}:${w.from ?? ''}:${String(i)}`}

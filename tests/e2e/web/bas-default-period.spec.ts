@@ -107,7 +107,11 @@ const prepared = (from: string, to: string, freq: string) => ({
   lodged_bas_warnings: [],
 });
 
-async function fakeApi(page: Page, dflt: Record<string, unknown> | number) {
+async function fakeApi(
+  page: Page,
+  dflt: Record<string, unknown> | number,
+  extra: Record<string, unknown> = {},
+) {
   const f = { errors: [] as string[], calls: [] as string[] };
   page.on('console', (m) => {
     if (m.type() === 'error' && !(typeof dflt === 'number' && /status of 503/.test(m.text())))
@@ -140,15 +144,14 @@ async function fakeApi(page: Page, dflt: Record<string, unknown> | number) {
       if (path === '/tax/bas/single-supply') {
         const from = url.searchParams.get('from') ?? '';
         const to = url.searchParams.get('to') ?? '';
-        return send(
-          route,
-          200,
-          prepared(
+        return send(route, 200, {
+          ...prepared(
             from,
             to,
             typeof dflt !== 'number' && dflt['frequency'] === null ? 'monthly' : 'quarterly',
           ),
-        );
+          ...extra,
+        });
       }
       return send(route, 404, { error: 'not_found' });
     },
@@ -322,4 +325,44 @@ test.describe('T-0516 the first BAS period has not started', () => {
       await evidence('SS-PLAT-574', `bas-first-period-not-started-${String(width)}`);
     });
   }
+});
+
+test.describe('T-0528 the books start inside the BAS period', () => {
+  test.use({ evidenceTaskId: 'T-0528' });
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-584 the BAS says which sales and purchases are missing and what to do @ ${String(width)} [T-0528]`, async ({
+      page,
+      evidence,
+    }) => {
+      const f = await fakeApi(page, FIRST_QUARTER, {
+        books_start: {
+          kind: 'opening_balance',
+          starts_on: '2026-12-01',
+          missing_from: '2026-10-01',
+          missing_to: '2026-11-30',
+        },
+      });
+      await open(page, '/reports/bas', width);
+      const warning = page.getByRole('region', {
+        name: 'Sales and purchases missing from this BAS',
+      });
+      await expect(warning).toContainText(
+        'Your books in LedgerForce start on 1 Dec 2026, so sales and purchases from 1 Oct 2026 to 30 Nov 2026 are not in this BAS. Lodge this BAS from your old system, or enter those sales and purchases with their tax codes first.',
+      );
+      // A warning, not a refusal: the figures are still shown.
+      await expect(page.getByRole('table', { name: 'BAS labels' })).toHaveCount(1);
+      await assertPage(page, width);
+      expect(f.errors).toEqual([]);
+      await evidence('SS-PLAT-584', `bas-books-start-inside-period-${String(width)}`);
+    });
+  }
+  test('SS-PLAT-584 no warning when books_start is null [T-0528]', async ({ page }) => {
+    const f = await fakeApi(page, FIRST_QUARTER, { books_start: null });
+    await open(page, '/reports/bas', 1440);
+    await expect(page.getByRole('table', { name: 'BAS labels' })).toHaveCount(1);
+    await expect(
+      page.getByRole('region', { name: 'Sales and purchases missing from this BAS' }),
+    ).toHaveCount(0);
+    expect(f.errors).toEqual([]);
+  });
 });
