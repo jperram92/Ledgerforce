@@ -13,7 +13,7 @@
  * - u1: three claims say three times and the full amount; u5: wording; u4: an entered statement
  *   does not end REVISIONS_OUT_OF_ORDER; u3: the form is offered every payback its record holds.
  */
-import Decimal from 'decimal.js';
+import { Decimal } from 'decimal.js';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
 import { lodgedBasCorrectionSources } from './bas-lodged-statement.ts';
