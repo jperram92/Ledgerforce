@@ -1,11 +1,11 @@
 /**
  * Certificate checks for the JWT bearer connection (design §5.2: 12-month rotation, alert 30
- * days before expiry; RQ-0024 F5). The certificate is public; only its private key is secret.
+ * days before expiry, 60 since T-0518 DL-1829; RQ-0024 F5). The certificate is public; only its private key is secret.
  */
 import { X509Certificate } from 'node:crypto';
 import { loadRsaPrivateKey, SalesforceConfigError } from './jwt.ts';
 
-export const EXPIRY_ALERT_DAYS = 30;
+export const EXPIRY_ALERT_DAYS = 60;
 const DAY_MS = 86_400_000;
 
 export interface CertificateStatus {

@@ -9669,6 +9669,44 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   the code. Salesforce is the designed source of customers and deals, so connecting it comes before
   manual entry.
 
+### DL-1828 — T-0518: LedgerForce makes the Salesforce key pair; a pending key becomes a connection only after one good token exchange (ADR-0151 Proposed)
+- Date: 2026-12-27 · By: claude · Task: T-0518 · Category: security
+- Decision: per the coordinator's accepted plan, change 1 (RQ-0271 F7, F8):
+  - "Prepare" generates an RSA 2048 key pair with `node:crypto` and seals the private key at once. It writes a self-signed X.509 v3 certificate with the minimal DER writer that already existed for tests (`testing/keys.ts`, DL-0108), promoted to production code. Every certificate it writes is checked in tests against `X509Certificate` and openssl. There is no new runtime dependency.
+  - Only the certificate is offered. No route accepts or returns a private key.
+  - Pending key pairs live in their own table, `app.salesforce_key_pair`, so wizard step 5 and the worker never see them, and the 0017 status CHECK is not touched.
+  - "Check and connect" (consumer key, username, production or sandbox) makes one token exchange, then writes the active connection in one transaction with the setup rows and the event.
+  - The token host stays login/test; a My Domain host (Q5) goes to T-0520's real-org check.
+- Why: a business owner should not have to make, hold or paste a private key (coordinator).
+- ADR: ADR-0151 (Accepted 2026-12-28 after the independent security review, DL-1855) · Status: accepted (2026-12-28, DL-0691, DL-1855)
+
+### DL-1829 — T-0518: the Salesforce certificate warning starts 60 days before expiry, as a Sync issue; replacement without downtime
+- Date: 2026-12-27 · By: claude · Task: T-0518 · Category: technical
+- Decision:
+  - The certificate's `not_after` is stored with the key pair.
+  - From 60 days before it, the connection view says `expiring_soon`, and `raiseCertificateExpiryIssues` opens one Sync issue `salesforce_certificate_expiring` per connection. T-0519's daily schedule calls it.
+  - `EXPIRY_ALERT_DAYS` changes from 30 (design §5.2) to 60.
+  - A replacement key stays pending, while the active connection keeps working, until its check passes.
+- Why: coordinator change 1. Twelve-month certificates need a new upload in Salesforce, and 60 days leaves time for it.
+- ADR: ADR-0151 decision 6 · Status: accepted
+
+### DL-1830 — T-0518: one Salesforce org per company once data has moved; is_sandbox stored; username and consumer key masked in the audit
+- Date: 2026-12-27 · By: claude · Task: T-0518 · Category: security
+- Decision:
+  - The org id is parsed from the token response's `id` and stored, together with `is_sandbox`.
+  - While nothing has been imported from or written back to Salesforce for the company, another org may be connected, and its cursors and watermarks are reset. After that it is refused in plain words (409 `ORG_CHANGE_REFUSED`).
+  - The screen advises trying a sandbox in a separate LedgerForce.
+  - The username and consumer key are not secret but personal or internal: the audit masks them, and they are not logged.
+  - Disconnect takes the connection row lock and clears the cached token, so nothing uses it afterwards. This is proven with two sessions.
+- Why: coordinator changes 2 to 4. Test customers from a sandbox would stay in the books, and two orgs feeding one ledger would mix records.
+- ADR: ADR-0151 decisions 5, 8, 10 · Status: accepted (2026-12-28, with ADR-0151; DL-1855 adds the org check of every token and corrects the audit mask wording: last 4 of each)
+- Update 2026-12-28 (coordinator, after ADR-0152; no new DL id was reserved, so recorded here):
+  - "Nothing moved yet" also counts an import or poll that has started: a sync_object row with `watermark`, `last_polled_at` or `deletes_checked_until` set. It also counts `product.salesforce_product2_id`, which the registry test found.
+  - The lock is T-0519's `lockInbound`; every apply transaction checks `assertActiveOrg`. The separate org fence is dropped.
+  - The reset also clears `deletes_checked_until`.
+  - The disconnect no longer relies on the row lock alone. The token helper claims the refresh (30 s limit), exchanges with no transaction open, and stores only while the row is active and holds the claim, so a disconnect wins (ADR-0151 decision 8).
+  - `invoice_from` is stored on salesforce_billing_settings (decision 8a).
+  - Migration 0123 (0122 until T-0499 took it) does not add the planned "never active again" trigger rule: it would mask the 0017 unique-index check that connection-store.db.test.ts proves, and nothing needs it.
 ### DL-1838 — The web image's nginx base comes from ghcr.io, same digest
 - **Date:** 2026-12-27 · **By:** claude (lead) · **Task:** — · **ADR:** ADR-0043
 - **Decision:** `infra/docker/Dockerfile` takes nginx-unprivileged 1.30.7-alpine from
@@ -9853,6 +9891,44 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   8. Re-review 3 (PASS, two minors, `.agent/evidence/T-0516/accounting-review-3.md`): w1, `confirm_earlier_start` is the date it confirms (the API refuses `true` or another day), and the page clears the tick when the month changes and after a save, so a tick for one month can never confirm another. w2, a save before the first settings date is refused when no financial year covers that day (422 `EARLIER_START_NO_FINANCIAL_YEAR`, "No financial year of this company covers 1 Oct 2006. Add the financial year in Company settings first, or choose a later month."), before the confirmation is asked, because nothing could be posted there and a mistyped year would be permanent.
 - Why: a company whose first period is the next one saw an empty Tax settings page and could move the start of its BAS earlier by accident, which understates that BAS without warning (M1 again).
 - ADR: ADR-0150 item 7 amended · Status: accepted (gate 1 accounting, delegated, DL-0263; accounting re-review 3 PASS, 2026-12-28)
+
+### DL-1846 — T-0518: Salesforce connection routes run in the request transaction with no lock during the exchange; the API depends on the Salesforce connector
+- Date: 2026-12-28 · By: claude · Task: T-0518 · Category: security
+- Decision:
+  - The routes are in `apps/api/src/setup/salesforce-connection.controller.ts`.
+  - Check-and-connect and test connection are POST routes, and @OwnTransactions is for read methods only (ADR-0108). So they run in the request transaction:
+    - the key is read with no lock;
+    - the exchange is limited to 15 s (`TOKEN_EXCHANGE_TIMEOUT_MS`);
+    - the transaction's idle timeout is 25 s, as for the bills mailbox Test;
+    - `lockInbound` and the row locks are taken only after the exchange.
+  - The worker's token helper keeps its own short transactions (ADR-0151 decision 8).
+  - Prepare stores its Idempotency-Key on the key pair (`salesforce_key_pair.idempotency_key`, unique per company), so a replay answers the same key pair.
+  - Connect replays by key pair: a used pair with the same username, consumer key and environment answers 200 `replayed`.
+  - The connector functions write no audit rows. The API's request audit row records each change, with the username and consumer key masked to their last 4.
+  - `apps/api` now depends on the workspace package `@ledgerforce/connector-salesforce`. This is internal, not a third-party runtime dependency.
+  - The test connection result is stored as its code (`ok`, `invalid_assertion`, …, `org_changed`) and is returned, not thrown.
+- Why:
+  - No lock is held while Salesforce answers, so imports and postings are not held up.
+  - A replayed POST must give the same result (apps/api rules).
+  - One audit row per change, without personal data in full.
+- ADR: ADR-0151 decision 9 · Status: accepted (2026-12-28, with ADR-0151); the request-transaction part (connect and check in the request transaction, the 25 s idle timeout) is superseded by DL-1855 (own transactions, L7)
+
+### DL-1855 — T-0518: security review 1 fixes — one org check for every token, claims released, unrecorded orgs learnt, connections final, earlier invoice_from confirmed, no pooled connection during the exchange; ADR-0151 accepted
+- Date: 2026-12-28 · By: claude · Task: T-0518 · Category: security
+- Decision (the independent security review, PASS with 7 Low and 6 Info, `.agent/evidence/T-0518/security-review-1.md`; the coordinator's instructions of 2026-12-28; the reviewer's patch read as proposals, each fix written test first, RED in `.agent/evidence/T-0518/red-security-1.txt`):
+  - L1: one helper, `orgOfGrant` (`token-client.ts`), is called by every way to a token: connect, `obtainAccessToken`, the write-back's `getAccessToken` and Test connection. An answer without an org id, or for another org, throws `SalesforceOrgMismatch` (`retryable: false`) before anything is stored or sent. Its message names both orgs, says a refreshed sandbox is the usual cause, and says what to do. A write-back meeting it dead-letters at once into a Sync issue with those words (worker test). Test connection records `org_unknown` or `org_changed`. The fake token endpoint now names an org by default (`FAKE_ORG_ID`), since an answer without one is refused.
+  - L2: `obtainAccessToken` clears its claim in a committed transaction before it throws a mismatch; a second call is refused at once, not after the 30 s claim limit.
+  - L4: a connect replay answers only a connection that is still active; a disconnected one gives 409 `KEY_PAIR_NOT_PENDING`.
+  - L5: a connection without a recorded org learns it from the next successful exchange (`getAccessToken` too), before the token is used. While it has none and data has moved, connecting any org is refused (`ORG_CHANGE_REFUSED`), with words saying to use Test connection first.
+  - L6 (migration 0123, not yet on main, so edited in place): a used key pair's `connection_id` is a foreign key `(tenant_id, company_id, connection_id)` to a new unique key `(tenant_id, company_id, id)` on the connection; the org guard trigger also refuses a superseded or disabled connection becoming active again (`check_violation`). The existing connection-store test that reactivates a superseded row now expects the trigger's 23514; a separate test inserts a second active row and expects the one-active index's 23505.
+  - L3: `PUT /setup/salesforce/billing` moving `invoice_from` earlier than the day in force (saved, else the default, the day of the first connection) is refused to API tokens (403 `token_not_allowed`), needs a 300 s step-up (conditional, ADR-0083) and `confirm_invoice_from` equal to the day; otherwise 409 `INVOICE_FROM_EARLIER` with words naming the day and saying deals won from then on are drafted, as T-0516's w1. A later day needs neither. Test connection refuses API tokens (403).
+  - L7 (ADR-0108 amendment): `@OwnTransactions({ mutating: true })` lets a mutating route without @SoD run its own transactions only when it is on the pinned allow-list `MUTATING_OWN_TRANSACTION_ROUTES` (now `SalesforceConnectionController.connect` and `.check`). Bootstrap and the interceptor refuse any other; a unit test pins the list. Such a handler writes its request audit row with `AuditTrail.record(trx, …)` inside the run that makes its change (here the new `beforeCommit` hook of `connectSalesforce` and `checkConnection`), so the row and the change commit together; the interceptor answers 500 when a mutating own-transactions route recorded none. Tested with a pool of 3 and a token endpoint answering after 2.5 s: three checks run and a GET answers in under 1 s. This supersedes the request-transaction part of DL-1846.
+  - ADR-0151: the text now says what the code does — the certificate name is fixed (`LedgerForce connection`); the audit keeps the last 4 of the username and consumer key; there is no describe of Account, no `package_missing` warning and no sandbox/instance cross-check (named for T-0520); decision 5c records the org check. Then Accepted under DL-0691; DL-1828 to DL-1830 and DL-1846 accepted with it.
+  - The coordinator's four screen points: the "Invoice deals won from" field shows the day in force (the default included, read again after connecting), and the green line after connecting says which day deals are invoiced from, or plainly that nothing is imported or drafted until a day is saved; the replace form is behind a button once connected; step 2 is five numbered clicks with the names of Salesforce's External Client App documentation and why each is needed (from search extracts of Salesforce's developer documentation, which this session could not open; not checked in a real org — T-0520 confirms); the radio buttons sit beside their words (`settings-choices`, `check`). An earlier `invoice_from` is asked after a fresh sign-in and confirmed in a dialog naming the day.
+- Why: the reviewer's findings and the coordinator's points; T-0519 builds on this code, so the coordinator merges it after these without another review.
+- Update 2026-12-28 (coordinator review of 9c3d27c6): before the first connection, with nothing saved, "the day in force" is today in the company's report time zone, so a day before today follows the same rule (step-up, `confirm_invoice_from`, never an API token); today or later stays free for the first set-up. The 409 words then say the invoices are drafted once Salesforce is connected. Step 2 on the page also says that names can differ slightly between orgs. The ADR-0108 amendment is in ADR-0108 itself (addendum 2); it gets its own short independent review.
+- Update 2026-12-28 (security review 2 of the tenancy change at 9c3d27c6: PASS, `.agent/evidence/T-0518/security-review-2.md`): a mutating own-transactions request counts as audited only once the run that wrote the row has committed (`auditCommitted`, called after `open` resolves), so a handler that catches a failed run and still answers gets the 500 (unit test, RED first). Two equal connects at once: the one whose key pair was used meanwhile looks for the replay again and answers 200 with the connection just made (api-db test, RED first). The tenancy unit tests run in the `api-unit` project (`vitest run --project api-unit apps/api/src/tenancy`: 2 files, 18 tests); the `unit` project does not include apps/api.
+- ADR: ADR-0151 (Accepted), ADR-0108 (amended here) · Status: accepted (gate 1 security, delegated, DL-0691)
 
 ### DL-1848 — Finished functions the app does not use: what the first release needs and what it does not (T-0530)
 - Date: 2026-12-28 · By: claude · Task: T-0530 · Category: scope

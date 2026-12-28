@@ -1,0 +1,28 @@
+     × prepare stores the private key sealed and returns only the certificate; preparing again discards the earlier pending one 23ms
+     × check and connect: one exchange, then the active connection with its org and sandbox flag, the key pair used, the setup rows and the event, in one transaction; no secret, username or consumer key in the event 3ms
+     × a refused exchange writes nothing: no connection, the key pair stays pending, no event 3ms
+     × a key pair of another company, or one already used, is refused 4ms
+     × a new key for the same org replaces the connection (orgChanged false); another org is allowed while nothing moved and resets the org-keyed state 2ms
+     × salesforceDataMoved: one definition, each kind of evidence named; an import that has started counts 2ms
+     × after data has moved, another org is refused in plain words (409 ORG_CHANGE_REFUSED); the key pair stays pending; nothing changes 2ms
+     × two sessions: an apply transaction holding the inbound lock makes the org change wait; once committed, its data refuses the change 2ms
+     × an apply transaction whose token came from the old org is refused after an org change 2ms
+     × every salesforce_ table and salesforce_% column is classified in ORG_KEYED_STATE (a new one fails here until someone decides) 12ms
+     × two helpers at once make one exchange and both get the token 2ms
+     × a disconnect between the claim and the store wins: the token is discarded and the caller gets SalesforceConnectionNotFound; nothing is cached 2ms
+     × a crashed claim is taken over after the claim limit 2ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+Error: not implemented
+Error: not implemented
+Error: not implemented
+Error: not implemented
+Error: not implemented
+Error: not implemented
+Error: not implemented
+Error: not implemented
+Error: not implemented
+AssertionError: expected [ Array(14) ] to deeply equal []
+Error: not implemented
+Error: not implemented
+Error: not implemented
+      Tests  13 failed (13)

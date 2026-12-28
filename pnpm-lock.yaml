@@ -82,6 +82,9 @@ importers:
       '@ledgerforce/bank':
         specifier: workspace:*
         version: link:../../packages/modules/bank
+      '@ledgerforce/connector-salesforce':
+        specifier: workspace:*
+        version: link:../../packages/connectors/salesforce
       '@ledgerforce/connector-stripe':
         specifier: workspace:*
         version: link:../../packages/connectors/stripe
@@ -7043,7 +7046,7 @@ snapshots:
   '@lwc/style-compiler@9.5.2':
     dependencies:
       '@lwc/shared': 9.5.2
-      postcss: 8.5.31
+      postcss: 8.5.35
       postcss-selector-parser: 7.1.7
       postcss-value-parser: 4.2.0
 

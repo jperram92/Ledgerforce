@@ -12,8 +12,15 @@ import { assertLoginUrl } from './jwt.ts';
 
 export type HttpPost = (
   url: string,
-  init: { method: 'POST'; headers: Record<string, string>; body: string },
+  init: { method: 'POST'; headers: Record<string, string>; body: string; signal?: AbortSignal },
 ) => Promise<{ status: number; text(): Promise<string> }>;
+
+/**
+ * The whole token exchange (connect, send, read) must answer within this, or it fails as
+ * `token_endpoint_unavailable`. Kept at half the token helper's 30 s claim, so a claim is never
+ * taken over while its first exchange can still answer (T-0518, ADR-0151 decision 8).
+ */
+export const TOKEN_EXCHANGE_TIMEOUT_MS = 15_000;
 
 /** Production client: global fetch. */
 export const fetchHttpPost: HttpPost = async (url, init) => {
@@ -76,6 +83,49 @@ export class SalesforceAuthError extends Error {
   }
 }
 
+/**
+ * A token answer that does not belong to the connection's org (security review 1 L1, DL-1855):
+ * another org answered (a refreshed sandbox is the usual cause), or the answer named no org.
+ * Permanent: a retry gets the same answer, so the delivery becomes a Sync issue at once. Nothing
+ * is stored or sent when it is thrown.
+ */
+export class SalesforceOrgMismatch extends Error {
+  readonly retryable = false;
+  /** The connection's recorded org, or null when it has none yet. */
+  readonly expectedOrgId: string | null;
+  /** The org the answer named, or null when it named none. */
+  readonly answeredOrgId: string | null;
+
+  constructor(expectedOrgId: string | null, answeredOrgId: string | null) {
+    super(
+      answeredOrgId === null
+        ? `Salesforce accepted the sign-in but did not say which org it belongs to` +
+            (expectedOrgId === null ? '' : ` (this company is connected to org ${expectedOrgId})`) +
+            '. Nothing was stored or sent. Use Test connection in Settings, Salesforce connection; if ' +
+            'it says the same, connect again.'
+        : `Salesforce answered for org ${answeredOrgId}, but this company is connected to org ` +
+            `${expectedOrgId ?? 'unknown'}. Nothing was stored or sent. A refreshed sandbox is the usual ` +
+            'cause: a refresh gives the sandbox a new org id. Check the connection in Settings, ' +
+            'Salesforce connection; to use the new org, connect it again (refused once data has moved).',
+    );
+    this.name = 'SalesforceOrgMismatch';
+    this.expectedOrgId = expectedOrgId;
+    this.answeredOrgId = answeredOrgId;
+  }
+}
+
+/**
+ * The org rule every token exchange goes through (security review 1 L1, DL-1855): the answer must
+ * name an org, and when the connection has one recorded, the same one. Returns the answer's org
+ * (a connection without a recorded org learns it from here, L5).
+ */
+export function orgOfGrant(recordedOrgId: string | null, grant: Pick<TokenGrant, 'orgId'>): string {
+  if (grant.orgId === null || (recordedOrgId !== null && grant.orgId !== recordedOrgId)) {
+    throw new SalesforceOrgMismatch(recordedOrgId, grant.orgId);
+  }
+  return grant.orgId;
+}
+
 function parseJson(text: string): Record<string, unknown> | null {
   try {
     const v: unknown = JSON.parse(text);
@@ -121,26 +171,60 @@ export interface TokenGrant {
   instanceUrl: TrustedInstanceOrigin;
   issuedAt: Date | null;
   scope: string | null;
+  /**
+   * The org id from the identity URL in `id` (…/id/<org id>/<user id>), or null when it is
+   * missing or malformed (T-0518, ADR-0151 decision 5, RQ-0271).
+   */
+  orgId: string | null;
+}
+
+const IDENTITY_URL =
+  /^https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?\/id\/(00D[0-9A-Za-z]{12}(?:[0-9A-Za-z]{3})?)\/005[0-9A-Za-z]{12}(?:[0-9A-Za-z]{3})?$/;
+
+/** The org id of a token response's identity URL, or null. */
+export function orgIdOfIdentityUrl(id: unknown): string | null {
+  if (typeof id !== 'string' || id.length > 300) return null;
+  return IDENTITY_URL.exec(id)?.[2] ?? null;
 }
 
 export async function exchangeJwtAssertion(
   http: HttpPost,
   audience: string,
   assertion: string,
+  opts: { timeoutMs?: number } = {},
 ): Promise<TokenGrant> {
   const url = tokenEndpoint(audience);
+  const timeoutMs = opts.timeoutMs ?? TOKEN_EXCHANGE_TIMEOUT_MS;
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // The race bounds the wait even for an injected client that ignores the signal.
+  const timedOut = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      abort.abort();
+      reject(new Error('token exchange timed out'));
+    }, timeoutMs);
+  });
   let status: number;
   let text: string;
   try {
-    const res = await http(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
-      body: new URLSearchParams({ grant_type: JWT_BEARER_GRANT, assertion }).toString(),
-    });
-    status = res.status;
-    text = await res.text();
+    const answer = (async () => {
+      const res = await http(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          accept: 'application/json',
+        },
+        body: new URLSearchParams({ grant_type: JWT_BEARER_GRANT, assertion }).toString(),
+        signal: abort.signal,
+      });
+      return { status: res.status, text: await res.text() };
+    })();
+    answer.catch(() => undefined);
+    ({ status, text } = await Promise.race([answer, timedOut]));
   } catch {
     throw new SalesforceAuthError('token_endpoint_unavailable', null, null);
+  } finally {
+    clearTimeout(timer);
   }
   if (status < 200 || status >= 300) throw mapTokenError(status, text);
   const body = parseJson(text);
@@ -165,5 +249,6 @@ export async function exchangeJwtAssertion(
     instanceUrl: origin,
     issuedAt: Number.isFinite(issued) && issued > 0 ? new Date(issued) : null,
     scope: typeof body?.scope === 'string' ? body.scope : null,
+    orgId: orgIdOfIdentityUrl(body?.id),
   };
 }

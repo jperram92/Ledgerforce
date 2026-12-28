@@ -34,6 +34,7 @@ import { CompanySettingsPage } from './settings/CompanySettingsPage.tsx';
 import { TaxSettingsPage } from './settings/TaxSettingsPage.tsx';
 import { BankAccountsPage } from './settings/BankAccountsPage.tsx';
 import { RemittanceAccountPage } from './settings/RemittanceAccountPage.tsx';
+import { SalesforceConnectionPage } from './settings/SalesforceConnectionPage.tsx';
 import { BillingSettingsPage } from './settings/BillingSettingsPage.tsx';
 import { ApprovalSettingsPage } from './settings/ApprovalSettingsPage.tsx';
 import { BillsMailboxPage } from './settings/BillsMailboxPage.tsx';
@@ -213,6 +214,12 @@ const remittanceSettingsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: 'settings/remittance-account',
   component: RemittanceAccountPage,
+});
+// Salesforce connection, wizard step 5 (T-0518, ADR-0151); the API owns /setup/salesforce.
+const salesforceConnectionRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: 'settings/salesforce',
+  component: SalesforceConnectionPage,
 });
 // Bills mailbox (T-0237, ADR-0111); the API owns /setup/bills-mailbox and the OAuth callback
 // sends the browser back here with ?mailbox=connected or ?mailbox_error=<code> (ADR-0105 rule 4).
@@ -636,6 +643,7 @@ const routeTree = rootRoute.addChildren([
     bankAccountsSettingsRoute,
     remittanceSettingsRoute,
     billsMailboxRoute,
+    salesforceConnectionRoute,
     billingSettingsRoute,
     approvalSettingsRoute,
     openingBalancesRoute,

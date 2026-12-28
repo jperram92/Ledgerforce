@@ -42,6 +42,14 @@ export interface FakeTokenEndpoint {
   override: { status: number; body: string } | null;
   /** Delay every answer (to make concurrent callers overlap). */
   delayMs: number;
+  /** T-0518: trust another certificate from now on (a key pair LedgerForce prepared). */
+  trust(certificatePem: string): void;
+  /**
+   * T-0518: the org id the success response names in `id`. Default FAKE_ORG_ID: every token
+   * exchange now refuses an answer without an org (security review 1 L1, DL-1855); null keeps the
+   * documented fixture's identity URL, whose 19-character ids name no org.
+   */
+  orgId: string | null;
   close(): Promise<void>;
 }
 
@@ -55,10 +63,13 @@ const read = (req: IncomingMessage): Promise<string> =>
     req.on('error', reject);
   });
 
+/** The org the fake answers for unless a test says otherwise (an 18-character Salesforce id). */
+export const FAKE_ORG_ID = '00DTEST00000000AAA';
+
 export async function startFakeTokenEndpoint(
   opts: FakeEndpointOptions,
 ): Promise<FakeTokenEndpoint> {
-  const publicKey = new X509Certificate(opts.certificatePem).publicKey;
+  let publicKey = new X509Certificate(opts.certificatePem).publicKey;
   const now = opts.now ?? (() => new Date());
   const state: FakeTokenEndpoint = {
     http: () => Promise.reject(new Error('not started')),
@@ -66,6 +77,10 @@ export async function startFakeTokenEndpoint(
     issued: [],
     override: null,
     delayMs: 0,
+    trust: (pem: string) => {
+      publicKey = new X509Certificate(pem).publicKey;
+    },
+    orgId: FAKE_ORG_ID,
     close: () => Promise.resolve(),
   };
 
@@ -122,6 +137,9 @@ export async function startFakeTokenEndpoint(
         const token = `00DTEST000000000!${randomBytes(24).toString('base64url')}`;
         state.issued.push(token);
         body = { ...body, access_token: token, issued_at: String(now().getTime()) };
+        if (state.orgId !== null) {
+          body = { ...body, id: `${opts.audience}/id/${state.orgId}/005TEST00000000AAA` };
+        }
       }
       res.writeHead(doc.status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(body));
