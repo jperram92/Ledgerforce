@@ -49,6 +49,8 @@ import type {
 import { queryState, ReportFilters, ReportScope, useReportGate } from './common.tsx';
 import {
   basDefaultNote,
+  basNotStarted,
+  basOldestUnrecorded,
   basPeriod,
   dayWords,
   localToday,
@@ -1324,13 +1326,36 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
   const dflt = wantsDefault ? dq.data : undefined;
   const period = basPeriod(search, localToday(), dflt);
   const awaiting = wantsDefault && !dq.isSuccess;
+  // T-0516 accounting review 1 M1: the first BAS period chosen at set-up has not started.
+  const notStarted = dflt ? basNotStarted(dflt) : null;
   const queryKey = ['reports', 'bas', co?.id ?? '', period.from, period.to];
   const q = useQuery({
     queryKey,
     queryFn: () => reports.basPreparation(co?.id ?? '', period),
-    enabled: !!co && (!wantsDefault || dq.isSuccess),
+    enabled: !!co && (!wantsDefault || (dq.isSuccess && notStarted === null)),
   });
   const bas = q.data;
+  // T-0503 (DL-1767): a link to the oldest ended period not recorded as lodged in LedgerForce. It
+  // is a pointer only: a failure shows nothing and the default period stays as T-0481 sets it.
+  const oldestKey = ['reports', 'bas-oldest-unrecorded', co?.id ?? ''];
+  const oq = useQuery({
+    queryKey: oldestKey,
+    queryFn: () => reports.basOldestUnrecordedPeriod(co?.id ?? ''),
+    enabled: !!co,
+    retry: false,
+  });
+  // Review m2 (DL-1826): also when the period on screen is refused, so a company whose default
+  // period cannot be prepared still sees the older days it can prepare and record.
+  const shownRange = bas ? { from: bas.from, to: bas.to } : q.isError ? period : null;
+  const oldest = shownRange ? basOldestUnrecorded(oq.data, shownRange) : null;
+  const oldestNote = oldest ? (
+    <p className="admin-note">
+      {oldest.text}{' '}
+      <Link to="/reports/bas" search={oldest.search}>
+        {oldest.link}
+      </Link>
+    </p>
+  ) : null;
   const labelsId = useId();
   const notesHeadingId = useId();
   const carriedHeadingId = useId();
@@ -1345,6 +1370,15 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
             Nothing is prepared until the dates are known: try again, or choose the dates above.
           </p>
         ) : null}
+      </>
+    ) : notStarted ? (
+      <p className="admin-note" role="status">
+        {notStarted}
+      </p>
+    ) : q.isError ? (
+      <>
+        {queryState(q, 'the BAS preparation')}
+        {oldestNote}
       </>
     ) : (
       queryState(q, 'the BAS preparation')
@@ -1380,6 +1414,7 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   LedgerForce knows only the lodgements recorded in it: a BAS lodged with the ATO
                   but not recorded here is not part of these figures or warnings.
                 </p>
+                {oldestNote}
                 {bas.lodgement ? (
                   <>
                     <p>
@@ -1412,7 +1447,10 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                     {access.can('tax.bas.prepare') ? (
                       <LodgementForm
                         bas={bas}
-                        onDone={() => void qc.invalidateQueries({ queryKey })}
+                        onDone={() => {
+                          void qc.invalidateQueries({ queryKey });
+                          void qc.invalidateQueries({ queryKey: oldestKey });
+                        }}
                       />
                     ) : null}
                   </>

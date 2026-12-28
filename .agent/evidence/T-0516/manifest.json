@@ -1,0 +1,600 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0516",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-575",
+      "file": ".agent/evidence/T-0516/20261227-204250-tests-db.json",
+      "test": "6 test(s): packages/db/src/company-limit.db.test.ts › SS-PLAT-575: one active company per tenant [T-0516] › refuses a second active company, in the same and in a later transaction | packages/db/src/company-limit.db.test.ts › SS-PLAT-575: one active company per tenant [T-0516] › an archived company does not count, and re-activating it over the limit is refused | packages/db/src/company-limit.db.test.ts › SS-PLAT-575: one active company per tenant [T-0516] › two concurrent first companies: exactly one commits | packages/db/src/company-limit.db.test.ts › SS-PLAT-575: one active company per tenant [T-0516] › lf_app cannot raise its own limit; the admin role can, and the next company is then allowed | packages/db/src/company-limit.db.test.ts › SS-PLAT-575: one active company per tenant [T-0516] › the creation record: one per company and per key, insert-only for lf_app | packages/modules/setup/src/first-company.db.test.ts › SS-PLAT-574 createFirstCompany [T-0516] › SS-PLAT-575 a second company is refused, and of two racing requests exactly one commits",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:42:50.885Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-21",
+      "file": ".agent/evidence/T-0516/20261227-204250-tests-db.json",
+      "test": "5 test(s): packages/db/src/user-lifecycle.db.test.ts › SS-PLAT-21: Leaver is disabled, never deleted › disabling revokes every open session, token and role grant in the same statement and keeps every row | packages/db/src/user-lifecycle.db.test.ts › SS-PLAT-21: Leaver is disabled, never deleted › a disabled user never becomes active again; lf_app cannot delete users, sessions or tokens | packages/db/src/user-lifecycle.db.test.ts › SS-PLAT-21: Leaver is disabled, never deleted › the disable columns cannot be rewritten later | packages/db/src/user-lifecycle.db.test.ts › SS-PLAT-21: Leaver is disabled, never deleted › the successor must be another active user of the tenant | packages/db/src/user-lifecycle.db.test.ts › SS-PLAT-21: Leaver is disabled, never deleted › approval_assignee follows the successor chain to an active user (pending approvals are routed)",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:42:50.885Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-71",
+      "file": ".agent/evidence/T-0516/20261227-204250-tests-db.json",
+      "test": "2 test(s): packages/db/src/user-lifecycle.db.test.ts › SS-PLAT-71: Joiner and mover controls (database) › nobody grants a role to themselves | packages/db/src/user-lifecycle.db.test.ts › SS-PLAT-71: Joiner and mover controls (database) › no role is granted to a disabled user",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:42:50.885Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-70",
+      "file": ".agent/evidence/T-0516/20261227-204250-tests-db.json",
+      "test": "7 test(s): packages/db/src/user-lifecycle.db.test.ts › SS-PLAT-70: API tokens are hashed, scoped, expiring and tenant-bound (database) › stores only a SHA-256 of the secret: anything else is refused | packages/db/src/user-lifecycle.db.test.ts › SS-PLAT-70: API tokens are hashed, scoped, expiring and tenant-bound (database) › scopes are known, token-allowed permissions, at least one, no duplicates | packages/db/src/user-lifecycle.db.test.ts › SS-PLAT-70: API tokens are hashed, scoped, expiring and tenant-bound (database) › the database mirrors the permission catalogue and the token deny-list | packages/db/src/user-lifecycle.db.test.ts › SS-PLAT-70: API tokens are hashed, scoped, expiring and tenant-bound (database) › expiry is mandatory, after creation and at most 366 days; created_at is the database clock | packages/db/src/user-lifecycle.db.test.ts › SS-PLAT-70: API tokens are hashed, scoped, expiring and tenant-bound (database) › only an active user owns a new token, and it is inserted active | packages/db/src/user-lifecycle.db.test.ts › SS-PLAT-70: API tokens are hashed, scoped, expiring and tenant-bound (database) › the only changes are last_used_at (forward) and one revoke | packages/db/src/user-lifecycle.db.test.ts › SS-PLAT-70: API tokens are hashed, scoped, expiring and tenant-bound (database) › is tenant-bound: another tenant neither sees nor creates rows for this tenant",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:42:50.885Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-85",
+      "file": ".agent/evidence/T-0516/20261227-204250-tests-db.json",
+      "test": "9 test(s): apps/worker/src/setup/setup.db.test.ts › SS-PLAT-85 first-start setup › SS-PLAT-85 refuses to run with the roles swapped or with a superuser | apps/worker/src/setup/setup.db.test.ts › SS-PLAT-85 first-start setup › SS-PLAT-85 refuses a role with BYPASSRLS or SUPERUSER, even under the expected name | apps/worker/src/setup/setup.db.test.ts › SS-PLAT-85 first-start setup › SS-PLAT-85 first run: migrations and queue as lf_migrator, owner invited, one-time link printed | apps/worker/src/setup/setup.db.test.ts › SS-PLAT-85 first-start setup › SS-PLAT-85 run again: nothing changes and no password is printed | apps/worker/src/setup/setup.db.test.ts › SS-PLAT-85 first-start setup › SS-PLAT-85 reissue while the Owner is still invited: a new, different one-time password | apps/worker/src/setup/setup.db.test.ts › SS-PLAT-85 first-start setup › SS-PLAT-85 once the Owner has signed in, reissue is refused and nothing is printed | apps/worker/src/setup/setup.db.test.ts › SS-PLAT-85 first-start setup › SS-PLAT-574 run again after an upgrade: an existing company gets the entry series of every source type, its own are kept [T-0516] | apps/worker/src/setup/setup.db.test.ts › SS-PLAT-85 first-start setup › SS-PLAT-85 refuses bad input before touching anything | apps/worker/src/setup/setup.db.test.ts › SS-PLAT-85 one-time password › SS-PLAT-85 is long, random and meets the realm policy (12+ chars, not the e-mail)",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:42:50.885Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261227-204250-tests-db.json",
+      "test": "6 test(s): apps/worker/src/setup/setup.db.test.ts › SS-PLAT-85 first-start setup › SS-PLAT-574 run again after an upgrade: an existing company gets the entry series of every source type, its own are kept [T-0516] | packages/modules/setup/src/first-company.db.test.ts › SS-PLAT-574 createFirstCompany [T-0516] › creates the company with its fiscal year, chart, tax, profiles, series and wizard steps 1-3 | packages/modules/setup/src/first-company.db.test.ts › SS-PLAT-574 createFirstCompany [T-0516] › the same key replays with the same answer; other answers under that key are refused | packages/modules/setup/src/first-company.db.test.ts › SS-PLAT-574 createFirstCompany [T-0516] › SS-PLAT-575 a second company is refused, and of two racing requests exactly one commits | packages/modules/setup/src/first-company.db.test.ts › SS-PLAT-574 createFirstCompany [T-0516] › refuses bad answers and writes nothing | packages/modules/setup/src/first-company.db.test.ts › SS-PLAT-574 createFirstCompany [T-0516] › a tenant cannot see or replay another tenant’s creation",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:42:50.885Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261227-204322-SS-PLAT-576-first-company-missing-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:22.608Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261227-204323-SS-PLAT-576-first-company-form-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:23.751Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261227-204324-SS-PLAT-576-first-company-created-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:24.769Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261227-204325-SS-PLAT-576-first-company-missing-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:25.697Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261227-204326-SS-PLAT-576-first-company-form-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:26.411Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261227-204327-SS-PLAT-576-first-company-created-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:27.085Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261227-204328-SS-PLAT-576-first-company-not-owner-1440.png",
+      "test": "SS-PLAT-576 real API: an accountant sees that the owner has not set up the company yet [T-0516]",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:28.465Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261227-204306-tests-api-db.json",
+      "test": "7 test(s): apps/api/src/companies/companies-create.db.test.ts › SS-PLAT-574 POST /companies [T-0516] › the Owner creates the first company: 201, everything set up, audited; GET /companies lists it | apps/api/src/companies/companies-create.db.test.ts › SS-PLAT-574 POST /companies [T-0516] › replay: the same key and answers give 200 and the same body; other answers under it are 422 | apps/api/src/companies/companies-create.db.test.ts › SS-PLAT-574 POST /companies [T-0516] › SS-PLAT-575 a second company is 409 COMPANY_LIMIT; two racing requests give one 201 and one 409 | apps/api/src/companies/companies-create.db.test.ts › SS-PLAT-574 POST /companies [T-0516] › only the Owner, with a fresh step-up and an Idempotency-Key | apps/api/src/companies/companies-create.db.test.ts › SS-PLAT-574 POST /companies [T-0516] › refuses bad answers with 422 in plain words and writes nothing | apps/api/src/companies/companies-create.db.test.ts › SS-PLAT-574 POST /companies [T-0516] › the invoice series the company starts with can still be changed before the first number | apps/api/src/companies/companies-create.db.test.ts › SS-PLAT-574 POST /companies [T-0516] › another tenant sees neither the company nor its creation",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:06.763Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-575",
+      "file": ".agent/evidence/T-0516/20261227-204306-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/companies/companies-create.db.test.ts › SS-PLAT-574 POST /companies [T-0516] › SS-PLAT-575 a second company is 409 COMPANY_LIMIT; two racing requests give one 201 and one 409 | apps/api/src/companies/company-during-zone-change.db.test.ts › T-0507 AC-3: a company created while a time zone change waits [T-0516] › SS-PLAT-575 creating B does not wait, B reads the new zone once the change commits, A still fences the change",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:06.763Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261227-204306-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/companies/first-company-browser.db.test.ts › SS-PLAT-576 through the real API: before the first company [T-0516] › SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516] | apps/api/src/companies/first-company-browser.db.test.ts › SS-PLAT-576 through the real API: before the first company [T-0516] › SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516] | apps/api/src/companies/first-company-browser.db.test.ts › SS-PLAT-576 through the real API: before the first company [T-0516] › SS-PLAT-576 real API: an accountant sees that the owner has not set up the company yet [T-0516]",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:06.763Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-577",
+      "file": ".agent/evidence/T-0516/20261227-204306-tests-api-db.json",
+      "test": "1 test(s): apps/api/src/e2e/first-company.e2e.db.test.ts › SS-PLAT-577 a fresh install to a nil BAS, through the product only [T-0516] › SS-PLAT-577 setup, first sign-in, company, bank, billing, journal, statement, nil BAS, trial balance",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:06.763Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-48",
+      "file": ".agent/evidence/T-0516/20261227-204329-tests-unit.json",
+      "test": "65 test(s): packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › has the ten role templates of §6.4, each with its id | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › lists the holders of every write permission (no write permission is unlisted) | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › users.manage is held by exactly [\"owner\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › users.roles.assign is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › users.roles.assign_owner is held by exactly [\"owner\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › subscription.manage is held by exactly [\"owner\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › settings.sod.manage is held by exactly [\"owner\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › settings.company.create is held by exactly [\"owner\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › settings.chart.manage is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › settings.setup.manage is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › settings.tax.manage is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › settings.posting_rules.author is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › settings.posting_rules.activate is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › period.close is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › period.lock is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › period.lock.override is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › period.reopen is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › gl.journal.post is held by exactly [\"owner\",\"finance_admin\",\"accountant\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › gl.journal.approve is held by exactly [\"owner\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › parties.manage is held by exactly [\"owner\",\"finance_admin\",\"accountant\",\"ar_clerk\",\"ap_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › parties.bank_account.change_request is held by exactly [\"owner\",\"ap_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › parties.bank_account.verify is held by exactly [\"owner\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › bank.statement.import is held by exactly [\"owner\",\"finance_admin\",\"accountant\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › bank.reconcile is held by exactly [\"owner\",\"finance_admin\",\"accountant\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › tax.bas.prepare is held by exactly [\"owner\",\"finance_admin\",\"accountant\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.invoice.create is held by exactly [\"owner\",\"ar_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.invoice.send is held by exactly [\"owner\",\"ar_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.credit_note.create is held by exactly [\"owner\",\"ar_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.credit_note.approve is held by exactly [\"owner\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.receipt.record is held by exactly [\"owner\",\"ar_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.dunning.run is held by exactly [\"owner\",\"ar_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.batch.run is held by exactly [\"owner\",\"ar_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.batch.approve is held by exactly [\"owner\",\"finance_admin\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.invoice.approve is held by exactly [\"owner\",\"finance_admin\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.refund.create is held by exactly [\"owner\",\"finance_admin\",\"ar_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.refund.approve is held by exactly [\"owner\",\"finance_admin\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar.invoice.pdf_review is held by exactly [\"owner\",\"finance_admin\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ap.bill.enter is held by exactly [\"owner\",\"ap_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ap.bill.approve is held by exactly [\"owner\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ap.payment_batch.create is held by exactly [\"owner\",\"ap_clerk\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ap.payment_batch.approve is held by exactly [\"owner\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ap.payment_batch.release is held by exactly [\"owner\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ap.payment_batch.cancel is held by exactly [\"owner\",\"ap_clerk\",\"approver\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › payroll.pay_run.import is held by exactly [\"owner\",\"payroll_officer\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › payroll.net_pay_batch.create is held by exactly [\"owner\",\"payroll_officer\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › payroll.net_pay_batch.release is held by exactly [\"owner\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › sync.issues.manage is held by exactly [\"owner\",\"finance_admin\",\"accountant\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › security_notices.retry is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › security_notices.acknowledge is held by exactly [\"owner\",\"finance_admin\"] | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › owner: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › finance_admin: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › accountant: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ar_clerk: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › ap_clerk: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › approver: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › payroll_officer: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › auditor: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › sales_user: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › integration: can and cannot as in §6.4 | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › Owner holds every permission; Auditor holds every read permission and no write | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › Sales user and Integration hold nothing and never log in interactively | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › MFA is mandatory exactly for Owner, Finance Admin, Accountant, AP Clerk, Payroll Officer (§6.2) | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › permissions of several roles are their union; unknown roles grant nothing | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › granting or revoking Owner needs users.roles.assign_owner; any other role users.roles.assign | packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-48: Role templates grant exactly the design §6.4 matrix › templates cannot be changed at runtime",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:29.330Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-161",
+      "file": ".agent/evidence/T-0516/20261227-204329-tests-unit.json",
+      "test": "1 test(s): packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-161: failed security notices are an administrator list (ADR-0097) › SS-PLAT-161 security_notices.read is held by Owner, Finance Admin and (read-only) Auditor only [T-0209]",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:29.330Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-UC02-07",
+      "file": ".agent/evidence/T-0516/20261227-204329-tests-unit.json",
+      "test": "11 test(s): packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › owner may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › finance_admin may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › accountant may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › ar_clerk may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › ap_clerk may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › approver may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › payroll_officer may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › auditor may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › sales_user may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › integration may run a batch only if the template grants ar.batch.run | packages/shared/src/rbac/rbac.matrix.test.ts › SS-UC02-07: Permission required to run a batch › a user with no role may not run a batch",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:29.330Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-249",
+      "file": ".agent/evidence/T-0516/20261227-204329-tests-unit.json",
+      "test": "1 test(s): packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-249: acknowledging a no-recipient security notice is a human act (ADR-0129) › SS-PLAT-249 security_notices.acknowledge is a write for Owner and Finance Admin, never a token scope, not step-up [T-0289]",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:29.330Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-510",
+      "file": ".agent/evidence/T-0516/20261227-204329-tests-unit.json",
+      "test": "1 test(s): packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-510: earlier invoice PDF versions and the review of a legacy PDF (T-0487, DL-1711, DL-1712) › SS-PLAT-510 pdf_history.read is a read for Owner, Finance Admin, Approver and Auditor only; pdf_review needs step-up; neither is a token scope [T-0487]",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:29.330Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261227-204329-tests-unit.json",
+      "test": "1 test(s): packages/shared/src/rbac/rbac.matrix.test.ts › SS-PLAT-574: creating the first company (T-0516, ADR-0150) › SS-PLAT-574 settings.company.create is a write held by the Owner only, needs step-up and is never a token scope [T-0516]",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:29.330Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261227-204330-tests-web.json",
+      "test": "4 test(s): apps/web/src/setup/first-company.test.tsx › SS-PLAT-576 before the first company [T-0516] › the Owner gets \"Set up your company\" on any page, fills it in and lands on the page asked for | apps/web/src/setup/first-company.test.tsx › SS-PLAT-576 before the first company [T-0516] › someone who may not create it is told the owner has not set it up yet | apps/web/src/setup/first-company.test.tsx › SS-PLAT-576 before the first company [T-0516] › a company list that fails leaves the page as it is | apps/web/src/setup/first-company.test.tsx › SS-PLAT-576 before the first company [T-0516] › setup options that fail show an error with Try again, not \"the owner has not set it up\"",
+      "commit": "382f0b599b7a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-27T20:43:30.916Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-021804-SS-PLAT-576-first-company-missing-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:04.354Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-021805-SS-PLAT-576-first-company-form-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:05.306Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-021806-SS-PLAT-576-first-company-created-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:06.068Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-021807-SS-PLAT-576-first-company-missing-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:07.093Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-021807-SS-PLAT-576-first-company-form-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:07.896Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-021808-SS-PLAT-576-first-company-created-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:08.592Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-021809-SS-PLAT-576-first-company-not-owner-1440.png",
+      "test": "SS-PLAT-576 real API: an accountant sees that the owner has not set up the company yet [T-0516]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:09.854Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-021815-SS-PLAT-574-bas-first-period-not-started-390.png",
+      "test": "web/bas-default-period.spec.ts › T-0516 the first BAS period has not started › SS-PLAT-574 the BAS screen says when LedgerForce starts preparing and prepares nothing @ 390 [T-0516 accounting review 1 M1]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:15.565Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-021815-SS-PLAT-574-bas-first-period-not-started-1440.png",
+      "test": "web/bas-default-period.spec.ts › T-0516 the first BAS period has not started › SS-PLAT-574 the BAS screen says when LedgerForce starts preparing and prepares nothing @ 1440 [T-0516 accounting review 1 M1]",
+      "commit": "502ea9cc5932-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T02:18:15.626Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-105503-SS-PLAT-574-bas-first-period-not-started-1440.png",
+      "test": "web/bas-default-period.spec.ts › T-0516 the first BAS period has not started › SS-PLAT-574 the BAS screen says when LedgerForce starts preparing and prepares nothing @ 1440 [T-0516 accounting review 1 M1]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:03.814Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-105506-SS-PLAT-574-bas-first-period-not-started-390.png",
+      "test": "web/bas-default-period.spec.ts › T-0516 the first BAS period has not started › SS-PLAT-574 the BAS screen says when LedgerForce starts preparing and prepares nothing @ 390 [T-0516 accounting review 1 M1]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:06.713Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-105520-SS-PLAT-574-tax-starts-later-1440.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 1440 [T-0516 accounting re-review 2 M3]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:20.787Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-105521-SS-PLAT-574-tax-earlier-start-asks-1440.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 1440 [T-0516 accounting re-review 2 M3]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:21.899Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-105524-SS-PLAT-574-tax-starts-later-390.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 390 [T-0516 accounting re-review 2 M3]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:24.829Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-105525-SS-PLAT-574-tax-earlier-start-asks-390.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 390 [T-0516 accounting re-review 2 M3]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:25.788Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-105542-SS-PLAT-576-first-company-missing-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:42.865Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-105543-SS-PLAT-576-first-company-form-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:43.701Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-105544-SS-PLAT-576-first-company-created-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:44.402Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-105545-SS-PLAT-576-first-company-missing-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:45.197Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-105545-SS-PLAT-576-first-company-form-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:45.948Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-105546-SS-PLAT-576-first-company-created-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:46.657Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-105547-SS-PLAT-576-first-company-not-owner-1440.png",
+      "test": "SS-PLAT-576 real API: an accountant sees that the owner has not set up the company yet [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T10:55:47.808Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-110243-SS-PLAT-576-first-company-missing-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:02:43.388Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-110244-SS-PLAT-576-first-company-form-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:02:44.710Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-110246-SS-PLAT-576-first-company-created-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:02:46.094Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-110248-SS-PLAT-576-first-company-missing-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:02:48.101Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-110249-SS-PLAT-576-first-company-form-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:02:49.466Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-110250-SS-PLAT-576-first-company-created-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:02:50.777Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-110253-SS-PLAT-576-first-company-not-owner-1440.png",
+      "test": "SS-PLAT-576 real API: an accountant sees that the owner has not set up the company yet [T-0516]",
+      "commit": "30f531af03b5-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T11:02:53.318Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-213411-SS-PLAT-576-first-company-missing-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "da20a631f50a",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:34:11.452Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-213412-SS-PLAT-576-first-company-form-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "da20a631f50a",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:34:12.361Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-213413-SS-PLAT-576-first-company-created-1440.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 1440 [T-0516]",
+      "commit": "da20a631f50a",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:34:13.382Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-213414-SS-PLAT-576-first-company-missing-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "da20a631f50a",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:34:14.410Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-213415-SS-PLAT-576-first-company-form-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "da20a631f50a",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:34:15.237Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-213415-SS-PLAT-576-first-company-created-390.png",
+      "test": "SS-PLAT-576 real API: the Owner sets up the company and lands on the page asked for @ 390 [T-0516]",
+      "commit": "da20a631f50a",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:34:15.965Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-576",
+      "file": ".agent/evidence/T-0516/20261228-213417-SS-PLAT-576-first-company-not-owner-1440.png",
+      "test": "SS-PLAT-576 real API: an accountant sees that the owner has not set up the company yet [T-0516]",
+      "commit": "da20a631f50a",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:34:17.250Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-213628-SS-PLAT-574-bas-first-period-not-started-1440.png",
+      "test": "web/bas-default-period.spec.ts › T-0516 the first BAS period has not started › SS-PLAT-574 the BAS screen says when LedgerForce starts preparing and prepares nothing @ 1440 [T-0516 accounting review 1 M1]",
+      "commit": "da20a631f50a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:36:28.116Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-213630-SS-PLAT-574-bas-first-period-not-started-390.png",
+      "test": "web/bas-default-period.spec.ts › T-0516 the first BAS period has not started › SS-PLAT-574 the BAS screen says when LedgerForce starts preparing and prepares nothing @ 390 [T-0516 accounting review 1 M1]",
+      "commit": "da20a631f50a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:36:30.618Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-213645-SS-PLAT-574-tax-starts-later-1440.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 1440 [T-0516 accounting re-review 2 M3]",
+      "commit": "da20a631f50a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:36:45.127Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-213646-SS-PLAT-574-tax-earlier-start-asks-1440.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 1440 [T-0516 accounting re-review 2 M3]",
+      "commit": "da20a631f50a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:36:46.589Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-213650-SS-PLAT-574-tax-starts-later-390.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 390 [T-0516 accounting re-review 2 M3]",
+      "commit": "da20a631f50a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:36:50.223Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-574",
+      "file": ".agent/evidence/T-0516/20261228-213651-SS-PLAT-574-tax-earlier-start-asks-390.png",
+      "test": "web/settings-company-tax.spec.ts › T-0516 tax settings that start later › SS-PLAT-574 the page shows the settings that start later, fills the form from them, and asks before an earlier start @ 390 [T-0516 accounting re-review 2 M3]",
+      "commit": "da20a631f50a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T21:36:51.378Z",
+      "result": "passed"
+    }
+  ]
+}

@@ -26,6 +26,7 @@ const WRITE_HOLDERS: Record<string, readonly RoleId[]> = {
   'users.roles.assign_owner': ['owner'],
   'subscription.manage': ['owner'],
   'settings.sod.manage': ['owner'], // T-0015, ADR-0026
+  'settings.company.create': ['owner'], // T-0516, ADR-0150
   'settings.chart.manage': ['owner', 'finance_admin'],
   // DL-0477 item 4: the setup wizard has its own permission (T-0157, T-0169).
   'settings.setup.manage': ['owner', 'finance_admin'],
@@ -274,5 +275,16 @@ describe('SS-PLAT-510: earlier invoice PDF versions and the review of a legacy P
     expect(isTokenScope('ar.invoice.pdf_history.read')).toBe(false);
     expect(isTokenScope('ar.invoice.pdf_review')).toBe(false);
     expect(isTokenScope('ar.read')).toBe(true);
+  });
+});
+
+describe('SS-PLAT-574: creating the first company (T-0516, ADR-0150)', () => {
+  it('SS-PLAT-574 settings.company.create is a write held by the Owner only, needs step-up and is never a token scope [T-0516]', () => {
+    expect(PERMISSIONS['settings.company.create']).toBe('write');
+    expect(
+      ROLE_IDS.filter((r) => ROLE_TEMPLATES[r].permissions.includes('settings.company.create')),
+    ).toEqual(['owner']);
+    expect(STEP_UP_PERMISSIONS).toContain('settings.company.create');
+    expect(isTokenScope('settings.company.create')).toBe(false);
   });
 });

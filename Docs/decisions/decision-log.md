@@ -9320,6 +9320,45 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - **Consequence:** any other finding still fails the scan. Test values shaped like keys are built at run
   time. A pull request starts a second set of checks; the lead waits for those too before merging.
 
+### DL-1767 — The oldest BAS period not recorded as lodged: same periods as the default, from the first settings row, overlap counts as recorded
+- Date: 2026-12-27 · By: claude · Task: T-0503 · Category: accounting
+- Decision:
+  - `oldestUnrecordedBasPeriod` (tax module) walks back from the last full period of
+    `defaultBasPeriod` (the same joined settings, cut at a real frequency change) to the first
+    settings row and returns the oldest ended period with no recorded lodgement on any of its days,
+    or none. Nothing before the first settings row is offered.
+  - A period a recorded lodgement overlaps counts as recorded: recording it again is refused
+    (PERIOD_OVERLAPS_LODGEMENT), so a link to it would lead nowhere. The period in progress does not
+    count. Today is the date in the tenant's report time zone (RQ-0261, DL-1744).
+  - `GET /tax/bas/oldest-unrecorded-period?company_id` (tax.read, the preparation's permission)
+    returns the period or `period: null`, with today and the time zone; another tenant's company
+    reads as not found.
+- Why: T-0481 accounting review 1, check 2 (DL-1759). A company that starts in LedgerForce has older
+  BASs lodged elsewhere, so the walk starts no earlier than the first setting.
+- Alternatives: start from the first journal entry (rejected: entries can predate the GST settings
+  and the periods would not be known); count only an exact period match as recorded (rejected: the
+  recorder refuses an overlap, so the link would offer a period that cannot be recorded).
+- Tests: SS-PLAT-550 unit (`bas-oldest-unrecorded.test.ts`), db (`bas-oldest-unrecorded.db.test.ts`),
+  api-db (`apps/api/src/tax/bas-oldest-unrecorded.db.test.ts`).
+- ADR: none · Status: accepted (gate 1 accounting, delegated, DL-0263)
+
+### DL-1768 — The BAS screen links to that period, as a pointer only, in words that do not claim it is unlodged
+- Date: 2026-12-27 · By: claude · Task: T-0503 · Category: ui
+- Decision:
+  - Under the lodgement note the BAS screen says "The oldest BAS period not recorded as lodged in
+    LedgerForce is <dates>. It may have been lodged with the ATO without being recorded here." with
+    a link "Open <dates>" that opens that period. The default period stays as T-0481 sets it.
+  - Nothing is shown when there is no such period, when it is the period shown, before the answer,
+    or when the request fails (it is a pointer; a failure must not block preparing a BAS). The link
+    is refreshed after a lodgement is recorded.
+  - `bas-default-period.spec.ts` answers the new request with no period outside its call sequence,
+    so its exact list of default-period calls is unchanged.
+- Why: card T-0503 AC-2; "not recorded" is not "not lodged" (T-0481 accounting review 1).
+- Tests: SS-PLAT-551 web unit (`apps/web/src/reports/logic.test.ts`), e2e
+  (`tests/e2e/web/bas-oldest-unrecorded.spec.ts`, 1440 and 390, axe; hiding the link turns 2 tests
+  red, `mutation-e2e-link-hidden.txt`).
+- ADR: none · Status: accepted
+
 ### DL-1739 — T-0464 (RQ-0257): what was lodged is recorded as append-only lodgement statements that supersede the stored snapshot
 - Date: 2026-12-24 · By: claude · Task: T-0464 · Category: accounting
 - Decision: a lodged BAS gets versioned records: the 0116 snapshot is version 0; `entered`, `revision` and `correction` statements are new versions with a reason, the labels as lodged and the decreases claimed (migration `ar_bas_lodgement_statement`, insert-only, RLS ENABLE and FORCE, immutable even for the table owner). The latest version is the effective record, read through security_invoker views. A correction may give the true lodgement day; a revision needs its day. ADR-0140 A10 R18 and R19.
@@ -9500,6 +9539,120 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - **Limits:** see the ADR (a zone confirmation raises an ignored late match once more; a completed
   reconciliation cannot be reopened, T-0514).
 
+### DL-1819 — T-0516 plan and scope: company creation here, Salesforce in T-0518 to T-0520
+- **Date:** 2026-12-27 · **By:** claude · **Task:** T-0516 · **Category:** process
+- **Decision:** T-0516 builds parts 1 to 6 of RQ-0270's plan, each merged green:
+  1. docs;
+  2. company-limit migration;
+  3. `createFirstCompany` and `POST /companies`;
+  4. web form and empty states;
+  5. T-0507 AC-3 test;
+  6. a green end-to-end test from an empty database.
+
+  Connecting Salesforce and running its inbound path are release-condition cards T-0518 to T-0520.
+  Not registered for GST (T-0521) and manual customers, products and invoices (T-0522) are known
+  limits.
+- **Why:** the coordinator accepted the plan with changes (DL-1827). No red test is merged.
+- **ADR:** ADR-0150 · **Status:** accepted
+
+### DL-1820 — The first company: what is seeded, who may create it, and the questions
+- **Date:** 2026-12-27 · **By:** claude · **Task:** T-0516 · **Category:** security
+- **Decision:** ADR-0150 decisions 1 to 4, 6, 7 and 8, in summary:
+  - one transaction as lf_app;
+  - Owner-only `settings.company.create` with step-up;
+  - the replay record is `app.company_creation`;
+  - entry series come from `SOURCE_TYPES`, document series from the modules' constants, and both
+    are re-ensured by setup on every start;
+  - the first BAS period is chosen, defaults to the current one, and starts the first tax-settings
+    row;
+  - the wording of the GST basis follows DL-1809.
+
+  The invoice and credit-note series are seeded with INV- and CN-, and the Owner can still change
+  prefix and digits in step 8 until the first number is issued.
+- **Why:** RQ-0270 G1, G2, G4 and G5, and the coordinator's changes 2 to 6.
+- **Alternatives:** leave the invoice series to step 8 unseeded (rejected: it is changeable anyway,
+  and seeding means a first invoice cannot fail on a missing series).
+- **ADR:** ADR-0150 · **Status:** accepted 2026-12-28 (security review PASS with fixes read by the lead, DL-1845; accounting re-review 3 PASS, DL-1849; delegation DL-0691)
+
+### DL-1821 — One company per tenant: advisory lock plus a database trigger reading a limit table
+- **Date:** 2026-12-27 · **By:** claude · **Task:** T-0516 · **Category:** security
+- **Decision:**
+  - `app.tenant_company_limit (tenant_id, max_companies)`: RLS on, lf_app SELECT only. A missing row
+    means 1.
+  - A trigger on `app.company` takes `pg_advisory_xact_lock` on the tenant and counts the active
+    companies.
+  - Fixtures that need two companies raise the limit as admin.
+- **Why:** a column on `app.tenant` would be writable by lf_app, and a unique index would have to be
+  dropped in Phase 2.
+- **ADR:** ADR-0150 decision 5 · **Status:** accepted 2026-12-28 (security review PASS, DL-1845; delegation DL-0691)
+
+### DL-1822 — T-0516 end-to-end test covers what works without Salesforce
+- **Date:** 2026-12-27 · **By:** claude · **Task:** T-0516 · **Category:** testing
+- **Decision:** The api-db test runs on an empty database with no direct insert. It uses:
+  - the real setup;
+  - `POST /companies`;
+  - a bank account;
+  - billing settings;
+  - a manual journal posted and approved through the API;
+  - a statement line matched to it;
+  - a BAS prepared and recorded (nil at first; since accounting review 1 m7 with figures, see the
+    second amendment);
+  - a check that the trial balance is zero.
+
+  The only stand-in is the signed-in session, as in every api-db test. T-0518 to T-0520 extend it
+  with Salesforce, an invoice and a receipt.
+- **Why:** coordinator change 1 (no red test merged).
+- **Status:** accepted
+- **Amendment (build, part 6, 2026-12-27):** as built in
+  `apps/api/src/e2e/first-company.e2e.db.test.ts`:
+  - No stand-in session: the Owner signs in for the first time through a real OpenID Provider
+    (`oidc-provider`, as auth/oidc.db.test.ts), which completes the invitation setup made.
+  - `runSetup` is imported from `apps/worker/src/setup/setup.ts` by a relative path (test only;
+    apps/api does not depend on the worker package). Chosen over a new workspace dependency.
+  - A statement line can be matched only to a customer receipt, a supplier payment batch or a
+    Stripe payout (packages/modules/bank/src/matching.ts), or turned into a transaction; there is
+    no route that matches a line to a manual journal already posted. So the test turns the fee
+    line into a matched transaction and asserts that the deposit of the posted journal stays
+    unmatched. Reported to the coordinator as a gap needing its own card.
+  - "Trial balance zero" is checked as debits equal credits (net balances, 1,000.00 each side).
+- **Amendment 2 (T-0516 accounting review 1 m7, re-review 2, 2026-12-28, DL-1844, DL-1849):** the
+  BAS is no longer nil. The test posts GST journals with the code id from `GET /setup/tax` and checks
+  G1 1,100, 1A 100, G11 220 and 1B 20, the same labels in the recorded snapshot, and the reviewer's
+  account balances. Last month is added as the first period through `PUT /setup/tax`, which now needs
+  `confirm_earlier_start: true` (refused 422 first, as asserted).
+
+### DL-1826 — The oldest unrecorded BAS link names the oldest uncovered DAYS; a partly recorded period is not finished (replaces DL-1767's overlap rule)
+- **Date:** 2026-12-27 · **By:** claude (builder E, taking over T-0503) · **Task:** T-0503 (accounting review 1: FAIL, 0 blockers, 1 major, 4 minors; `.agent/evidence/T-0503/accounting-review-1.md`) · Category: accounting
+- **Decision:**
+  - **M1.** `oldestUnrecordedBasPeriod` returns the oldest days that no recorded lodgement covers, counted by day as DL-1672 counts gaps. It looks only at ended periods from the first settings row. The days named are the first uncovered run inside the oldest period that has one. The answer also gives:
+    - the period (`bas_period`) and the part of it already recorded (`recorded_in_period`);
+    - `recorded_before`.
+    - The days never cross a period boundary or a recorded day, so they overlap no lodgement and no change of basis, and they prepare and record as they are (db test).
+    - The page names the days and the recorded part, and asks the preparer to check which dates the lodged BAS covered: "the recorded dates may be the mistake".
+    - This **replaces DL-1767's bullet** "a period a recorded lodgement overlaps counts as recorded … a link to it would lead nowhere". DL-1767 is not edited. Its reason did not hold: the uncovered days of such a period prepare and record without refusal.
+    - The SS-PLAT-550 test that expected the skip was replaced by one that expects the uncovered September. It asserted the wrong rule, so this **is not a weakening**: the new test asserts more (the days, the period, the recorded part).
+  - A fast-check property test (400 random histories against a day-by-day oracle) checks that:
+    - the named days are never recorded, never in the future and never before the first settings row;
+    - they lie in their period;
+    - no older uncovered day exists;
+    - the recorded part is right day by day.
+  - **m1.** A period cut by a settings change or start carries `part_of_period`, `settings_change_on` and `settings_start_on`, worked out as for the default period. The link text adds the default period's sentence: "It is part of a quarter, because the BAS settings change on … Check that the ATO gave you a BAS for these dates." (DL-1759).
+  - **m2.** The link also shows when the period on screen is refused, so a company whose default period cannot be prepared still sees older days it can prepare.
+    - Once T-0499 is merged, older data with two bases refuses (BASIS_CHANGED) every period ending on or after the first change (DL-1809). The walk must then name the oldest days that can be prepared. When every day before the change is recorded, it must say plainly that later periods cannot be prepared in LedgerForce, rather than link to a refused period for good.
+    - This is tested on whichever of T-0503 and T-0499 merges second. It is written on both cards.
+  - **m3.** With nothing recorded before the days named (`recorded_before` false), the text adds: "If you lodged it before you started using LedgerForce, open it and record that lodgement here, so this link moves on to the next days not recorded."
+    - Today recording stores LedgerForce's own figures, as the recording note above the form says. Once T-0464 (entering the figures as lodged) is merged, this sentence should name that form; that is on the T-0503 card.
+  - **m4.** The limit stays, and is recorded here: days before the first settings row are never named, even with GST documents on them, because their frequency is unknown and a BAS lodged before LedgerForce is not recorded here. There is no GST registration date in the schema.
+  - **Other answers:**
+    - The reviewer checked the frequency rule against DL-1759, not T-0502 (a worker clock card); DL-1759 is the right source.
+    - DL-1768's pointer, wording and silent failure stand, with m1 added.
+- **Why:** the review showed that a partly recorded period hid unrecorded days. With quarterly settings and only July recorded, the answer was "none", although August and September were recorded by no BAS. That contradicted DL-1672 and the warnings on the same page.
+- **Alternatives:**
+  - Keep skipping partly recorded periods (DL-1767). Rejected: it is the bug.
+  - Name the whole period. Rejected: recording it again is refused (PERIOD_OVERLAPS_LODGEMENT), so that link would lead nowhere.
+- **Consequence:**
+  - Additive response fields on `GET /tax/bas/oldest-unrecorded-period`. No migration. No posting. Goldens: none change.
+- ADR: none · Status: accepted (delegated accounting gate, DL-0263; accounting re-review pending)
 ### DL-1827 — Plan for T-0516 accepted; connecting and running Salesforce inbound are release conditions
 - **Date:** 2026-12-27 · **By:** claude (lead, DL-0691) · **Task:** T-0516, T-0518 to T-0522 · **Research:** RQ-0270
 - **Decision:**
@@ -9653,6 +9806,54 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: the reviewers' findings; the coordinator merges after these without another review.
 - ADR: none (corrects DL-1837) · Status: accepted (gate 1 accounting, delegated, DL-0263)
 
+### DL-1844 — T-0516 accounting review 1: the first BAS period is this one or the next, chosen by the owner; every year it touches is created
+- Date: 2026-12-28 · By: claude · Task: T-0516 · Category: accounting
+- Decision (coordinator's ruling on `.agent/evidence/T-0516/accounting-review.md`, FAIL with M1, M2, m1 to m7):
+  1. M1. `firstBasPeriodChoices(today, frequency)` offers the period in progress and the next one, nothing earlier, and the screen preselects neither. The question is "Choose the first BAS period that will be complete in LedgerForce: every sale and purchase from its first day is entered here." The note says what to do otherwise ("choose the next quarter and lodge this one from the old system") and that earlier periods are lodged outside LedgerForce (m3). This supersedes RQ-0270 Finding 5 (earlier periods in the current year allowed, current one the default; see the correction there). An earlier start stays possible later through Tax settings, once that period is complete in LedgerForce (the end-to-end test does it that way).
+  2. A settings row that starts later than today works until then:
+     - wizard step 3 is complete when the company's settings start later than the as-of date. This supersedes T-0158's expectation that such a row is "not in force yet" (`wizard-settings.db.test.ts`, the one changed line, with this reason);
+     - `basDefaultPeriod` adds `settingsFirstFrom` (API `settings_first_from`), and the BAS screen then says "LedgerForce prepares your BAS from <day> …" and prepares nothing;
+     - a period prepared by hand before the first row gets the screen's NO_TAX_SETTINGS text, which now names both causes;
+     - documents dated before it post as before (the reviewer's check 4).
+     - T-0503's link is not on this branch and could not be checked here; T-0528 covers the BAS warning.
+     - the Tax settings page was missed here; re-review 2 M3 fixed it (DL-1849).
+  3. M2. `fiscalYearsToCreate` creates every financial year from the one holding the day before the first BAS period (the opening balance date) to the later of the one holding today and the one holding the period's last day. Property test: 500 runs over start month, frequency, creation day (2020-2035) and both choices; each day in that span lies in exactly one created year.
+  4. m1: the basis glosses cover purchases and "or first paid" (ATO, Identify your accounting basis; the reviewer's search extract, page not opened). m2: true now that T-0499 is merged in (single basis; changes after a BAS refused).
+  5. m4: NO_PERIOD (engine and database trigger) and the opening-balance refusal say "no financial year of this company covers <day>. Add the financial year in Company settings.", without the company's internal id. Creating the next year automatically, and a warning before the year runs out, are not done (reported).
+  6. m5: the AU services template names `INPUT-TAXED` (4900, 6110) and `BAS-EXCLUDED` (6400, 6410, 6600) instead of the unknown `INP` and `N-T`. Only new companies read the template, and no Approved golden posting uses `default_tax_code` (checked: `Docs/accounting/postings.md`, `packages/ledger/src/golden`). Test: every default code is a standard code.
+  7. m6: `defineNumberSeries` refuses a prefix that another series of the same company uses (`PREFIX_IN_USE`, 409 over HTTP). Concurrent defines of two series are not serialised (reported).
+  8. m7: the end-to-end test posts the reviewer's figures through the API, with the GST code id from `GET /setup/tax`, which now returns tax code ids. It checks G1 1,100, 1A 100, G11 220 and 1B 20 (this month's sale left out), the same labels in the recorded snapshot, and the trial-balance balances 1010 1,870, 1820 20, 2310 100 credit, 3000 1,000 credit, 4110 1,000 credit, 6110 10 and 6310 200.
+  9. New card T-0528, a release condition: the BAS warns when the opening balance date falls inside its period, or when the books start after its first day.
+- Why: the review showed that a first period not complete in LedgerForce understates the BAS without any warning (M1), and that a first period outside the only year created cannot be posted into (M2).
+- ADR: ADR-0150 item 7 amended · Status: accepted (gate 1 accounting, delegated, DL-0263; accounting re-review 3 PASS, 2026-12-28)
+
+### DL-1845 — T-0516 security review: the company limit fails closed outside READ COMMITTED; backfill; one name check
+- Date: 2026-12-28 · By: claude · Task: T-0516 · Category: security
+- Decision (security review PASS, 1 Low, 5 Info, `.agent/evidence/T-0516/security-review.md`; the coordinator read the fixes, no new security review):
+  - L-1: `app.company_limit_check()` and `createFirstCompany` refuse outside READ COMMITTED (`COMPANY_LIMIT_ISOLATION`, SQLSTATE 55000 in the trigger, 500 over HTTP). Under REPEATABLE READ and SERIALIZABLE the count's snapshot is older than the lock. Tests at both levels, for insert and for reactivation.
+  - I-3: a row that was already active in the same tenant returns early. The migration gives each tenant it can see (active, or with a slug: policies 0064 and 0014, no new policy) that holds several active companies a limit row with that number. Upgrade test: migrations up to the one before, two active companies and one archived, then apply.
+  - I-1: `nameTextProblem` (`@ledgerforce/shared/guards`) refuses C0/C1 controls, line and paragraph separators, bidi marks, embeddings, overrides, isolates and the BOM in the legal and trading names of `POST /companies` and in `legal_name` of `PUT /setup/company`, with a plain message.
+  - I-2: accepted and written into ADR-0150 item 5: a replay is bound to tenant, key and answers, not to the user.
+  - I-4: `Docs/ops/install.md` says that running setup again covers the configured tenant only, and that a hosted multi-tenant set-up needs an upgrade step per tenant.
+  - ADR-0150 item 5 (READ COMMITTED, early return, backfill) and item 6 (the real audit row: action `POST /companies`, entity_type `company`) reworded as the reviewer asked.
+  - Migration renumbered 0123 (T-0499 took 0122), as the coordinator instructed.
+- Why: the review's findings.
+- ADR: ADR-0150 (Proposed; items 5 and 6 reworded) · Status: accepted (gate 1 security, delegated, DL-0691)
+
+### DL-1849 — T-0516 accounting re-review 2: Tax settings shows a row that starts later and confirms an earlier start; T-0528's rule; next-year card
+- Date: 2026-12-28 · By: claude · Task: T-0516, T-0528, T-0536 · Category: accounting
+- Decision (coordinator's ruling on `.agent/evidence/T-0516/accounting-review-2.md`, FAIL with M3, n1 to n3):
+  1. M3. `GET /setup/tax` also returns `starts_later` (the first row that starts after today, when none is in force) and `first_from` (the first settings date). The Tax settings page says "Set from 1 Jan 2027: accrual basis, quarterly BAS. Nothing is in force today." and fills its form from that row, never "Not set yet." while a row exists.
+  2. M3. A save dated before the first settings date first shows "This makes LedgerForce prepare your BAS from <day>. Do this only if every sale and purchase from that day is entered here. It cannot be undone." and a check box; without it the page refuses to send. `PUT /setup/tax` refuses the same save without `confirm_earlier_start: true` (422 `EARLIER_START_NEEDS_CONFIRMATION`, the message and `first_from`), so no other caller slips past. Chosen over a module-level rule: the module's own callers (set-up, tests, T-0499's corrections) already decide the date themselves; the risk is a person choosing a month in a form or an API client.
+  3. Sweep of every reader of tax settings that asks for the row in force today: RQ-0270 Finding 4, correction 2. Only `GET /setup/tax` gave a wrong answer.
+  4. n1. The BAS screen's "not started" text and the set-up note add that a sale or purchase dated before the first period but entered in LedgerForce belongs in the BAS lodged from the old system.
+  5. n2. T-0528's rule is the reviewer's: warn for every BAS period that starts on or before the opening balance date; without an opening balance, for every period that starts before the first posted entry, in words that allow for a business with no sales yet. Card AC-1, AC-2, AC-4 and SS-PLAT-584 corrected.
+  6. n3. New card T-0536 (the next financial year is made or announced before the year ends) and a known-limits row in `Docs/process/release-conditions.md`. Not a release condition (the reviewer: nothing wrong is posted and the refusal says what to do).
+  7. DL-1822 no longer says "nil BAS" (second amendment).
+  8. Re-review 3 (PASS, two minors, `.agent/evidence/T-0516/accounting-review-3.md`): w1, `confirm_earlier_start` is the date it confirms (the API refuses `true` or another day), and the page clears the tick when the month changes and after a save, so a tick for one month can never confirm another. w2, a save before the first settings date is refused when no financial year covers that day (422 `EARLIER_START_NO_FINANCIAL_YEAR`, "No financial year of this company covers 1 Oct 2006. Add the financial year in Company settings first, or choose a later month."), before the confirmation is asked, because nothing could be posted there and a mistyped year would be permanent.
+- Why: a company whose first period is the next one saw an empty Tax settings page and could move the start of its BAS earlier by accident, which understates that BAS without warning (M1 again).
+- ADR: ADR-0150 item 7 amended · Status: accepted (gate 1 accounting, delegated, DL-0263; accounting re-review 3 PASS, 2026-12-28)
+
 ### DL-1848 — Finished functions the app does not use: what the first release needs and what it does not (T-0530)
 - Date: 2026-12-28 · By: claude · Task: T-0530 · Category: scope
 - Decision: measured against the first release's use cases (design §9.1). Release conditions: undoing a posted mistake (T-0529), remittance advices (T-0531, UC-06), CSV statement columns and match rules (T-0532, UC-08), and a check whether the GST of a receipt without an invoice can be missing from a BAS unnoticed (T-0534 AC-1). Known limits with a workaround: bad-debt write-off, customer statements, coding suggestions (T-0533); deposits, prepayments and single-supply contracts (T-0534); supplier credit notes, which do not exist at all (T-0535).
@@ -9666,3 +9867,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-1848's search counted an API route as "the app". The accounting check of T-0534 found that no page records a receipt; comparing every write route with the calls of the web app then found the supplier side. Scenarios were marked green on module and API tests. For unmatched payments the app cannot know whether GST is due (deposit, overpayment, security deposit), so it asks instead of posting.
 - Alternatives: leaving these to the API in the first release (a business owner cannot use it); posting GST on every unmatched receipt (wrong for overpayments and security deposits).
 - ADR: none (scope inside the design, delegated by DL-0691) · Status: accepted
+
+### DL-1858 — The temp guard accepts the empty lock file Testcontainers leaves (T-0358)
+- Date: 2026-12-28 · By: claude · Task: T-0358 · Category: tooling
+- Decision: `testcontainers-node-<uid>.lock` joins the guard's list of tool leftovers. Only that exact file name: the lock itself (`….lock.lock`), any other Testcontainers name and every folder of our own tests still fail the run.
+- Why: GitHub's browser run on a3516f20 passed all 490 tests and then failed on this file. T-0464 brought the first Playwright specs that start a real database, so on GitHub they start Testcontainers, whose `withFileLock` (12.2.1, build/common/file-lock.js) writes the file into os.tmpdir() and never removes it. No test creates it, and the guard removes it with the run folder.
+- Alternatives: removing the file in the specs (another container start may be using it); running those specs without a database (they exist to test the real API).
+- ADR: none · Status: accepted

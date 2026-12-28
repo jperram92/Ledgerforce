@@ -16,7 +16,7 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { Controller, Get, Post } from '@nestjs/common';
 import { withTenant, createDb } from '@ledgerforce/db';
-import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
+import { allowCompanies, createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApi, type Api } from '../app.ts';
@@ -237,8 +237,11 @@ const auditRows = async (action: string) =>
 beforeAll(async () => {
   tdb = await createTestDatabase({ migrate: true });
   const seed = createDb(tdb.url('lf_app'), 1);
+  await withTenant(seed, A, (trx) =>
+    trx.insertInto('app.tenant').values({ id: A, name: 'T-0265 Pty Ltd' }).execute(),
+  );
+  await allowCompanies(tdb.admin, A); // the routes under test add companies (ADR-0150)
   await withTenant(seed, A, async (trx) => {
-    await trx.insertInto('app.tenant').values({ id: A, name: 'T-0265 Pty Ltd' }).execute();
     for (const [u, role] of [
       [MEMBER, 'ar_clerk'],
       [APPROVER, 'owner'],

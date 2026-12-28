@@ -7,12 +7,15 @@
  * extra request; the API sends it only to holders of security_notices.read).
  * SS-PLAT-250 (T-0289, ADR-0129): the same alert also says how many notices had nobody to go to
  * and are not yet confirmed, in its own sentence.
+ * SS-PLAT-576 (T-0516, ADR-0150): before the tenant's first company every page shows "Set up your
+ * company" (or, without settings.company.create, that the owner has not set it up yet).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { ApiError } from './api.ts';
 import { useServices } from './env.tsx';
+import { CompanyGate } from './setup/FirstCompanyPage.tsx';
 import { attentionSentences } from './notices/logic.ts';
 import { SECTIONS } from './sections.ts';
 import { UserMenu } from './UserMenu.tsx';
@@ -101,7 +104,9 @@ export function Shell() {
       ) : null}
       <main id="main" tabIndex={-1}>
         <FocusOnNavigate />
-        <Outlet />
+        <CompanyGate>
+          <Outlet />
+        </CompanyGate>
       </main>
     </>
   );

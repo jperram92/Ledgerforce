@@ -19,7 +19,7 @@
 import { randomUUID } from 'node:crypto';
 import { entrySeriesFor, post, SOURCE_TYPES } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
-import { seedOlderTaxSettings } from '@ledgerforce/db/testing';
+import { allowCompanies, seedOlderTaxSettings } from '@ledgerforce/db/testing';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
@@ -173,6 +173,9 @@ const directBasis = (co: Co, basis: GstBasis, from?: string) =>
 
 beforeAll(async () => {
   f = await createLedgerFixture('01900000-0000-7000-8000-000000049911');
+  // Every test (and every property run) makes its own company: more than the fixture's 50
+  // (company limit, T-0516 ADR-0150 decision 5; raised as the admin role).
+  await allowCompanies(f.admin, f.tenantId, 1000);
 }, 180_000);
 
 afterAll(async () => {
