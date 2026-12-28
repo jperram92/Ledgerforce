@@ -12,8 +12,8 @@
 > - T-0516 first company, `feat/T-0516-first-company` (30f531af): security PASS and fixes read by the lead; accounting re-review running. T-0528 (`feat/T-0528-bas-books-start`) follows.
 > - T-0508 PDF review leftovers, `fix/T-0508-pdf-review-leftovers` (5f16b994): security re-review 3 running.
 > - T-0518 connect Salesforce (`feat/T-0518-salesforce-connection`): database layer and routes built, screen under way, then security review. T-0519 (`feat/T-0519-salesforce-inbound-worker`): resync consumer built, first import next; merges after T-0518. T-0520 the whole journey after them.
-> - Not started: T-0529 (undo a posted mistake; nothing in the app can), T-0531 (remittance emails), T-0532 (CSV statements, match rules), T-0534 AC-1 (GST of a receipt without invoice), T-0530 AC-3 (reachability test); DL-1848.
-> - Free ids: DL-1849, T-0536, RQ-0273, SS-PLAT-585, ADR-0153. Migrations: 0122 is the last merged, T-0464 takes 0123; an unmerged branch is renumbered at merge.
+> - Not started: T-0529 (undo a posted mistake; nothing in the app can), T-0531 (remittance emails), T-0532 (CSV statements, match rules), T-0537 (record a customer payment), T-0538 (pay suppliers end to end), T-0540 (unmatched payments on the BAS page), T-0530 AC-3 (reachability test); DL-1848, DL-1851.
+> - Free ids: DL-1852, T-0541, RQ-0273, SS-PLAT-585, ADR-0153. Migrations: 0122 is the last merged, T-0464 takes 0123; an unmerged branch is renumbered at merge.
 >
 > **Next actions**
 > 1. Review and merge the branches above, T-0464 first.

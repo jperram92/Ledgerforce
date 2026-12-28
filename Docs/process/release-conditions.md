@@ -35,7 +35,9 @@ keep the row and add the date and commit to its Source column.
 | [T-0530](../../.agent/backlog/T-0530.md) | Finished functions nothing in the app uses: each wired, carded or listed as a known limit | Found 2026-12-28 |
 | [T-0531](../../.agent/backlog/T-0531.md) | Suppliers get their remittance advice by email; built, but the worker never sends it | UC-06; T-0530, DL-1848 |
 | [T-0532](../../.agent/backlog/T-0532.md) | CSV bank statements: choose the columns (today every CSV is refused); rules that suggest a match | UC-08; T-0530, DL-1848 |
-| [T-0534](../../.agent/backlog/T-0534.md) AC-1 | Check whether the GST of a receipt without an invoice can be missing from a BAS without a warning | T-0530, DL-1848 |
+| [T-0540](../../.agent/backlog/T-0540.md) | The BAS page lists customer payments not matched to an invoice; today their GST can be late or missing without a warning | Accounting check of T-0534 AC-1; DL-1851 |
+| [T-0537](../../.agent/backlog/T-0537.md) | Record a customer payment in the app; the API can, no page does | UC-03; DL-1851 |
+| [T-0538](../../.agent/backlog/T-0538.md) | Pay suppliers from start to finish: bank details, create and confirm a batch have no page | UC-06; DL-1851 |
 
 ## Checks and actions that are not cards
 
@@ -65,6 +67,8 @@ keep the row and add the date and commit to its Source column.
 | No bad-debt write-off, customer statements or suggested bill coding (card [T-0533](../../.agent/backlog/T-0533.md)) | A manual journal with the accountant for a bad debt; the aged receivables report | T-0530, DL-1848 |
 | No deposits, prepayments or single-supply contracts (card [T-0534](../../.agent/backlog/T-0534.md)) | Send the invoice before taking the money | T-0530, DL-1848 |
 | No supplier credit notes (card [T-0535](../../.agent/backlog/T-0535.md)) | Undo the bill (T-0529) and enter it for the lower amount | T-0530, DL-1848 |
+| No page to reopen a locked period, pause reminders for a customer, change system accounts or make API tokens (card [T-0539](../../.agent/backlog/T-0539.md)) | Lock a period only when its BAS is lodged; an operator can use the API | T-0530, DL-1851 |
+| A supplier paid without a bill is not checked for a bill entered later | Enter the bill before recording its payment; if the payment was entered from the bank statement, do not enter the bill as well | Accounting check of T-0534 AC-1 |
 
 ## Queries to run at release
 

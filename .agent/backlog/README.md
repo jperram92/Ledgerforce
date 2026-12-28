@@ -481,3 +481,7 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0533](T-0533.md) | Write off a bad debt, send a customer statement, reuse the coding of earlier bills | MVP | todo | — | UC-04 | 0 |
 | [T-0534](T-0534.md) | Deposits and prepayments: money taken before the invoice, and single-supply contracts | MVP | todo | — | UC-01 | 0 |
 | [T-0535](T-0535.md) | Supplier credit notes | MVP | todo | — | UC-05 | 0 |
+| [T-0537](T-0537.md) | Record a customer payment in the app | MVP | todo | — | UC-03 | 0 |
+| [T-0538](T-0538.md) | Pay suppliers from start to finish in the app | MVP | todo | T-0531 | UC-06 | 0 |
+| [T-0539](T-0539.md) | Actions without a page: reopen a locked period, pause reminders, system accounts, own API tokens | MVP | todo | — | UC-10 | 0 |
+| [T-0540](T-0540.md) | The BAS page lists customer payments not matched to an invoice | MVP | todo | T-0537 | UC-11 | 0 |
