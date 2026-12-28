@@ -9320,6 +9320,45 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - **Consequence:** any other finding still fails the scan. Test values shaped like keys are built at run
   time. A pull request starts a second set of checks; the lead waits for those too before merging.
 
+### DL-1767 — The oldest BAS period not recorded as lodged: same periods as the default, from the first settings row, overlap counts as recorded
+- Date: 2026-12-27 · By: claude · Task: T-0503 · Category: accounting
+- Decision:
+  - `oldestUnrecordedBasPeriod` (tax module) walks back from the last full period of
+    `defaultBasPeriod` (the same joined settings, cut at a real frequency change) to the first
+    settings row and returns the oldest ended period with no recorded lodgement on any of its days,
+    or none. Nothing before the first settings row is offered.
+  - A period a recorded lodgement overlaps counts as recorded: recording it again is refused
+    (PERIOD_OVERLAPS_LODGEMENT), so a link to it would lead nowhere. The period in progress does not
+    count. Today is the date in the tenant's report time zone (RQ-0261, DL-1744).
+  - `GET /tax/bas/oldest-unrecorded-period?company_id` (tax.read, the preparation's permission)
+    returns the period or `period: null`, with today and the time zone; another tenant's company
+    reads as not found.
+- Why: T-0481 accounting review 1, check 2 (DL-1759). A company that starts in LedgerForce has older
+  BASs lodged elsewhere, so the walk starts no earlier than the first setting.
+- Alternatives: start from the first journal entry (rejected: entries can predate the GST settings
+  and the periods would not be known); count only an exact period match as recorded (rejected: the
+  recorder refuses an overlap, so the link would offer a period that cannot be recorded).
+- Tests: SS-PLAT-550 unit (`bas-oldest-unrecorded.test.ts`), db (`bas-oldest-unrecorded.db.test.ts`),
+  api-db (`apps/api/src/tax/bas-oldest-unrecorded.db.test.ts`).
+- ADR: none · Status: accepted (gate 1 accounting, delegated, DL-0263)
+
+### DL-1768 — The BAS screen links to that period, as a pointer only, in words that do not claim it is unlodged
+- Date: 2026-12-27 · By: claude · Task: T-0503 · Category: ui
+- Decision:
+  - Under the lodgement note the BAS screen says "The oldest BAS period not recorded as lodged in
+    LedgerForce is <dates>. It may have been lodged with the ATO without being recorded here." with
+    a link "Open <dates>" that opens that period. The default period stays as T-0481 sets it.
+  - Nothing is shown when there is no such period, when it is the period shown, before the answer,
+    or when the request fails (it is a pointer; a failure must not block preparing a BAS). The link
+    is refreshed after a lodgement is recorded.
+  - `bas-default-period.spec.ts` answers the new request with no period outside its call sequence,
+    so its exact list of default-period calls is unchanged.
+- Why: card T-0503 AC-2; "not recorded" is not "not lodged" (T-0481 accounting review 1).
+- Tests: SS-PLAT-551 web unit (`apps/web/src/reports/logic.test.ts`), e2e
+  (`tests/e2e/web/bas-oldest-unrecorded.spec.ts`, 1440 and 390, axe; hiding the link turns 2 tests
+  red, `mutation-e2e-link-hidden.txt`).
+- ADR: none · Status: accepted
+
 ### DL-1739 — T-0464 (RQ-0257): what was lodged is recorded as append-only lodgement statements that supersede the stored snapshot
 - Date: 2026-12-24 · By: claude · Task: T-0464 · Category: accounting
 - Decision: a lodged BAS gets versioned records: the 0116 snapshot is version 0; `entered`, `revision` and `correction` statements are new versions with a reason, the labels as lodged and the decreases claimed (migration `ar_bas_lodgement_statement`, insert-only, RLS ENABLE and FORCE, immutable even for the table owner). The latest version is the effective record, read through security_invoker views. A correction may give the true lodgement day; a revision needs its day. ADR-0140 A10 R18 and R19.
@@ -9545,7 +9584,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - Fixtures that need two companies raise the limit as admin.
 - **Why:** a column on `app.tenant` would be writable by lf_app, and a unique index would have to be
   dropped in Phase 2.
-- **ADR:** ADR-0150 decision 5 · **Status:** proposed (security review)
+- **ADR:** ADR-0150 decision 5 · **Status:** accepted 2026-12-28 (security review PASS, DL-1845; delegation DL-0691)
 
 ### DL-1822 — T-0516 end-to-end test covers what works without Salesforce
 - **Date:** 2026-12-27 · **By:** claude · **Task:** T-0516 · **Category:** testing
@@ -9582,6 +9621,38 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   account balances. Last month is added as the first period through `PUT /setup/tax`, which now needs
   `confirm_earlier_start: true` (refused 422 first, as asserted).
 
+### DL-1826 — The oldest unrecorded BAS link names the oldest uncovered DAYS; a partly recorded period is not finished (replaces DL-1767's overlap rule)
+- **Date:** 2026-12-27 · **By:** claude (builder E, taking over T-0503) · **Task:** T-0503 (accounting review 1: FAIL, 0 blockers, 1 major, 4 minors; `.agent/evidence/T-0503/accounting-review-1.md`) · Category: accounting
+- **Decision:**
+  - **M1.** `oldestUnrecordedBasPeriod` returns the oldest days that no recorded lodgement covers, counted by day as DL-1672 counts gaps. It looks only at ended periods from the first settings row. The days named are the first uncovered run inside the oldest period that has one. The answer also gives:
+    - the period (`bas_period`) and the part of it already recorded (`recorded_in_period`);
+    - `recorded_before`.
+    - The days never cross a period boundary or a recorded day, so they overlap no lodgement and no change of basis, and they prepare and record as they are (db test).
+    - The page names the days and the recorded part, and asks the preparer to check which dates the lodged BAS covered: "the recorded dates may be the mistake".
+    - This **replaces DL-1767's bullet** "a period a recorded lodgement overlaps counts as recorded … a link to it would lead nowhere". DL-1767 is not edited. Its reason did not hold: the uncovered days of such a period prepare and record without refusal.
+    - The SS-PLAT-550 test that expected the skip was replaced by one that expects the uncovered September. It asserted the wrong rule, so this **is not a weakening**: the new test asserts more (the days, the period, the recorded part).
+  - A fast-check property test (400 random histories against a day-by-day oracle) checks that:
+    - the named days are never recorded, never in the future and never before the first settings row;
+    - they lie in their period;
+    - no older uncovered day exists;
+    - the recorded part is right day by day.
+  - **m1.** A period cut by a settings change or start carries `part_of_period`, `settings_change_on` and `settings_start_on`, worked out as for the default period. The link text adds the default period's sentence: "It is part of a quarter, because the BAS settings change on … Check that the ATO gave you a BAS for these dates." (DL-1759).
+  - **m2.** The link also shows when the period on screen is refused, so a company whose default period cannot be prepared still sees older days it can prepare.
+    - Once T-0499 is merged, older data with two bases refuses (BASIS_CHANGED) every period ending on or after the first change (DL-1809). The walk must then name the oldest days that can be prepared. When every day before the change is recorded, it must say plainly that later periods cannot be prepared in LedgerForce, rather than link to a refused period for good.
+    - This is tested on whichever of T-0503 and T-0499 merges second. It is written on both cards.
+  - **m3.** With nothing recorded before the days named (`recorded_before` false), the text adds: "If you lodged it before you started using LedgerForce, open it and record that lodgement here, so this link moves on to the next days not recorded."
+    - Today recording stores LedgerForce's own figures, as the recording note above the form says. Once T-0464 (entering the figures as lodged) is merged, this sentence should name that form; that is on the T-0503 card.
+  - **m4.** The limit stays, and is recorded here: days before the first settings row are never named, even with GST documents on them, because their frequency is unknown and a BAS lodged before LedgerForce is not recorded here. There is no GST registration date in the schema.
+  - **Other answers:**
+    - The reviewer checked the frequency rule against DL-1759, not T-0502 (a worker clock card); DL-1759 is the right source.
+    - DL-1768's pointer, wording and silent failure stand, with m1 added.
+- **Why:** the review showed that a partly recorded period hid unrecorded days. With quarterly settings and only July recorded, the answer was "none", although August and September were recorded by no BAS. That contradicted DL-1672 and the warnings on the same page.
+- **Alternatives:**
+  - Keep skipping partly recorded periods (DL-1767). Rejected: it is the bug.
+  - Name the whole period. Rejected: recording it again is refused (PERIOD_OVERLAPS_LODGEMENT), so that link would lead nowhere.
+- **Consequence:**
+  - Additive response fields on `GET /tax/bas/oldest-unrecorded-period`. No migration. No posting. Goldens: none change.
+- ADR: none · Status: accepted (delegated accounting gate, DL-0263; accounting re-review pending)
 ### DL-1827 — Plan for T-0516 accepted; connecting and running Salesforce inbound are release conditions
 - **Date:** 2026-12-27 · **By:** claude (lead, DL-0691) · **Task:** T-0516, T-0518 to T-0522 · **Research:** RQ-0270
 - **Decision:**

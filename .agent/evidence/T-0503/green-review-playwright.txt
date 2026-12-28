@@ -1,0 +1,21 @@
+
+Running 16 tests using 2 workers
+
+  ✓   1 [chromium] › tests/e2e/web/bas-default-period.spec.ts:198:3 › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 1440 [T-0481] (9.6s)
+  ✓   2 [chromium] › tests/e2e/web/bas-default-period.spec.ts:198:3 › SS-PLAT-536 a quarterly company opens on the last full quarter, as at today in Sydney @ 390 [T-0481] (9.2s)
+  ✓   3 [chromium] › tests/e2e/web/bas-default-period.spec.ts:221:3 › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 1440 [T-0481] (13.6s)
+  ✓   4 [chromium] › tests/e2e/web/bas-default-period.spec.ts:221:3 › SS-PLAT-536 explicit from/to win, and no frequency opens the last month with a note @ 390 [T-0481] (13.6s)
+  ✓   5 [chromium] › tests/e2e/web/bas-default-period.spec.ts:252:3 › SS-PLAT-536 a first quarter not yet ended opens on that quarter and says so @ 1440 [T-0481 review 1] (6.1s)
+  ✓   6 [chromium] › tests/e2e/web/bas-default-period.spec.ts:252:3 › SS-PLAT-536 a first quarter not yet ended opens on that quarter and says so @ 390 [T-0481 review 1] (6.0s)
+  ✓   7 [chromium] › tests/e2e/web/bas-default-period.spec.ts:271:3 › SS-PLAT-536 the default route fails: an error with Try again, nothing prepared, dates by hand still work @ 1440 [T-0481 review 1] (5.5s)
+  ✓   8 [chromium] › tests/e2e/web/bas-default-period.spec.ts:271:3 › SS-PLAT-536 the default route fails: an error with Try again, nothing prepared, dates by hand still work @ 390 [T-0481 review 1] (5.6s)
+  ✓   9 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:255:3 › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 1440 [T-0503] (12.6s)
+  ✓  10 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:255:3 › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 390 [T-0503] (12.4s)
+  ✓  12 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:283:3 › SS-PLAT-551 no link when every ended period is recorded @ 390 [T-0503] (5.6s)
+  ✓  11 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:283:3 › SS-PLAT-551 no link when every ended period is recorded @ 1440 [T-0503] (6.4s)
+  ✓  13 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:298:3 › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 390 [T-0503] (9.1s)
+  ✓  14 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:298:3 › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 1440 [T-0503] (9.0s)
+  ✓  15 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:339:3 › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 390 [T-0503] (4.6s)
+  ✓  16 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:339:3 › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 1440 [T-0503] (5.6s)
+
+  16 passed (1.2m)

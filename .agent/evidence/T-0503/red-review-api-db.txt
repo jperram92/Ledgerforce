@@ -1,0 +1,103 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37361
+ ❯ |api-db| apps/api/src/tax/bas-oldest-unrecorded.db.test.ts (4 tests | 2 failed) 3939ms
+     × SS-PLAT-550 the first period not recorded, after the recorded ones 101ms
+     × SS-PLAT-550 review M1: a partly recorded quarter names its uncovered days and the part recorded 118ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas-oldest-unrecorded.db.test.ts > SS-PLAT-550 GET /tax/bas/oldest-unrecorded-period [T-0503] > SS-PLAT-550 the first period not recorded, after the recorded ones
+AssertionError: expected { period: { …(9) }, …(2) } to deeply equal { period: { …(9) }, …(2) }
+
+- Expected
++ Received
+
+  {
+    "period": {
+-     "bas_period": {
++     "frequency": "quarterly",
++     "from": "2025-10-01",
++     "partOfPeriod": false,
++     "period": {
+        "from": "2025-10-01",
+        "to": "2025-12-31",
+      },
+-     "frequency": "quarterly",
+-     "from": "2025-10-01",
+-     "part_of_period": false,
+-     "recorded_before": true,
+-     "recorded_in_period": [],
+-     "settings_change_on": null,
+-     "settings_start_on": null,
++     "recordedBefore": true,
++     "recordedInPeriod": [],
++     "settingsChangeOn": null,
++     "settingsStartOn": null,
+      "to": "2025-12-31",
+    },
+    "time_zone": "Australia/Sydney",
+    "today": "2026-12-27",
+  }
+
+ ❯ apps/api/src/tax/bas-oldest-unrecorded.db.test.ts:97:28
+     95|     const r = await get(f.companyId);
+     96|     expect(r.status).toBe(200);
+     97|     expect(await r.json()).toEqual({
+       |                            ^
+     98|       period: {
+     99|         from: '2025-10-01',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |api-db| apps/api/src/tax/bas-oldest-unrecorded.db.test.ts > SS-PLAT-550 GET /tax/bas/oldest-unrecorded-period [T-0503] > SS-PLAT-550 review M1: a partly recorded quarter names its uncovered days and the part recorded
+AssertionError: expected { from: '2025-12-01', …(8) } to deeply equal { from: '2025-12-01', …(8) }
+
+- Expected
++ Received
+
+  {
+-   "bas_period": {
++   "frequency": "quarterly",
++   "from": "2025-12-01",
++   "partOfPeriod": false,
++   "period": {
+      "from": "2025-10-01",
+      "to": "2025-12-31",
+    },
+-   "frequency": "quarterly",
+-   "from": "2025-12-01",
+-   "part_of_period": false,
+-   "recorded_before": true,
+-   "recorded_in_period": [
++   "recordedBefore": true,
++   "recordedInPeriod": [
+      {
+        "from": "2025-10-01",
+        "to": "2025-11-30",
+      },
+    ],
+-   "settings_change_on": null,
+-   "settings_start_on": null,
++   "settingsChangeOn": null,
++   "settingsStartOn": null,
+    "to": "2025-12-31",
+  }
+
+ ❯ apps/api/src/tax/bas-oldest-unrecorded.db.test.ts:125:62
+    123|     const r = await get(f.companyId);
+    124|     expect(r.status).toBe(200);
+    125|     expect(((await r.json()) as { period: unknown }).period).toEqual({
+       |                                                              ^
+    126|       from: '2025-12-01',
+    127|       to: '2025-12-31',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+   Start at  11:55:16
+   Duration  17.72s (transform 8.68s, setup 0ms, import 12.13s, tests 3.94s, environment 0ms)
+
