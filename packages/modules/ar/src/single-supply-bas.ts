@@ -2673,8 +2673,18 @@ export async function lodgedBasWarningsOf(
         corrected: boolean;
         unsure: boolean;
         ms: MissingAdjustmentNote[];
+        last: boolean;
       }
     >();
+    // Re-review 5 v3 (A13 R30e, DL-1847): a single claim made before the note was held, never
+    // paid back, with no note held now: if the note cannot be had, that claim is paid back.
+    const counted = await claimCountsOf(trx, companyId);
+    const heldNow = await notesHeldOn(
+      trx,
+      companyId,
+      rows.map((r) => `${r.source_type}:${r.source_id}`),
+      q.asAt,
+    );
     for (const a of await adjustable(trx, companyId, rows)) {
       const mismatch =
         a.legal_id === a.own_id
@@ -2768,8 +2778,16 @@ export async function lodgedBasWarningsOf(
                 ? `, but the BAS for ${period(actual.from, actual.to)} claimed ${'{them}'}`
                 : ', and no lodgement record shows a claim of {them}');
       }
-      const k = `${text}|${other ? period(other.from, other.to) : ''}`;
-      const g = groups.get(k) ?? { other, text, corrected, unsure, ms: [] };
+      const ak = `${a.source_type}:${a.source_id}`;
+      const an = counted.get(ak);
+      const last =
+        a.actual_id === me &&
+        legal === null &&
+        an?.count === 1 &&
+        an.paybacks.length === 0 &&
+        !heldNow.has(ak);
+      const k = `${text}|${other ? period(other.from, other.to) : ''}|${String(last)}`;
+      const g = groups.get(k) ?? { other, text, corrected, unsure, ms: [], last };
       g.ms.push(noteOf(a));
       groups.set(k, g);
     }
@@ -2789,7 +2807,10 @@ export async function lodgedBasWarningsOf(
             ? `Nothing to correct: ${CREDIT_CORRECTED}`
             : g.unsure
               ? DEBIT_LIMITS
-              : ATO_CORRECTION),
+              : ATO_CORRECTION) +
+          (g.last
+            ? ` ${lastClaimSentence(g.ms.reduce((t, m) => t.plus(m.decreaseTax), new Decimal(0)))}`
+            : ''),
       );
     }
   }
@@ -2906,7 +2927,11 @@ export async function lodgedBasWarningsOf(
     // on each BAS in its count and on a BAS not yet lodged after all of them, until the count is
     // one again (a payback taken out of a record, or the decrease claimed on a later BAS).
     const counts = await claimCountsOf(trx, companyId);
-    const low = [...counts].filter(([, n]) => n.paybacks.length > 0 && n.count < 1);
+    // Re-review 5 v3 (A13 R30e, DL-1847): also a count of one after a payback while no note is
+    // held: the claim that stands is not allowed without the note (checked below, on lodged BASs).
+    const low = [...counts].filter(
+      ([, n]) => n.paybacks.length > 0 && (n.count < 1 || (n.count === 1 && n.claimers.length > 0)),
+    );
     const rows = low.length
       ? (
           await sql<DecreaseRow>`
@@ -2941,6 +2966,28 @@ export async function lodgedBasWarningsOf(
       const held = heldNow.has(key);
       const c = n.claimers.length;
       const p = n.paybacks.length;
+      if (n.count === 1) {
+        // Re-review 5 v3: only without the note, and on the lodged BASs in the count.
+        if (held || !lodgement) continue;
+        warn(
+          'DECREASE_CLAIM_COUNT',
+          null,
+          [m],
+          `${decreasesWord(1)} with GST over $${ADJUSTMENT_NOTE_REQUIRED_OVER} (${listed([m])}) ` +
+            `is claimed ${timesWord(c)} and paid back ${timesWord(p)}: once in all, but no ` +
+            `adjustment note is held. It is claimed by ${basNames(n.claimers)}; it is paid back ` +
+            `by ${basNames(n.paybacks)}. ` +
+            `${countGstSentence(countDifference(m.decreaseTax, n.count, held))} ` +
+            'Next step: get the adjustment note: a decrease with GST over ' +
+            `$${ADJUSTMENT_NOTE_REQUIRED_OVER} cannot be claimed until the note is held (GST Act ` +
+            's 29-20(3)); then check here again. ' +
+            lastClaimSentence(new Decimal(m.decreaseTax)),
+          all
+            .filter((x) => x.lodgementId !== lodgement.lodgementId)
+            .map((x) => ({ from: x.from, to: x.to })),
+        );
+        continue;
+      }
       // Re-review 4 u5: the fact in words, each BAS named once.
       const fact =
         c === 0

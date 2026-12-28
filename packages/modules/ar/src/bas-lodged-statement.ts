@@ -48,7 +48,7 @@ import {
   type IncludedCorrection,
   type LodgedBasSnapshot,
 } from './bas-snapshot-read.ts';
-import { ADJUSTMENT_NOTE_REQUIRED_OVER, claimCountsOf } from './single-supply-bas.ts';
+import { ADJUSTMENT_NOTE_REQUIRED_OVER, claimCountsOf, notesHeldOn } from './single-supply-bas.ts';
 
 type Trx = Transaction<Database>;
 
@@ -270,9 +270,23 @@ export async function lodgedBasCorrectionSources(
   // Re-review 4 u3 (DL-1840): and every payback the record being corrected holds, so the form
   // shows what it sends back.
   const own = await lodgedBasSnapshot(trx, { companyId, lodgementId: q.lodgementId.toLowerCase() });
+  // Re-review 5 v3 (ADR-0140 A13 R30e, DL-1847): with no note held today and a count of one, the
+  // claim that stands is offered too, so the person can pay it back if the note cannot be had.
+  const single = [...counts].filter(([, n]) => n.count === 1).map(([key]) => key);
+  const heldToday = await notesHeldOn(trx, companyId, single, await companyToday(trx));
   const out: CorrectionSource[] = [];
   for (const r of rows) {
     const snap = await lodgedBasSnapshot(trx, { companyId, lodgementId: r.id });
+    const lastClaim = (key: string) => {
+      const n = counts.get(key);
+      return (
+        n !== undefined &&
+        n.count === 1 &&
+        !heldToday.has(key) &&
+        n.claimers.some((x) => x.lodgementId === r.id) &&
+        !n.paybacks.some((x) => x.sourceLodgementId === r.id)
+      );
+    };
     const held = (own?.corrections ?? []).flatMap((c) =>
       c.kind === 'double_claim' && c.sourceLodgementId === r.id
         ? [{ sourceType: c.sourceType, sourceId: c.sourceId, decreaseTax: c.amount }]
@@ -282,7 +296,8 @@ export async function lodgedBasCorrectionSources(
       .filter(
         (d) =>
           d.treatment !== 'excluded' &&
-          (counts.get(`${d.sourceType}:${d.sourceId}`)?.count ?? 1) >= 2,
+          ((counts.get(`${d.sourceType}:${d.sourceId}`)?.count ?? 1) >= 2 ||
+            lastClaim(`${d.sourceType}:${d.sourceId}`)),
       )
       .map((d) => ({
         sourceType: d.sourceType,
