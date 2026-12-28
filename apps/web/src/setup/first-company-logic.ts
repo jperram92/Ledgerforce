@@ -47,8 +47,19 @@ export const blankAnswers = (): Answers => ({
 export const isNoCompany = (data: unknown): boolean => Array.isArray(data) && data.length === 0;
 
 export const BASIS_CHOICES: { value: GstBasis; name: string; gloss: string }[] = [
-  { value: 'accrual', name: 'Accrual', gloss: 'GST is due for the period you issue an invoice.' },
-  { value: 'cash', name: 'Cash', gloss: 'GST is due for the period you are paid.' },
+  // Accounting review 1 m1: sales and purchases, and "or first paid" on accruals (ATO, Identify
+  // your accounting basis).
+  {
+    value: 'accrual',
+    name: 'Accrual',
+    gloss:
+      'A sale counts when you invoice it or are first paid, whichever comes first. A purchase counts when you are billed or first pay.',
+  },
+  {
+    value: 'cash',
+    name: 'Cash',
+    gloss: 'A sale counts when you are paid. A purchase counts when you pay.',
+  },
 ];
 
 /** DL-1809: one basis per company; correctable until the first record that depends on it. */
@@ -61,8 +72,21 @@ export const FREQUENCY_CHOICES: { value: BasFrequency; name: string }[] = [
   { value: 'annual', name: 'Annually' },
 ];
 
-export const FIRST_PERIOD_NOTE =
-  'LedgerForce prepares your BAS from this period on. Earlier periods are the ones you lodged elsewhere; LedgerForce does not list them.';
+/** Accounting review 1 M1 (DL-1844): the question, as the screen's group label. */
+export const FIRST_PERIOD_QUESTION =
+  'Choose the first BAS period that will be complete in LedgerForce: every sale and purchase from its first day is entered here.';
+
+const UNIT: Record<BasFrequency, string> = {
+  monthly: 'month',
+  quarterly: 'quarter',
+  annual: 'year',
+};
+
+/** What to do otherwise (M1), and that earlier periods are lodged outside LedgerForce (m3). */
+export function firstPeriodNote(frequency: BasFrequency): string {
+  const u = UNIT[frequency];
+  return `If sales or purchases of this ${u} are only in your old system, choose the next ${u} and lodge this one from the old system. LedgerForce does not prepare or list earlier periods: lodge any that are still due outside LedgerForce.`;
+}
 
 const MONTHS = [
   'January',
@@ -86,13 +110,8 @@ const parts = (d: string) => ({
   m: monthName(Number.parseInt(d.slice(5, 7), 10)),
 });
 
-const CURRENT: Record<BasFrequency, string> = {
-  monthly: 'this month',
-  quarterly: 'this quarter',
-  annual: 'this year',
-};
-
-/** "October to December 2026 (this quarter)", "December 2026", "July 2026 to June 2027". */
+/** "October to December 2026 (this quarter)", "January 2027 (next month)": the period in progress
+ * (`current`) or the next one. */
 export function periodLabel(p: Period, frequency: BasFrequency, current: boolean): string {
   const a = parts(p.from);
   const b = parts(p.to);
@@ -102,7 +121,7 @@ export function periodLabel(p: Period, frequency: BasFrequency, current: boolean
       : a.y === b.y
         ? `${a.m} to ${b.m} ${b.y}`
         : `${a.m} ${a.y} to ${b.m} ${b.y}`;
-  return current ? `${words} (${CURRENT[frequency]})` : words;
+  return `${words} (${current ? 'this' : 'next'} ${UNIT[frequency]})`;
 }
 
 /** What is missing, in the order the screen asks; [] when it can be sent. */

@@ -186,12 +186,16 @@ describe('SS-PLAT-576 through the real API: before the first company [T-0516]', 
         await page.goto(`${origin}/settings`);
         await page.getByRole('heading', { level: 1, name: 'Set up your company' }).waitFor();
         expect(await page.getByRole('heading', { level: 1, name: 'Settings' }).count()).toBe(0);
-        // The current BAS period is preselected; the GST basis is not.
+        // Neither BAS period nor the GST basis is preselected (accounting review 1 M1).
         const periods = page.getByRole('group', {
-          name: 'First BAS period to prepare in LedgerForce',
+          name: 'Choose the first BAS period that will be complete in LedgerForce: every sale and purchase from its first day is entered here.',
         });
+        expect(await periods.getByRole('radio').count()).toBe(2);
+        expect(await periods.getByRole('radio', { checked: true }).count()).toBe(0);
+        expect(await periods.innerText()).toContain(
+          'choose the next quarter and lodge this one from the old system',
+        );
         const current = periods.getByRole('radio', { name: /\(this quarter\)/ });
-        expect(await current.isChecked()).toBe(true);
         const basis = page.getByRole('group', { name: 'How do you report GST?' });
         expect(await basis.getByRole('radio', { checked: true }).count()).toBe(0);
         expect(await basis.innerText()).toContain(
@@ -209,6 +213,7 @@ describe('SS-PLAT-576 through the real API: before the first company [T-0516]', 
         await page.getByRole('textbox', { name: /^Name customers see/ }).fill('Harbour Co');
         await page.getByRole('textbox', { name: /^ABN/ }).fill('51 824 753 556');
         await basis.getByRole('radio', { name: /^Accrual/ }).check();
+        await current.check();
         // What was missing follows the answers: nothing is missing now.
         expect(await page.getByRole('alert').count()).toBe(0);
         await checks(page, width);

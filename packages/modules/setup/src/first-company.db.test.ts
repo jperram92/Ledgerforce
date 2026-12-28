@@ -70,24 +70,73 @@ afterAll(async () => {
   await tdb.close();
 });
 
-describe('firstBasPeriodChoices [T-0516]', () => {
-  it('offers the current period first, then earlier ones still in the current fiscal year', () => {
-    expect(firstBasPeriodChoices(TODAY, '2026-07-01', 'quarterly')).toEqual([
+describe('firstBasPeriodChoices [T-0516, accounting review 1 M1]', () => {
+  it('offers the period in progress and the next one, nothing earlier (see first-company-periods.prop.test.ts)', () => {
+    expect(firstBasPeriodChoices(TODAY, 'quarterly')).toEqual([
       { from: '2026-10-01', to: '2026-12-31' },
-      { from: '2026-07-01', to: '2026-09-30' },
+      { from: '2027-01-01', to: '2027-03-31' },
     ]);
-    expect(firstBasPeriodChoices(TODAY, '2026-07-01', 'monthly').map((p) => p.from)).toEqual([
-      '2026-12-01',
-      '2026-11-01',
-      '2026-10-01',
-      '2026-09-01',
-      '2026-08-01',
-      '2026-07-01',
-    ]);
-    expect(firstBasPeriodChoices(TODAY, '2026-07-01', 'annual')).toEqual([
-      { from: '2026-07-01', to: '2027-06-30' },
-    ]);
-    expect(firstBasPeriodChoices(TODAY, '2026-01-01', 'quarterly')).toHaveLength(4);
+  });
+});
+
+describe('accounting review 1 M1 and M2: the next period, and every year the first period touches [T-0516]', () => {
+  const open = (tenant: string, day: string) =>
+    tdb.admin
+      .query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM app.fiscal_period
+          WHERE tenant_id = $1 AND start_date <= $2::date AND end_date >= $2::date AND status = 'open'`,
+        [tenant, day],
+      )
+      .then((r) => r.rows[0]?.n);
+
+  it('M2: a February year with the January quarter gets the year before as well; 15 January has an open period', async () => {
+    const [tenant, owner] = await newTenant('February Co');
+    await withTenant(db, tenant, (trx) =>
+      createFirstCompany(
+        trx,
+        answers(owner, {
+          fiscalYearStartMonth: 2,
+          today: '2027-02-10',
+          firstBasPeriodFrom: '2027-01-01',
+        }),
+      ),
+    );
+    expect(await count(tenant, 'app.fiscal_year')).toBe(2);
+    for (const d of ['2026-12-31', '2027-01-15', '2027-03-31', '2028-01-31'])
+      expect(await open(tenant, d), d).toBe(1);
+  });
+
+  it('M2: a January year with an annual BAS gets July 2026 to June 2027 covered', async () => {
+    const [tenant, owner] = await newTenant('January Co');
+    await withTenant(db, tenant, (trx) =>
+      createFirstCompany(
+        trx,
+        answers(owner, {
+          fiscalYearStartMonth: 1,
+          basFrequency: 'annual',
+          today: '2027-03-10',
+          firstBasPeriodFrom: '2026-07-01',
+        }),
+      ),
+    );
+    for (const d of ['2026-06-30', '2026-08-15', '2027-06-30', '2027-12-31'])
+      expect(await open(tenant, d), d).toBe(1);
+  });
+
+  it('M1: the next period may be chosen; wizard step 3 is complete and the settings start on its first day', async () => {
+    const [tenant, owner] = await newTenant('Next Co');
+    const r = await withTenant(db, tenant, (trx) =>
+      createFirstCompany(trx, answers(owner, { firstBasPeriodFrom: '2027-01-01' })),
+    );
+    expect(r.company.firstBasPeriod).toEqual({ from: '2027-01-01', to: '2027-03-31' });
+    expect(r.company.wizardStepsComplete).toEqual([1, 2, 3]);
+    const rows = await tdb.admin.query(
+      `SELECT to_char(effective_from, 'YYYY-MM-DD') AS f FROM app.tax_settings WHERE tenant_id = $1`,
+      [tenant],
+    );
+    expect(rows.rows).toEqual([{ f: '2027-01-01' }]);
+    // The opening balance date (31 December) and today have an open period.
+    expect(await open(tenant, '2026-12-31')).toBe(1);
   });
 });
 
@@ -200,7 +249,8 @@ describe('SS-PLAT-574 createFirstCompany [T-0516]', () => {
     await refused({ abn: '74625118903' }, 'INVALID_ABN');
     await refused({ abn: '1234' }, 'INVALID_ABN');
     await refused({ gstRegistered: false }, 'NOT_GST_REGISTERED');
-    await refused({ firstBasPeriodFrom: '2027-01-01' }, 'INVALID_FIRST_BAS_PERIOD'); // ahead
+    await refused({ firstBasPeriodFrom: '2027-04-01' }, 'INVALID_FIRST_BAS_PERIOD'); // two ahead
+    await refused({ firstBasPeriodFrom: '2026-07-01' }, 'INVALID_FIRST_BAS_PERIOD'); // earlier (M1)
     await refused({ firstBasPeriodFrom: '2026-04-01' }, 'INVALID_FIRST_BAS_PERIOD'); // last FY
     await refused({ firstBasPeriodFrom: '2026-11-01' }, 'INVALID_FIRST_BAS_PERIOD'); // not a quarter
     await refused({ legalName: '  ' }, 'INVALID_COMPANY');

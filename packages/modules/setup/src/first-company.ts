@@ -3,7 +3,9 @@
  * RQ-0270). Runs as lf_app under the tenant's RLS; every step goes through its module's public
  * function, and no ledger table is written:
  *   1. app.company (legal name, trading name, ABN checked against the ABR checksum, AUD);
- *   2. the fiscal year containing today (report time zone), from the chosen start month;
+ *   2. every fiscal year from the one holding the day before the first BAS period (the opening
+ *      balance date) to the later of the one holding today and the one holding that period's last
+ *      day, from the chosen start month (accounting review 1 M2, DL-1844);
  *   3. the AU services chart with its system roles (gl loadChartTemplate);
  *   4. the standard tax codes, then ONE tax-settings row from the first BAS period LedgerForce
  *      prepares, with the chosen GST basis and BAS frequency (DL-1809: the company's one basis);
@@ -101,6 +103,8 @@ export interface FirstCompanyView {
   abn: string;
   baseCurrency: string;
   fiscalYear: { start: string; end: string };
+  /** Every financial year created, oldest first (accounting review 1 M2). */
+  fiscalYears: { start: string; end: string }[];
   gstBasis: GstBasis;
   basFrequency: BasFrequency;
   firstBasPeriod: { from: string; to: string };
@@ -123,6 +127,12 @@ const dayBefore = (d: string): string => {
   return t.toISOString().slice(0, 10);
 };
 
+const dayAfter = (d: string): string => {
+  const t = new Date(`${d}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + 1);
+  return t.toISOString().slice(0, 10);
+};
+
 /** The fiscal year (start, end, start year) containing `today` for a start month. */
 export function fiscalYearContaining(today: string, startMonth: number) {
   const y = Number.parseInt(today.slice(0, 4), 10);
@@ -133,21 +143,38 @@ export function fiscalYearContaining(today: string, startMonth: number) {
 }
 
 /**
- * The BAS periods the owner may name as the first one LedgerForce prepares, newest first: the
- * period containing today, then earlier ones while they still overlap the current fiscal year
- * (RQ-0270 Addendum 1, Finding 5). The first is the default.
+ * The BAS periods the owner may name as the first one LedgerForce prepares: the period in progress
+ * and the next one, in that order. Neither is a default: the owner chooses the first period that
+ * will be complete in LedgerForce, every sale and purchase from its first day entered here
+ * (accounting review 1 M1, DL-1844; supersedes the earlier-periods rule of RQ-0270 Finding 5).
  */
-export function firstBasPeriodChoices(
+export function firstBasPeriodChoices(today: string, frequency: BasFrequency): BasPeriodChoice[] {
+  const current = basPeriodContaining(frequency, today);
+  const next = basPeriodContaining(frequency, dayAfter(current.to));
+  return [
+    { from: current.from, to: current.to },
+    { from: next.from, to: next.to },
+  ];
+}
+
+/**
+ * The start years of the financial years a new company gets (accounting review 1 M2, DL-1844):
+ * every year holding a day from the day before the first BAS period (the opening balance date) to
+ * the later of the period's last day and the end of the year containing today, oldest first.
+ */
+export function fiscalYearsToCreate(
   today: string,
-  fiscalYearStart: string,
-  frequency: BasFrequency,
-): BasPeriodChoice[] {
-  const out: BasPeriodChoice[] = [];
-  let p = basPeriodContaining(frequency, today);
-  while (p.to >= fiscalYearStart) {
-    out.push({ from: p.from, to: p.to });
-    p = basPeriodContaining(frequency, dayBefore(p.from));
-  }
+  startMonth: number,
+  firstPeriod: BasPeriodChoice,
+): number[] {
+  const from = fiscalYearContaining(dayBefore(firstPeriod.from), startMonth).startYear;
+  const current = fiscalYearContaining(today, startMonth);
+  const to = Math.max(
+    current.startYear,
+    fiscalYearContaining(firstPeriod.to, startMonth).startYear,
+  );
+  const out: number[] = [];
+  for (let y = Math.min(from, current.startYear); y <= to; y++) out.push(y);
   return out;
 }
 
@@ -246,9 +273,7 @@ export async function firstCompanyView(trx: Trx, companyId: string): Promise<Fir
     .executeTakeFirstOrThrow();
   const fy = await sql<{ start: string; end: string }>`
     SELECT to_char(start_date, 'YYYY-MM-DD') AS start, to_char(end_date, 'YYYY-MM-DD') AS end
-      FROM app.fiscal_year WHERE company_id = ${companyId} ORDER BY start_date LIMIT 1`.execute(
-    trx,
-  );
+      FROM app.fiscal_year WHERE company_id = ${companyId} ORDER BY start_date`.execute(trx);
   const tax = await sql<{ from: string; gst_basis: GstBasis; bas_frequency: BasFrequency }>`
     SELECT to_char(effective_from, 'YYYY-MM-DD') AS from, gst_basis, bas_frequency
       FROM app.tax_settings WHERE company_id = ${companyId}
@@ -259,8 +284,10 @@ export async function firstCompanyView(trx: Trx, companyId: string): Promise<Fir
     .where('company_id', '=', companyId)
     .orderBy('step')
     .execute();
-  const year = fy.rows[0];
   const first = tax.rows[0];
+  // The year that holds the first BAS period's first day; the others are listed in fiscalYears.
+  const year =
+    fy.rows.find((y) => first && y.start <= first.from && first.from <= y.end) ?? fy.rows[0];
   if (!year || !first) throw new Error(`company ${companyId} has no fiscal year or tax settings`);
   return {
     companyId: c.id,
@@ -269,6 +296,7 @@ export async function firstCompanyView(trx: Trx, companyId: string): Promise<Fir
     abn: c.abn ?? '',
     baseCurrency: c.base_currency,
     fiscalYear: { start: year.start, end: year.end },
+    fiscalYears: fy.rows.map((y) => ({ start: y.start, end: y.end })),
     gstBasis: first.gst_basis,
     basFrequency: first.bas_frequency,
     firstBasPeriod: basPeriodContaining(first.bas_frequency, first.from),
@@ -332,8 +360,7 @@ export async function createFirstCompany(
 
   const today = input.today ?? (await reportToday(trx));
   if (!DATE.test(today)) fail('INVALID_COMPANY', 'today must be YYYY-MM-DD');
-  const fy = fiscalYearContaining(today, n.fiscalYearStartMonth);
-  const choices = firstBasPeriodChoices(today, fy.start, n.basFrequency);
+  const choices = firstBasPeriodChoices(today, n.basFrequency);
   const firstPeriod = choices.find((p) => p.from === n.firstBasPeriodFrom);
   if (!firstPeriod)
     fail(
@@ -348,12 +375,14 @@ export async function createFirstCompany(
     .executeTakeFirstOrThrow();
   const companyId = company.id;
 
-  await generateFiscalYear(trx, {
-    companyId,
-    convention: { startMonth: n.fiscalYearStartMonth },
-    startYear: fy.startYear,
-    createdBy: input.createdBy,
-  });
+  // Every year the first BAS period touches, from its opening balance date (M2, DL-1844).
+  for (const startYear of fiscalYearsToCreate(today, n.fiscalYearStartMonth, firstPeriod))
+    await generateFiscalYear(trx, {
+      companyId,
+      convention: { startMonth: n.fiscalYearStartMonth },
+      startYear,
+      createdBy: input.createdBy,
+    });
   const chart = await loadChartTemplate(trx, companyId, auServicesSmb);
   await seedTaxCodes(trx, companyId);
   await setTaxSettings(trx, {

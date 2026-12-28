@@ -261,6 +261,8 @@ export class BasController {
       part_of_period: p.partOfPeriod,
       settings_change_on: p.settingsChangeOn,
       settings_start_on: p.settingsStartOn,
+      // T-0516 accounting review 1 M1: the first settings start later than today.
+      settings_first_from: p.settingsFirstFrom,
       today: p.today,
       time_zone: p.timeZone,
     };

@@ -23,7 +23,7 @@ const OPTIONS = (canCreate: boolean) => ({
   fiscal_year: { start: '2026-07-01', end: '2027-06-30' },
   first_bas_periods: [
     { from: '2026-10-01', to: '2026-12-31' },
-    { from: '2026-07-01', to: '2026-09-30' },
+    { from: '2027-01-01', to: '2027-03-31' },
   ],
 });
 
@@ -82,13 +82,25 @@ describe('SS-PLAT-576 before the first company [T-0516]', () => {
     await user.type(screen.getByRole('textbox', { name: /^Legal name/ }), 'Harbour Co Pty Ltd');
     await user.type(screen.getByRole('textbox', { name: /^ABN/ }), '51 824 753 556');
     await user.click(screen.getByRole('radio', { name: /Accrual/ }));
-    expect(
-      (
-        screen.getByRole('radio', {
-          name: /October to December 2026 \(this quarter\)/,
-        }) as HTMLInputElement
-      ).checked,
-    ).toBe(true);
+    // Accounting review 1 M1: the question, both periods, neither chosen for the owner.
+    const group = screen.getByRole('group', {
+      name: 'Choose the first BAS period that will be complete in LedgerForce: every sale and purchase from its first day is entered here.',
+    });
+    const current = screen.getByRole('radio', {
+      name: /October to December 2026 \(this quarter\)/,
+    }) as HTMLInputElement;
+    const next = screen.getByRole('radio', {
+      name: /January to March 2027 \(next quarter\)/,
+    }) as HTMLInputElement;
+    expect(group.contains(current) && group.contains(next)).toBe(true);
+    expect(current.checked || next.checked).toBe(false);
+    expect(group.textContent).toContain(
+      'If sales or purchases of this quarter are only in your old system, choose the next quarter and lodge this one from the old system.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Create the company' }));
+    expect(screen.getByRole('alert').textContent).toContain('Choose the first BAS period.');
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+    await user.click(next);
     expect(screen.getByText(/not after that/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Create the company' }));
 
@@ -104,7 +116,7 @@ describe('SS-PLAT-576 before the first company [T-0516]', () => {
       gst_registered: true,
       gst_basis: 'accrual',
       bas_frequency: 'quarterly',
-      first_bas_period_from: '2026-10-01',
+      first_bas_period_from: '2027-01-01',
     });
     expect(await screen.findByRole('heading', { level: 1, name: 'Sales' })).toBeTruthy();
   });

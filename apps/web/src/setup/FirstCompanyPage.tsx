@@ -3,8 +3,9 @@
  * `GET /companies`; when it answers an empty list, every page is replaced by this one:
  * - someone holding settings.company.create (the Owner) gets "Set up your company": legal and
  *   trading name, ABN, financial year start, GST basis (required, no default, with when it can
- *   still be corrected), BAS frequency and the first BAS period LedgerForce prepares (the current
- *   one preselected). It posts `POST /companies` with an idempotency key; a step-up answer shows
+ *   still be corrected), BAS frequency and the first BAS period that will be complete in
+ *   LedgerForce: the period in progress or the next one, neither preselected (accounting review 1
+ *   M1, DL-1844). It posts `POST /companies` with an idempotency key; a step-up answer shows
  *   the step-up prompt; a refusal is said in place;
  * - everyone else is told the owner has not set it up yet.
  * Any other answer (a company, an error, an unknown body) shows the page asked for as before.
@@ -19,7 +20,8 @@ import {
   BASIS_CHOICES,
   BASIS_NOTE,
   blankAnswers,
-  FIRST_PERIOD_NOTE,
+  FIRST_PERIOD_QUESTION,
+  firstPeriodNote,
   FREQUENCY_CHOICES,
   isNoCompany,
   monthName,
@@ -116,10 +118,8 @@ function FirstCompanyPage() {
 function FirstCompanyForm({ initial }: { initial: SetupOptions }) {
   const client = useClient();
   const queryClient = useQueryClient();
-  const [a, setA] = useState<Answers>(() => ({
-    ...blankAnswers(),
-    firstBasPeriodFrom: initial.first_bas_periods[0]?.from ?? '',
-  }));
+  // Accounting review 1 M1: no period is chosen for the owner.
+  const [a, setA] = useState<Answers>(blankAnswers);
   // After the first press, what is still missing follows the answers as they change.
   const [tried, setTried] = useState(false);
   const shown = tried ? problemsOf(a) : [];
@@ -146,11 +146,15 @@ function FirstCompanyForm({ initial }: { initial: SetupOptions }) {
       a.fiscalYearStartMonth === 7 && a.basFrequency === 'quarterly' ? initial : undefined,
   });
   const periods = options.data?.first_bas_periods ?? [];
-  // A new frequency or year start gives other periods: preselect the current one again.
+  // A new frequency or year start gives other periods: a choice that is no longer offered is
+  // cleared, never replaced by one the owner did not pick (M1).
   useEffect(() => {
-    const first = options.data?.first_bas_periods[0]?.from;
-    if (first !== undefined && !periods.some((p) => p.from === a.firstBasPeriodFrom))
-      setA((x) => ({ ...x, firstBasPeriodFrom: first }));
+    if (
+      options.data &&
+      a.firstBasPeriodFrom !== '' &&
+      !periods.some((p) => p.from === a.firstBasPeriodFrom)
+    )
+      setA((x) => ({ ...x, firstBasPeriodFrom: '' }));
   }, [options.data, periods, a.firstBasPeriodFrom]);
 
   const create = useMutation({
@@ -316,7 +320,7 @@ function FirstCompanyForm({ initial }: { initial: SetupOptions }) {
             ))}
           </fieldset>
           <fieldset className="settings-choices" aria-describedby={ids.periodNote}>
-            <legend>First BAS period to prepare in LedgerForce</legend>
+            <legend>{FIRST_PERIOD_QUESTION}</legend>
             {periods.map((p, i) => (
               <label key={p.from} className="check">
                 <input
@@ -331,7 +335,7 @@ function FirstCompanyForm({ initial }: { initial: SetupOptions }) {
               </label>
             ))}
             <p className="admin-note" id={ids.periodNote}>
-              {FIRST_PERIOD_NOTE}
+              {firstPeriodNote(a.basFrequency)}
             </p>
           </fieldset>
           <p className="admin-note">

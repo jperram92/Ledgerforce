@@ -200,7 +200,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
   INVALID_RANGE: 'Check the dates: they must be real days, with From on or before To.',
   INVALID_FILTER: 'Check the account and other filters: choose them from the lists.',
   NO_TAX_SETTINGS:
-    'There are no GST settings for the start of this period. Set the GST basis and BAS frequency in Settings first.',
+    'LedgerForce has no GST settings for the start of this period. If it is before your first BAS period in LedgerForce, lodge it from your old system; otherwise set the GST basis and BAS frequency in Tax settings.',
   BASIS_CHANGED_IN_PERIOD:
     'The GST basis changes inside these dates. Prepare each part of the period on its own basis.',
   INVALID_PERIOD: 'Check the dates: they must be real days, with From on or before To.',
@@ -220,6 +220,19 @@ export function reportMessage(error: unknown): string {
 }
 
 const BAS_PERIOD_WORDS = { monthly: 'month', quarterly: 'quarter', annual: 'financial year' };
+
+/**
+ * T-0516 accounting review 1 M1 (DL-1844): no setting is in force today, but the company's first
+ * one starts later (the owner chose the next BAS period at set-up). The screen says when preparing
+ * starts instead of preparing a period that is not LedgerForce's. Null in every other case.
+ */
+export function basNotStarted(d: {
+  readonly frequency: 'monthly' | 'quarterly' | 'annual' | null;
+  readonly settings_first_from?: string | null;
+}): string | null {
+  if (d.frequency !== null || !d.settings_first_from) return null;
+  return `LedgerForce prepares your BAS from ${dayWords(d.settings_first_from)}, the first BAS period chosen when the company was set up. Lodge any earlier BAS that is still due from your old system.`;
+}
 
 /**
  * T-0481 (DL-1744, corrected by DL-1759 after accounting review 1): the note that says which BAS

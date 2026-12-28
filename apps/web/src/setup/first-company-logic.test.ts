@@ -23,8 +23,11 @@ describe('first company screen logic [T-0516]', () => {
     expect(periodLabel({ from: '2026-10-01', to: '2026-12-31' }, 'quarterly', true)).toBe(
       'October to December 2026 (this quarter)',
     );
-    expect(periodLabel({ from: '2026-07-01', to: '2026-09-30' }, 'quarterly', false)).toBe(
-      'July to September 2026',
+    expect(periodLabel({ from: '2027-01-01', to: '2027-03-31' }, 'quarterly', false)).toBe(
+      'January to March 2027 (next quarter)',
+    );
+    expect(periodLabel({ from: '2027-07-01', to: '2028-06-30' }, 'annual', false)).toBe(
+      'July 2027 to June 2028 (next year)',
     );
     expect(periodLabel({ from: '2026-12-01', to: '2026-12-31' }, 'monthly', true)).toBe(
       'December 2026 (this month)',
@@ -32,6 +35,22 @@ describe('first company screen logic [T-0516]', () => {
     expect(periodLabel({ from: '2026-07-01', to: '2027-06-30' }, 'annual', true)).toBe(
       'July 2026 to June 2027 (this year)',
     );
+  });
+
+  it('explains both bases for sales and purchases (accounting review 1 m1)', () => {
+    expect(BASIS_CHOICES).toEqual([
+      {
+        value: 'accrual',
+        name: 'Accrual',
+        gloss:
+          'A sale counts when you invoice it or are first paid, whichever comes first. A purchase counts when you are billed or first pay.',
+      },
+      {
+        value: 'cash',
+        name: 'Cash',
+        gloss: 'A sale counts when you are paid. A purchase counts when you pay.',
+      },
+    ]);
   });
 
   it('says the GST basis is required and when it can still be corrected (DL-1809)', () => {

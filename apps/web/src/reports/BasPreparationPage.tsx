@@ -39,6 +39,7 @@ import type {
 import { queryState, ReportFilters, ReportScope, useReportGate } from './common.tsx';
 import {
   basDefaultNote,
+  basNotStarted,
   basPeriod,
   dayWords,
   localToday,
@@ -622,11 +623,13 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
   const dflt = wantsDefault ? dq.data : undefined;
   const period = basPeriod(search, localToday(), dflt);
   const awaiting = wantsDefault && !dq.isSuccess;
+  // T-0516 accounting review 1 M1: the first BAS period chosen at set-up has not started.
+  const notStarted = dflt ? basNotStarted(dflt) : null;
   const queryKey = ['reports', 'bas', co?.id ?? '', period.from, period.to];
   const q = useQuery({
     queryKey,
     queryFn: () => reports.basPreparation(co?.id ?? '', period),
-    enabled: !!co && (!wantsDefault || dq.isSuccess),
+    enabled: !!co && (!wantsDefault || (dq.isSuccess && notStarted === null)),
   });
   const bas = q.data;
   const labelsId = useId();
@@ -644,6 +647,10 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
           </p>
         ) : null}
       </>
+    ) : notStarted ? (
+      <p className="admin-note" role="status">
+        {notStarted}
+      </p>
     ) : (
       queryState(q, 'the BAS preparation')
     );

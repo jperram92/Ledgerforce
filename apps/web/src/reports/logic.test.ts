@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AdminApiError } from '../admin/client.ts';
 import {
   basDefaultNote,
+  basNotStarted,
   basPeriod,
   csvAmount,
   csvText,
@@ -154,6 +155,30 @@ describe('SS-PLAT-536 BAS default period from the API [T-0481]', () => {
     expect(basDefaultNote({ ...quarter, frequency: null })).toBe(
       'No BAS frequency is in force, so this opened on the last full month, as at 1 Oct 2026 (Australia/Sydney).',
     );
+  });
+});
+
+describe('T-0516 accounting review 1 M1: the first BAS period has not started', () => {
+  const base = {
+    from: '2026-11-01',
+    to: '2026-11-30',
+    frequency: null,
+    ended: true,
+    part_of_period: false,
+    settings_change_on: null,
+    settings_start_on: null,
+    today: '2026-12-28',
+    time_zone: 'Australia/Sydney',
+  };
+  it('says when preparing starts and what to do with earlier periods; null otherwise', () => {
+    expect(basNotStarted({ ...base, settings_first_from: '2027-01-01' })).toBe(
+      'LedgerForce prepares your BAS from 1 Jan 2027, the first BAS period chosen when the company was set up. Lodge any earlier BAS that is still due from your old system.',
+    );
+    expect(basNotStarted({ ...base, settings_first_from: null })).toBeNull();
+    expect(basNotStarted(base)).toBeNull();
+    expect(
+      basNotStarted({ ...base, frequency: 'quarterly', settings_first_from: '2027-01-01' }),
+    ).toBeNull();
   });
 });
 

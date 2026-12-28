@@ -56,6 +56,7 @@ describe('SS-PLAT-535 the default BAS period uses today in the report time zone 
       partOfPeriod: false,
       settingsChangeOn: null,
       settingsStartOn: null,
+      settingsFirstFrom: null,
       today: '2026-10-01',
       timeZone: 'Australia/Sydney',
     });
@@ -77,6 +78,7 @@ describe('SS-PLAT-535 the default BAS period uses today in the report time zone 
       partOfPeriod: false,
       settingsChangeOn: null,
       settingsStartOn: null,
+      settingsFirstFrom: null,
       today: '2026-09-30',
       timeZone: 'Australia/Perth',
     });
@@ -136,6 +138,7 @@ describe('SS-PLAT-535 accounting review 1 (DL-1759) from the database [T-0481]',
       partOfPeriod: false,
       settingsChangeOn: null,
       settingsStartOn: null,
+      settingsFirstFrom: null,
       today: '2026-11-15',
       timeZone: 'Australia/Sydney',
     });
@@ -181,5 +184,37 @@ describe('SS-PLAT-535 accounting review 1 (DL-1759) from the database [T-0481]',
       partOfPeriod: true,
       settingsChangeOn: '2026-11-01',
     });
+  });
+});
+
+describe('T-0516 accounting review 1 M1: the first settings start later than today', () => {
+  it('opens no period and says when LedgerForce starts preparing the BAS', async () => {
+    const later = await createLedgerFixture('01900000-0000-7000-8000-000000051601', { tdb: f.tdb });
+    try {
+      await later.inTenant((trx) =>
+        setTaxSettings(trx, {
+          companyId: later.companyId,
+          effectiveFrom: '2027-01-01',
+          gstBasis: 'accrual',
+          basFrequency: 'quarterly',
+        }),
+      );
+      expect(await period(later, later.companyId, '2026-12-28T01:00:00Z')).toMatchObject({
+        frequency: null,
+        settingsFirstFrom: '2027-01-01',
+        today: '2026-12-28',
+      });
+      // Once the first period has started, the field is null again.
+      expect(await period(later, later.companyId, '2027-02-10T01:00:00Z')).toMatchObject({
+        frequency: 'quarterly',
+        settingsFirstFrom: null,
+      });
+      // With settings in force today it stays null (a company that has had settings for years).
+      expect(await period(f, f.companyId, '2026-11-15T01:00:00Z')).toMatchObject({
+        settingsFirstFrom: null,
+      });
+    } finally {
+      await later.close();
+    }
   });
 });

@@ -87,7 +87,7 @@ export class CompaniesController {
       base_currency: 'AUD',
       chart_template: 'au-services-smb',
       fiscal_year: { start: fy.start, end: fy.end },
-      first_bas_periods: firstBasPeriodChoices(today, fy.start, frequency),
+      first_bas_periods: firstBasPeriodChoices(today, frequency),
     };
   }
 
@@ -134,6 +134,7 @@ const viewOf = (c: FirstCompanyView) => ({
   abn: c.abn,
   base_currency: c.baseCurrency,
   fiscal_year: c.fiscalYear,
+  fiscal_years: c.fiscalYears,
   gst_basis: c.gstBasis,
   bas_frequency: c.basFrequency,
   first_bas_period: c.firstBasPeriod,
