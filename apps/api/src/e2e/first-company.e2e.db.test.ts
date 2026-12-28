@@ -335,7 +335,7 @@ describe('SS-PLAT-577 a fresh install to a BAS with the right figures, through t
       bas_frequency: 'monthly',
     };
     await ok(422, 'PUT', '/setup/tax', earlier);
-    await ok(200, 'PUT', '/setup/tax', { ...earlier, confirm_earlier_start: true });
+    await ok(200, 'PUT', '/setup/tax', { ...earlier, confirm_earlier_start: from });
 
     // 4. Bank account and billing settings.
     const bank = await ok<{ gl_accounts: { id: string; code: string }[] }>(

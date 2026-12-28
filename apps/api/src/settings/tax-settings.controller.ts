@@ -10,7 +10,8 @@
  *   confirm_earlier_start?}` (settings.tax.manage, Idempotency-Key, audited) through the tax
  *   module's setTaxSettings. The same values for the same month again answer 200
  *   `changed:false` and write nothing. A save dated before the first settings date answers 422
- *   `EARLIER_START_NEEDS_CONFIRMATION` unless confirm_earlier_start is true (M3, DL-1849).
+ *   `EARLIER_START_NEEDS_CONFIRMATION` unless confirm_earlier_start is that same date (M3, re-review 3
+ *   w1), and 422 `EARLIER_START_NO_FINANCIAL_YEAR` when no financial year covers it (w2; DL-1849).
  * - T-0298 (ADR-0131, ADR-0124, RQ-0223, DL-1226): `credit_note_bas` (`net` | `ato_adjustment`)
  *   is in the settings view; omitted keeps the value in force. Before saving, the tax module's
  *   setTaxSettings refuses 422 `BASIS_CHANGE_REFUSED` for a save that would leave the company two
@@ -71,8 +72,12 @@ const settingsView = (s: TaxSettings | null) =>
     : null;
 
 /** T-0516 accounting re-review 2 M3: said before a save dated before the first settings date. */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** 2006-10-01 -> 1 Oct 2006. */
+const dayWords = (d: string) =>
+  `${String(Number(d.slice(8, 10)))} ${MONTHS[Number(d.slice(5, 7)) - 1] ?? ''} ${d.slice(0, 4)}`;
 const earlierStartMessage = (day: string) =>
-  `This makes LedgerForce prepare your BAS from ${day}. Do this only if every sale and purchase from that day is entered here. It cannot be undone. Send confirm_earlier_start: true to go ahead.`;
+  `This makes LedgerForce prepare your BAS from ${dayWords(day)}. Do this only if every sale and purchase from that day is entered here. It cannot be undone. Send confirm_earlier_start: "${day}" to go ahead.`;
 
 /** The rules a well-formed request breaks answer 422 (ADR-0081's INVALID_ABN precedent). */
 const RULE_REFUSALS: ReadonlySet<string> = new Set([
@@ -171,18 +176,35 @@ export class TaxSettingsController {
     // T-0516 accounting re-review 2 M3 (DL-1849): a save before the first settings date makes
     // LedgerForce prepare the BAS from an earlier day, and rows are never removed. Every caller
     // must confirm it, so no screen or script slips past the warning.
+    // Re-review 3 (DL-1849): the confirmation names the day it is for, so a tick for one month
+    // never confirms another (w1); and a day no financial year covers is refused first, because
+    // nothing could be posted there and a mistyped year would be permanent (w2).
     const firstFrom = history[0]?.effectiveFrom;
     if (
       firstFrom !== undefined &&
       /^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom) &&
-      effectiveFrom < firstFrom &&
-      b['confirm_earlier_start'] !== true
-    )
-      throw new UnprocessableEntityException({
-        error: 'EARLIER_START_NEEDS_CONFIRMATION',
-        message: earlierStartMessage(effectiveFrom),
-        first_from: firstFrom,
-      });
+      effectiveFrom < firstFrom
+    ) {
+      // app.fiscal_year is not in the typed schema (packages/db/src/schema.ts): plain SQL.
+      const year = (
+        await sql<{ id: string }>`
+          SELECT id::text FROM app.fiscal_year
+           WHERE company_id = ${companyId}::uuid
+             AND start_date <= ${effectiveFrom}::date AND end_date >= ${effectiveFrom}::date
+           LIMIT 1`.execute(trx)
+      ).rows[0];
+      if (!year)
+        throw new UnprocessableEntityException({
+          error: 'EARLIER_START_NO_FINANCIAL_YEAR',
+          message: `No financial year of this company covers ${dayWords(effectiveFrom)}. Add the financial year in Company settings first, or choose a later month.`,
+        });
+      if (b['confirm_earlier_start'] !== effectiveFrom)
+        throw new UnprocessableEntityException({
+          error: 'EARLIER_START_NEEDS_CONFIRMATION',
+          message: earlierStartMessage(effectiveFrom),
+          first_from: firstFrom,
+        });
+    }
     // A no-op only while every row is on the requested basis: the first-date save of the first
     // row's basis still changes the later rows of older data (T-0499 review 3 R2).
     if (

@@ -327,7 +327,7 @@ export interface SettingsClient {
   tax(companyId: string): Promise<TaxSettingsView>;
   saveTax(
     companyId: string,
-    value: TaxSettingsValue & { confirm_earlier_start?: true },
+    value: TaxSettingsValue & { confirm_earlier_start?: string },
     key: string,
   ): Promise<{ settings: TaxSettingsValue; changed: boolean }>;
   addStandardTaxCodes(companyId: string, key: string): Promise<{ inserted: number }>;

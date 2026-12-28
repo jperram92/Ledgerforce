@@ -265,7 +265,8 @@ async function fakeApi(page: Page, who: keyof typeof ME): Promise<Fake> {
       if (path === '/setup/tax' && method === 'PUT') {
         // M3: the API's rule — before the first settings date only with the confirmation.
         const ef = body['effective_from'] ?? '';
-        const confirmed = (body as Record<string, unknown>)['confirm_earlier_start'] === true;
+        // Re-review 3 w1: the confirmation names the day it is for.
+        const confirmed = (body as Record<string, unknown>)['confirm_earlier_start'] === ef;
         if (f.tax.first_from && ef < f.tax.first_from && !confirmed)
           return send(route, 422, {
             error: 'EARLIER_START_NEEDS_CONFIRMATION',
@@ -710,15 +711,22 @@ test.describe('T-0516 tax settings that start later', () => {
       await assertPage(page, width);
       await evidence('SS-PLAT-574', `tax-earlier-start-asks-${String(width)}`);
 
-      await page
-        .getByRole('checkbox', {
-          name: 'Every sale and purchase from that day is entered in LedgerForce.',
-        })
-        .check();
+      const tick = page.getByRole('checkbox', {
+        name: 'Every sale and purchase from that day is entered in LedgerForce.',
+      });
+      await tick.check();
+      // Re-review 3 w1: a tick is for one month; changing the month clears it.
+      await page.getByLabel('Applies from').fill('2025-07');
+      await expect(tick).not.toBeChecked();
+      await page.getByLabel('Applies from').fill('2026-10');
+      await expect(tick).not.toBeChecked();
+      await tick.check();
       await page.getByRole('button', { name: 'Save tax settings' }).click();
       await expect(
         page.getByRole('status').filter({ hasText: 'Tax settings saved.' }),
       ).toBeVisible();
+      // ... and a save clears it: the next earlier save asks again.
+      await expect(tick).not.toBeChecked();
       expect(f.writes.map((w) => w.body)).toEqual([
         {
           company_id: CO,
@@ -726,7 +734,7 @@ test.describe('T-0516 tax settings that start later', () => {
           gst_basis: 'accrual',
           bas_frequency: 'quarterly',
           credit_note_bas: 'net',
-          confirm_earlier_start: true,
+          confirm_earlier_start: '2026-10-01',
         },
       ]);
       expect(f.errors).toEqual([]);

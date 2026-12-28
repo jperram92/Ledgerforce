@@ -9451,7 +9451,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - **Why:** RQ-0270 G1, G2, G4 and G5, and the coordinator's changes 2 to 6.
 - **Alternatives:** leave the invoice series to step 8 unseeded (rejected: it is changeable anyway,
   and seeding means a first invoice cannot fail on a missing series).
-- **ADR:** ADR-0150 · **Status:** proposed (security and accounting review)
+- **ADR:** ADR-0150 · **Status:** accepted 2026-12-28 (security review PASS with fixes read by the lead, DL-1845; accounting re-review 3 PASS, DL-1849; delegation DL-0691)
 
 ### DL-1821 — One company per tenant: advisory lock plus a database trigger reading a limit table
 - **Date:** 2026-12-27 · **By:** claude · **Task:** T-0516 · **Category:** security
@@ -9672,7 +9672,7 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   8. m7: the end-to-end test posts the reviewer's figures through the API, with the GST code id from `GET /setup/tax`, which now returns tax code ids. It checks G1 1,100, 1A 100, G11 220 and 1B 20 (this month's sale left out), the same labels in the recorded snapshot, and the trial-balance balances 1010 1,870, 1820 20, 2310 100 credit, 3000 1,000 credit, 4110 1,000 credit, 6110 10 and 6310 200.
   9. New card T-0528, a release condition: the BAS warns when the opening balance date falls inside its period, or when the books start after its first day.
 - Why: the review showed that a first period not complete in LedgerForce understates the BAS without any warning (M1), and that a first period outside the only year created cannot be posted into (M2).
-- ADR: ADR-0150 item 7 amended · Status: accepted (gate 1 accounting, delegated, DL-0263); accounting re-review pending
+- ADR: ADR-0150 item 7 amended · Status: accepted (gate 1 accounting, delegated, DL-0263; accounting re-review 3 PASS, 2026-12-28)
 
 ### DL-1845 — T-0516 security review: the company limit fails closed outside READ COMMITTED; backfill; one name check
 - Date: 2026-12-28 · By: claude · Task: T-0516 · Category: security
@@ -9697,5 +9697,6 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   5. n2. T-0528's rule is the reviewer's: warn for every BAS period that starts on or before the opening balance date; without an opening balance, for every period that starts before the first posted entry, in words that allow for a business with no sales yet. Card AC-1, AC-2, AC-4 and SS-PLAT-584 corrected.
   6. n3. New card T-0536 (the next financial year is made or announced before the year ends) and a known-limits row in `Docs/process/release-conditions.md`. Not a release condition (the reviewer: nothing wrong is posted and the refusal says what to do).
   7. DL-1822 no longer says "nil BAS" (second amendment).
+  8. Re-review 3 (PASS, two minors, `.agent/evidence/T-0516/accounting-review-3.md`): w1, `confirm_earlier_start` is the date it confirms (the API refuses `true` or another day), and the page clears the tick when the month changes and after a save, so a tick for one month can never confirm another. w2, a save before the first settings date is refused when no financial year covers that day (422 `EARLIER_START_NO_FINANCIAL_YEAR`, "No financial year of this company covers 1 Oct 2006. Add the financial year in Company settings first, or choose a later month."), before the confirmation is asked, because nothing could be posted there and a mistyped year would be permanent.
 - Why: a company whose first period is the next one saw an empty Tax settings page and could move the start of its BAS earlier by accident, which understates that BAS without warning (M1 again).
-- ADR: ADR-0150 item 7 amended · Status: accepted (gate 1 accounting, delegated, DL-0263); accounting re-review 3 pending
+- ADR: ADR-0150 item 7 amended · Status: accepted (gate 1 accounting, delegated, DL-0263; accounting re-review 3 PASS, 2026-12-28)

@@ -253,3 +253,13 @@ describe('SS-PLAT-574 tax settings that start later [T-0516 accounting re-review
     );
   });
 });
+
+describe('SS-PLAT-574 an earlier start in a year that does not exist [T-0516 accounting re-review 3 w2]', () => {
+  it("says the API's words", () => {
+    const message =
+      'No financial year of this company covers 1 Oct 2006. Add the financial year in Company settings first, or choose a later month.';
+    expect(
+      taxRefusal(new AdminApiError(422, { error: 'EARLIER_START_NO_FINANCIAL_YEAR', message })),
+    ).toBe(message);
+  });
+});

@@ -11,6 +11,7 @@
  */
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
+import { generateFiscalYear } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApi, type Api } from '../app.ts';
@@ -381,6 +382,9 @@ describe('SS-PLAT-574 tax settings that start later than today [T-0516 accountin
     const d = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 + n, 1));
     return d.toISOString().slice(0, 10);
   };
+  /** The July-June financial year holding a day, by its start year. */
+  const fyOf = (d: string) => Number(d.slice(0, 4)) - (Number(d.slice(5, 7)) >= 7 ? 0 : 1);
+  /** A new company with the financial years from last month to three months ahead (w2). */
   const newCompany = (name: string) =>
     f.inTenant(async (trx) => {
       const row = await trx
@@ -388,6 +392,8 @@ describe('SS-PLAT-574 tax settings that start later than today [T-0516 accountin
         .values({ name, base_currency: 'AUD' })
         .returning('id')
         .executeTakeFirstOrThrow();
+      for (const startYear of new Set([fyOf(monthStart(-1)), fyOf(monthStart(3))]))
+        await generateFiscalYear(trx, { companyId: row.id, convention: 'AU', startYear });
       return row.id;
     });
   const later = (company: string) => ({
@@ -432,16 +438,19 @@ describe('SS-PLAT-574 tax settings that start later than today [T-0516 accountin
     );
     expect(rows.rows[0]?.n).toBe(1);
     expect(await audits('tax_settings')).toBe(before);
-    // confirm_earlier_start must be exactly true.
-    expect(
-      (
-        await call('PUT', '/setup/tax', 'fa', {
-          body: { ...earlier, confirm_earlier_start: 'yes' },
-        })
-      ).status,
-    ).toBe(422);
+    // Re-review 3 w1: confirm_earlier_start names the day it confirms; true, 'yes' or another
+    // day confirm nothing, so a tick for one month never confirms another.
+    for (const confirm of [true, 'yes', monthStart(0)])
+      expect(
+        (
+          await call('PUT', '/setup/tax', 'fa', {
+            body: { ...earlier, confirm_earlier_start: confirm },
+          })
+        ).status,
+        String(confirm),
+      ).toBe(422);
     const ok = await call('PUT', '/setup/tax', 'fa', {
-      body: { ...earlier, confirm_earlier_start: true },
+      body: { ...earlier, confirm_earlier_start: monthStart(-1) },
     });
     expect(ok.status).toBe(200);
     // A save on or after the first settings date needs no confirmation.
@@ -449,5 +458,32 @@ describe('SS-PLAT-574 tax settings that start later than today [T-0516 accountin
       body: { ...earlier, effective_from: monthStart(3), bas_frequency: 'quarterly' },
     });
     expect(same.status).toBe(200);
+  });
+
+  it('w2: a save before the first settings date is refused when no financial year covers that day, confirmed or not, with where to add the year; nothing written', async () => {
+    const co = await newCompany('No Year Pty Ltd');
+    expect((await call('PUT', '/setup/tax', 'fa', { body: later(co) })).status).toBe(200);
+    const before = await audits('tax_settings');
+    for (const confirm of [undefined, '2006-10-01']) {
+      const r = await call('PUT', '/setup/tax', 'fa', {
+        body: {
+          ...later(co),
+          effective_from: '2006-10-01',
+          ...(confirm ? { confirm_earlier_start: confirm } : {}),
+        },
+      });
+      expect(r.status).toBe(422);
+      expect(await json(r)).toMatchObject({
+        error: 'EARLIER_START_NO_FINANCIAL_YEAR',
+        message:
+          'No financial year of this company covers 1 Oct 2006. Add the financial year in Company settings first, or choose a later month.',
+      });
+    }
+    const rows = await f.admin.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM app.tax_settings WHERE company_id = $1',
+      [co],
+    );
+    expect(rows.rows[0]?.n).toBe(1);
+    expect(await audits('tax_settings')).toBe(before);
   });
 });

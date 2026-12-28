@@ -127,6 +127,8 @@ export function startsLaterText(s: TaxSettingsValue): string {
 
 export function taxRefusal(error: unknown): string | null {
   if (!(error instanceof AdminApiError)) return null;
+  // Re-review 3 w2 (DL-1849): no financial year covers the earlier day; the API names it.
+  if (error.code === 'EARLIER_START_NO_FINANCIAL_YEAR') return messageOf(error) || null;
   // T-0516 accounting re-review 2 M3 (DL-1849): a save before the first settings date.
   if (error.code === 'EARLIER_START_NEEDS_CONFIRMATION') {
     const first = error.body['first_from'];

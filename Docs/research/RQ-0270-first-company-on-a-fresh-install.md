@@ -428,6 +428,7 @@ answer, and each refusal names the date.
 > | Release check T-0510 (`release-check-t0510.ts`) | the allocation date | Right |
 > | First-company creation (`first-company.ts`) | its own new row | Right |
 > | Web: BAS screen | `default-period` (above) | Right |
+> | Database functions of migration 0122 (T-0499: the one-basis check, `tax_basis_changed_on`, the basis stored with a recorded BAS) | the whole history, or the period's first day | Right (re-review 3) |
 >
 > No other web page reads tax settings. Only the first row was a "today" reader with a wrong answer.
 

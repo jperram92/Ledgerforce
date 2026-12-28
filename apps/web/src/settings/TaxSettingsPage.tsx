@@ -192,12 +192,15 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
       bas_frequency: BasFrequency;
       effective_from: string;
       credit_note_bas: CreditNoteBas;
-      confirm_earlier_start?: true;
+      /** Re-review 3 w1: the day the tick confirms (the API refuses any other value). */
+      confirm_earlier_start?: string;
     }) => client.saveTax(companyId, v, key),
     onSettled: async () => {
       setKey(newKey());
       await queryClient.invalidateQueries({ queryKey: taxKey });
     },
+    // Re-review 3 w1: a tick confirms one save; the next earlier save asks again.
+    onSuccess: () => setConfirmed(false),
   });
   const seed = useMutation({
     mutationFn: () => client.addStandardTaxCodes(companyId, codesKey),
@@ -235,7 +238,7 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
               bas_frequency: freq,
               effective_from: `${from}-01`,
               credit_note_bas: creditNoteBasFor(basis, cnb),
-              ...(earlier ? { confirm_earlier_start: true as const } : {}),
+              ...(earlier ? { confirm_earlier_start: `${from}-01` } : {}),
             });
           }}
         >
@@ -322,7 +325,11 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
             value={from}
             aria-invalid={missing}
             aria-describedby={missing ? ids.err : undefined}
-            onChange={(e) => setFrom(e.target.value)}
+            onChange={(e) => {
+              setFrom(e.target.value);
+              // Re-review 3 w1: a tick is for the month it was given for.
+              setConfirmed(false);
+            }}
           />
           {missing ? (
             <p className="refusal" id={ids.err}>
