@@ -9584,3 +9584,41 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: DL-1848's search counted an API route as "the app". The accounting check of T-0534 found that no page records a receipt; comparing every write route with the calls of the web app then found the supplier side. Scenarios were marked green on module and API tests. For unmatched payments the app cannot know whether GST is due (deposit, overpayment, security deposit), so it asks instead of posting.
 - Alternatives: leaving these to the API in the first release (a business owner cannot use it); posting GST on every unmatched receipt (wrong for overpayments and security deposits).
 - ADR: none (scope inside the design, delegated by DL-0691) · Status: accepted
+
+### DL-1852 — Suppliers are added in LedgerForce; Salesforce is a second source (T-0538; supersedes the supplier half of the T-0522 limit)
+- Date: 2026-12-28 · By: coordinator (lead, DL-0691), recorded by claude · Task: T-0538 · Category: scope
+- Decision:
+  - Purchases → Suppliers → "Add a supplier" collects: legal name, trading name, ABN (checksum; may be missing, with the ATO no-ABN withholding words, computing nothing), address, Remittance contact and email, and supplier posting profile (Domestic supplier by default).
+  - Edit and archive, never delete, under parties.manage.
+  - The same ABN, or the same name without an ABN, is said and the existing record offered. An existing customer gets the supplier role, so there is one party with several roles.
+  - For a supplier linked to Salesforce, the fields Salesforce owns are read-only with that reason. Salesforce changes never remove the supplier role or touch bank details.
+  - T-0519 maps the Account Types "Supplier" and "Vendor"; any other type arrives as a customer, as now.
+- Why:
+  - Design §4 makes Salesforce the master of customers, not suppliers.
+  - RQ-0273 Q1 found that no Account arrives as a supplier on this branch (the mapping table is empty in production code), and that the standard Account Type picklist has no supplier value. UC-06 cannot start without a supplier.
+- Alternatives: suppliers only from Salesforce (most orgs hold none); a separate supplier table (two records for a customer who is also a supplier; design §4.2 has one party with roles).
+- ADR: ADR-0153 · Status: accepted
+
+### DL-1853 — A payment the bank returned holds its bill until a newly verified account or a recorded decision to pay the same account again (T-0538 part 2)
+- Date: 2026-12-28 · By: claude (agreed by the coordinator) · Task: T-0538 · Category: security
+- Decision:
+  - After a returned payment (part 2, GP-063), the bill is open again but stays out of later batches with the reason PAYMENT_RETURNED.
+  - It is cleared either by a bank-detail change for that supplier verified after the return, or by a recorded decision, with a reason, by someone with ap.payment_batch.release to pay the same account again.
+- Why: a return usually means the account details are wrong or closed (BECS return reasons: invalid BSB, account closed, no account). Paying again blindly repeats the failure, or pays an account that was changed without verification.
+- Alternatives: the bill payable again at once (repeats the failure); always require new bank details (wrong when the bank returned it for a temporary reason).
+- ADR: ADR-0153 (part 2 section to come) · Status: accepted
+
+### DL-1854 — Part 1 choices for paying suppliers: optional `seen` on the batch create, the confirmation date guard in the API, advices flagged per confirmation, the no-ABN wording (T-0538, T-0531)
+- Date: 2026-12-28 · By: claude · Task: T-0538, T-0531 · Category: architecture
+- Decision:
+  - (1) `PUT /ap/payment-batches/:id` takes an optional `seen` list. When present, a seen bill or refund that is no longer payable, or whose amount changed, refuses the create by name (422 proposal_changed), and unseen items are not paid. The web always sends it; without it the existing behaviour holds.
+  - (2) The confirmation date must not be before the final release or after today, in the report time zone. This is enforced through an option that the API route always passes, not for every module caller.
+  - (3) Remittance advices go out automatically only for confirmations whose new `remittance_auto` column is true. The migration adds it false for existing rows and true by default for new ones; older batches can be sent by hand.
+  - (4) A supplier without an ABN is flagged on the supplier page and in the proposal with the ATO rule (more than $75 excluding GST → generally withhold 47%, unless an exception such as a Statement by a supplier applies). Payment is not blocked and nothing is computed.
+- Why:
+  - (1) Existing module and API tests create batches without a list, and making it required would rewrite them for no gain while the web is the only caller.
+  - (2) Existing module tests release "now" and confirm on fixed past dates. The rule protects people using the API and app, which always pass it.
+  - (3) A per-row flag has no clock comparison, is visible in data, and covers a redelivered old event (RQ-0273 Q6).
+  - (4) PAYG withholding for suppliers is not in the design (§2); blocking would stop legitimate private or hobby supplies.
+- Alternatives: `seen` required (rewrites tests, no gain now); the date guard in the module for all callers (breaks the fixed-date tests, which would need a fake clock); a time cutoff for advices; blocking payment to a supplier without an ABN.
+- ADR: ADR-0153 · Status: accepted
