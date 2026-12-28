@@ -15,7 +15,8 @@
 --   - key_pair_id: the key pair it was made from;
 --   - last_checked_at, last_check_result: the last check (decision 3);
 --   - disabled_at, disabled_by: the disconnect (decision 8);
---   - refresh_claim_id, refresh_claimed_at: the token helper's claim (decision 8).
+--   - refresh_claim_id, refresh_claimed_at: the token helper's claim (decision 8);
+--   - expiry_notified_at: the certificate-expiring Sync issue was raised (decision 6).
 -- * app.salesforce_billing_settings.invoice_from: deals won before it are not invoiced (decision
 --   8a; the rule is T-0519's, ADR-0152 decision 5).
 -- Every new function pins search_path.
@@ -97,6 +98,7 @@ ALTER TABLE app.salesforce_connection
   ADD COLUMN disabled_by        uuid,
   ADD COLUMN refresh_claim_id   uuid,
   ADD COLUMN refresh_claimed_at timestamptz,
+  ADD COLUMN expiry_notified_at timestamptz,
   ADD CONSTRAINT salesforce_connection_claim_complete CHECK (
     (refresh_claim_id IS NULL) = (refresh_claimed_at IS NULL)),
   ADD CONSTRAINT salesforce_connection_key_pair_fk
@@ -105,6 +107,8 @@ ALTER TABLE app.salesforce_connection
     FOREIGN KEY (tenant_id, disabled_by) REFERENCES app.app_user (tenant_id, id);
 COMMENT ON COLUMN app.salesforce_connection.org_id IS
   'T-0518 (ADR-0151 decision 5): the Salesforce org id from the token response; set once, never changed.';
+COMMENT ON COLUMN app.salesforce_connection.expiry_notified_at IS
+  'T-0518 (ADR-0151 decision 6): when the certificate-expiring Sync issue was raised for this connection (once per connection).';
 COMMENT ON COLUMN app.salesforce_connection.refresh_claim_id IS
   'T-0518 (ADR-0151 decision 8): the token helper''s claim; a token is stored only while the row is active and still holds the claim.';
 
@@ -124,7 +128,7 @@ CREATE TRIGGER salesforce_connection_org_guard BEFORE UPDATE ON app.salesforce_c
   FOR EACH ROW EXECUTE FUNCTION app.salesforce_connection_org_guard();
 
 GRANT UPDATE (org_id, last_checked_at, last_check_result, disabled_at, disabled_by,
-              refresh_claim_id, refresh_claimed_at)
+              refresh_claim_id, refresh_claimed_at, expiry_notified_at)
   ON app.salesforce_connection TO lf_app;
 
 ALTER TABLE app.salesforce_billing_settings ADD COLUMN invoice_from date;

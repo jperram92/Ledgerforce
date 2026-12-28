@@ -1876,6 +1876,12 @@ export interface SalesforceConnectionTable {
     Date | string | null | undefined,
     Date | string | null
   >;
+  /** Migration 0123: the certificate-expiring Sync issue was raised (once per connection). */
+  expiry_notified_at: ColumnType<
+    Date | null,
+    Date | string | null | undefined,
+    Date | string | null
+  >;
 }
 
 /**
