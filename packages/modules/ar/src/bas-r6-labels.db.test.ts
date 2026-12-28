@@ -236,6 +236,9 @@ describe('SS-PLAT-439: the GST control account is reconciled to 1A with the move
       controlAfterMoves: '-75.0000',
       reported1A: '-75.0000',
       adjustment1B: '0.0000',
+      // T-0465 (ADR-0140 A12): no changes of lodged periods are included or listed here.
+      includedChangesTax: '0.0000',
+      changesSinceLodgement: '0.0000',
       unexplained: '0.0000',
       moved: [
         expect.objectContaining({

@@ -2101,11 +2101,39 @@ async function lodgedPeriodWarnings(
   const periods: LodgedPeriodChanges[] = [];
   if (q.own) periods.push(q.own);
   else {
+    // Only lodged periods that may have changed are looked at (T-0488 AC-5: many lodgements stay
+    // fast): a record without stored inputs (found by time), or an entry with a tax code, or on
+    // the cash basis an allocation, dated in the period that the record did not include. A
+    // superset of `basInputs` less the stored inputs; `lodgedPeriodChanges` decides.
     const earlier = (
       await sql<{ id: string }>`
-        SELECT id::text FROM app.bas_lodgement_effective
-         WHERE company_id = ${q.companyId}::uuid AND period_to < ${q.from}::date
-         ORDER BY period_from`.execute(trx)
+        SELECT l.id::text FROM app.bas_lodgement_effective l
+          LEFT JOIN app.bas_lodgement_input_set s
+            ON s.tenant_id = l.tenant_id AND s.lodgement_id = l.id
+         WHERE l.company_id = ${q.companyId}::uuid AND l.period_to < ${q.from}::date
+           AND (s.lodgement_id IS NULL
+                OR EXISTS (
+                  SELECT 1 FROM app.journal_line jl
+                    JOIN app.journal_entry e ON e.tenant_id = jl.tenant_id AND e.id = jl.entry_id
+                   WHERE jl.company_id = l.company_id AND jl.tax_code_id IS NOT NULL
+                     AND e.status <> 'draft'
+                     AND e.entry_date BETWEEN l.period_from AND l.period_to
+                     AND (s.basis = 'accrual'
+                          OR NOT EXISTS (SELECT 1 FROM app.subledger_entry se
+                                          WHERE se.company_id = l.company_id AND se.entry_id = e.id))
+                     AND NOT EXISTS (SELECT 1 FROM app.bas_lodgement_input n
+                                      WHERE n.tenant_id = l.tenant_id AND n.lodgement_id = l.id
+                                        AND n.kind = 'entry' AND n.input_id = e.id
+                                        AND n.source_lodgement_id IS NULL))
+                OR (s.basis = 'cash' AND EXISTS (
+                  SELECT 1 FROM app.allocation a
+                   WHERE a.company_id = l.company_id
+                     AND a.allocation_date BETWEEN l.period_from AND l.period_to
+                     AND NOT EXISTS (SELECT 1 FROM app.bas_lodgement_input n
+                                      WHERE n.tenant_id = l.tenant_id AND n.lodgement_id = l.id
+                                        AND n.kind = 'allocation' AND n.input_id = a.id
+                                        AND n.source_lodgement_id IS NULL))))
+         ORDER BY l.period_from`.execute(trx)
     ).rows;
     for (const e of earlier) {
       const v = await lodgedPeriodChanges(trx, { companyId: q.companyId, lodgementId: e.id });

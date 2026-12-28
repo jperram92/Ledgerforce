@@ -595,7 +595,7 @@ describe('SS-PLAT-569: each change is answered once: included in a later BAS, or
       // Offered, not answered.
       expect(lp?.changes[0]?.needsAnswer).toBe(true);
       expect(await warnings(c, SEP)).toHaveLength(1);
-      await answer(c, aug, { keys: [key], answer: 'revised', statementId: rev.statementId });
+      await answer(c, aug, { keys: [key], answer: 'revised', statementId: rev.statementId ?? '' });
       expect(await warnings(c, SEP)).toHaveLength(0);
       // A change after the revision is a new change; the revision does not answer it.
       const inv = await golden(c, 'GP-001', '2026-08-25');
@@ -606,7 +606,7 @@ describe('SS-PLAT-569: each change is answered once: included in a later BAS, or
           answer(c, aug, {
             keys: [`entry:${inv}`],
             answer: 'revised',
-            statementId: rev.statementId,
+            statementId: rev.statementId ?? '',
           }),
         ),
       ).toBe('REVISION_BEFORE_CHANGE');
@@ -627,6 +627,107 @@ describe('SS-PLAT-569: each change is answered once: included in a later BAS, or
       expect(d((await prepare(c, OCT)).gstReconciliation.changesSinceLodgement).equals(20)).toBe(
         true,
       );
+    },
+    T,
+  );
+});
+
+describe('SS-PLAT-570: the included changes keep one count and survive a statement [T-0465, T-0464 re-review 3 conditions]', () => {
+  const enter = (
+    c: Co,
+    lodgementId: string,
+    x: {
+      labels?: Record<string, string>;
+      includedChanges?: readonly { sourceLodgementId: string; key: string }[];
+    },
+  ) =>
+    c.f.inTenant((trx) =>
+      recordLodgedBasStatement(trx, {
+        companyId: c.f.companyId,
+        lodgementId,
+        kind: 'entered',
+        claimed: [],
+        checked: [],
+        ...(x.labels ? { labels: x.labels } : {}),
+        ...(x.includedChanges ? { includedChanges: x.includedChanges } : {}),
+        reason: 'September as lodged',
+        recordedBy: c.owner,
+      }),
+    );
+  const refused = async (p: Promise<unknown>) => {
+    try {
+      await p;
+      return 'OK';
+    } catch (e) {
+      return (e as { code?: string }).code ?? String(e);
+    }
+  };
+
+  it(
+    '(a) and (b): September entered with 1B 75 counts the included change in its 1A less 1B check, and a statement that does not send the change keeps it',
+    async () => {
+      const { c, aug } = await augustExample();
+      const key = (await prepare(c, AUG)).lodgedPeriod?.changes[0]?.key ?? '';
+      await answer(c, aug, { keys: [key], answer: 'included_later', later: SEP });
+      const sep = await lodge(c, SEP, '2026-10-21');
+      // (a): no amount is stored for the item; the check reads its effect from the ledger.
+      await enter(c, sep, { labels: { G1: '0', '1A': '0', '1B': '75' } });
+      expect(await warnings(c, SEP, 'STATEMENT_LABELS_DIFFER')).toHaveLength(0);
+      // (b): the entered statement did not send `includedChanges`: the change is kept.
+      expect((await prepare(c, SEP)).includedChanges.map((x) => x.key)).toEqual([key]);
+      expect((await prepare(c, AUG)).lodgedPeriod?.changes[0]?.needsAnswer).toBe(false);
+      expect(await warnings(c, OCT)).toHaveLength(0);
+      // Entered without the change in its labels: the check warns (1B entered 0).
+      await enter(c, sep, { labels: { G1: '0', '1A': '0', '1B': '0' } });
+      expect(await warnings(c, SEP, 'STATEMENT_LABELS_DIFFER')).toHaveLength(1);
+    },
+    T,
+  );
+
+  it(
+    'the one count rule: a change included by two lodged records is dealt with twice and warns; a key that is not a change is refused',
+    async () => {
+      const { c, aug } = await augustExample();
+      const key = (await prepare(c, AUG)).lodgedPeriod?.changes[0]?.key ?? '';
+      await answer(c, aug, { keys: [key], answer: 'included_later', later: SEP });
+      await lodge(c, SEP, '2026-10-21');
+      const oct = await lodge(c, OCT, '2026-11-21');
+      // October may not include it as well: a change is included once.
+      expect(
+        await refused(enter(c, oct, { includedChanges: [{ sourceLodgementId: aug, key }] })),
+      ).toBe('INVALID_STATEMENT');
+      expect(
+        await refused(
+          enter(c, oct, {
+            includedChanges: [{ sourceLodgementId: aug, key: `entry:${randomUUID()}` }],
+          }),
+        ),
+      ).toBe('NOT_A_CANDIDATE');
+      // Twice by the records: September's lodgement record stored it, and a second record
+      // (October's, written directly) includes it too: the count is two and every BAS not yet
+      // lodged is told.
+      const k = await c.f.admin.connect();
+      try {
+        // Test database only, as superuser: a second record that includes the change, as a
+        // lodgement recorded on paper elsewhere would.
+        await k.query('BEGIN');
+        await k.query('SET LOCAL session_replication_role = replica');
+        await k.query(
+          `INSERT INTO app.bas_lodgement_input (tenant_id, company_id, lodgement_id, kind, input_id, source_lodgement_id)
+           SELECT tenant_id, company_id, $1::uuid, 'entry', $2::uuid, $3::uuid
+             FROM app.bas_lodgement WHERE id = $1::uuid`,
+          [oct, key.slice('entry:'.length), aug],
+        );
+        await k.query('COMMIT');
+      } finally {
+        k.release();
+      }
+      const ch = (await prepare(c, AUG)).lodgedPeriod?.changes[0];
+      expect(ch?.count).toBe(2);
+      expect(ch?.needsAnswer).toBe(true);
+      const w = await warnings(c, NOV);
+      expect(w).toHaveLength(1);
+      expect(w[0]?.message).toMatch(/dealt with twice/);
     },
     T,
   );

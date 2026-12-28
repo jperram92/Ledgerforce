@@ -48,6 +48,11 @@ export const COMMIT_WITH_COMPANIONS: readonly string[] = [
   'app.journal_line',
   // A cancellation row commits only with its batch cancelled (migration 0090, T-0266).
   'app.payment_batch_cancellation',
+  // T-0465 (migration `ar_bas_lodged_period_changes`): a lodgement's input set commits only with
+  // exactly the inputs it declares, and both only in the transaction that records the lodgement
+  // (their positive control records a lodgement first, IN_TRANSACTION_PARENTS).
+  'app.bas_lodgement_input_set',
+  'app.bas_lodgement_input',
 ];
 
 const isPool = (q: Queryable): q is pg.Pool => 'totalCount' in q;
@@ -448,6 +453,22 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
   },
   // T-0464 re-review 2 (migration 0121): a label correction (item key and amount CHECKs).
   'app.bas_lodgement_included_correction': { item_key: () => 'labels', amount: () => '1' },
+  // T-0465 (migration `ar_bas_lodged_period_changes`): basis and counts; an entry input; an answer
+  // that names a later BAS period (answer, change key and reason CHECKs).
+  'app.bas_lodgement_input_set': {
+    basis: () => 'accrual',
+    entry_count: () => '1',
+    allocation_count: () => '0',
+    included_count: () => '0',
+  },
+  'app.bas_lodgement_input': { kind: () => 'entry' },
+  'app.bas_lodged_change_answer': {
+    change_key: () => 'entry:01900000-0000-7000-8000-000000000465',
+    answer: () => 'included_later',
+    later_from: () => '2026-12-01',
+    later_to: () => '2026-12-31',
+    reason: () => 'Included in a later BAS',
+  },
   // T-0046: customer receipts (method CHECK, amount > 0).
   'app.customer_receipt': { method: () => 'eft', amount: () => '1' },
   // T-0045: credit notes (reason CHECK; gross > 0; draft so lines may be inserted).
@@ -1759,6 +1780,51 @@ export async function defineCrossTenantSuite<DB>(
     sql`INSERT INTO ${sql.table(t.qualified)} (${sql.join([...values.keys()].map((c) => sql.ref(c)))})
         VALUES (${sql.join([...values.values()])})`.execute(trx);
 
+  const LODGEMENT: TableRef = {
+    schema: 'app',
+    table: 'bas_lodgement',
+    qualified: 'app.bas_lodgement',
+  };
+  const INPUT_SET: TableRef = {
+    schema: 'app',
+    table: 'bas_lodgement_input_set',
+    qualified: 'app.bas_lodgement_input_set',
+  };
+  /**
+   * T-0465: rows a guard accepts only in the transaction that recorded their lodgement. The
+   * positive control records a lodgement (and, for an input, its set) as tenant A in the same
+   * transaction first, then inserts the row; the transaction rolls back.
+   */
+  const recordInTransaction = async (trx: Transaction<DB>, values: Map<string, string>) => {
+    const l = await buildRow(db.admin, LODGEMENT, A, overrides);
+    l.set('id', randomUUID());
+    await insertAs(trx, LODGEMENT, l);
+    values.set('lodgement_id', l.get('id') ?? '');
+    values.set('company_id', l.get('company_id') ?? '');
+  };
+  const IN_TRANSACTION_PARENTS: Record<
+    string,
+    (trx: Transaction<DB>, values: Map<string, string>) => Promise<void>
+  > = {
+    'app.bas_lodgement_input_set': recordInTransaction,
+    'app.bas_lodgement_input': async (trx, values) => {
+      await recordInTransaction(trx, values);
+      await insertAs(
+        trx,
+        INPUT_SET,
+        new Map([
+          ['tenant_id', A],
+          ['company_id', values.get('company_id') ?? ''],
+          ['lodgement_id', values.get('lodgement_id') ?? ''],
+          ['basis', 'accrual'],
+          ['entry_count', '1'],
+          ['allocation_count', '0'],
+          ['included_count', '0'],
+        ]),
+      );
+    },
+  };
+
   describe('SS-PLAT-04: RLS isolates tenants on every tenant table (generated from information_schema)', () => {
     beforeAll(async () => {
       await db.admin.query(
@@ -1875,6 +1941,7 @@ export async function defineCrossTenantSuite<DB>(
             let seen = -1;
             const r = await attempt(() =>
               asTenant(A, async (trx) => {
+                await IN_TRANSACTION_PARENTS[t.qualified]?.(trx, values);
                 await insertAs(trx, t, values);
                 const n = await sql<{ n: number }>`
                   SELECT count(*)::int AS n FROM ${sql.table(t.qualified)} WHERE tenant_id = ${A}`.execute(

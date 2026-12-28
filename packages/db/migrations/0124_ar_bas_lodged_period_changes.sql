@@ -71,6 +71,10 @@ DECLARE
   s      record;
   stored integer;
 BEGIN
+  -- Another tenant's row: row-level security refuses it (as in migration 0072).
+  IF NEW.tenant_id IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN
+    RETURN NEW;
+  END IF;
   IF TG_TABLE_NAME = 'bas_lodgement_input_set' THEN
     IF NOT EXISTS (
       SELECT 1 FROM app.bas_lodgement l

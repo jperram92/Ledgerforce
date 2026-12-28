@@ -360,7 +360,14 @@ async function runHistory(settings: Settings, steps: readonly Step[], inOrder: b
         const date = `${(MONTHS[s.m] ?? JUL)[0].slice(0, 7)}-20`;
         tick(date);
         sameDay();
-        decs.push({ id: await decreaseAt(x, date, moment()), date, noted: false });
+        // T-0465 (DL-1798): the contract and its receipt are dated in the decrease's own month,
+        // so the history posts nothing into a period already lodged (that would be a change of
+        // a lodged period, which LODGED_PERIOD_CHANGED rightly reports).
+        decs.push({
+          id: await decreaseAt(x, date, moment(), `${date.slice(0, 7)}-01`),
+          date,
+          noted: false,
+        });
         event++;
         log.push(`decrease ${date} posted ${day}`);
       } else if (s.k === 'note') {
