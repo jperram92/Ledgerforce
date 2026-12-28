@@ -12,7 +12,8 @@
  * - `POST /tax/bas/lodgements {company_id, from, to, lodged_on, reference?}` (tax.bas.prepare,
  *   Idempotency-Key, audited): `recordBasLodgement`. 201 when recorded; 200 with `replayed` for
  *   the same period and day again (nothing written, not audited again); ALREADY_LODGED and
- *   PERIOD_OVERLAPS_LODGEMENT 409; INVALID_LODGEMENT and INVALID_PERIOD 400.
+ *   PERIOD_OVERLAPS_LODGEMENT 409 (and BASIS_CHANGED, T-0499: the GST basis changed on or before
+ *   the period's end); INVALID_LODGEMENT and INVALID_PERIOD 400.
  *   Since T-0457 (ADR-0140 A4, DL-1633) it calls the ar module's `recordLodgedBas`, which also
  *   stores the snapshot of what was lodged; the response adds `snapshot` and `warnings` (late or
  *   backdated record, attribution differences, earlier periods without a record). A late record is

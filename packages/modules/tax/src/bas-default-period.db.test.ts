@@ -8,6 +8,7 @@
  *
  * SS-PLAT-535 (db part).
  */
+import { seedOlderTaxSettings } from '@ledgerforce/db/testing';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -167,14 +168,8 @@ describe('SS-PLAT-535 accounting review 1 (DL-1759) from the database [T-0481]',
       ended: true,
       partOfPeriod: false,
     });
-    await other.inTenant((trx) =>
-      setTaxSettings(trx, {
-        companyId: other.companyId,
-        effectiveFrom: '2026-11-01',
-        gstBasis: 'cash',
-        basFrequency: 'quarterly',
-      }),
-    );
+    // A basis change is refused since T-0499 (DL-1809); in older data it still cuts the period.
+    await seedOlderTaxSettings(other.admin, other.companyId, [['2026-11-01', 'cash', 'quarterly']]);
     expect(await period(other, other.companyId, '2027-01-05T01:00:00Z')).toMatchObject({
       from: '2026-11-01',
       to: '2026-12-31',

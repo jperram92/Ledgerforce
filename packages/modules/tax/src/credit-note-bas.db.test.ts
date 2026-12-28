@@ -12,6 +12,7 @@
  * 2026-12-01; accrual quarterly (kept ato_adjustment) from 2027-04-01; accrual annual from
  * 2027-07-01; cash monthly from 2028-07-01.
  */
+import { seedOlderTaxSettings } from '@ledgerforce/db/testing';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -64,13 +65,9 @@ beforeAll(async () => {
       gstBasis: 'accrual',
       basFrequency: 'annual',
     });
-    await setTaxSettings(trx, {
-      companyId: f.companyId,
-      effectiveFrom: '2028-07-01',
-      gstBasis: 'cash',
-      basFrequency: 'monthly',
-    });
   });
+  // Both bases in one company: older data since T-0499 (DL-1809), seeded past the guard.
+  await seedOlderTaxSettings(f.admin, f.companyId, [['2028-07-01', 'cash', 'monthly']]);
   // The other tenant: ato_adjustment but no GST-ADJ code seeded.
   await other.inTenant((trx) =>
     setTaxSettings(trx, {
@@ -124,12 +121,14 @@ describe('SS-PLAT-251: credit_note_bas is an effective-dated company tax setting
       ),
     );
     expect(bad).toMatchObject({ code: '23514' });
-    const row = await f.inTenant(
+    // In the other tenant's company (one basis): this company's settings hold two bases (older
+    // data), so any new row is refused there since T-0499 (DL-1809).
+    const row = await other.inTenant(
       async (trx) =>
         (
           await sql<{ credit_note_bas: string }>`
             INSERT INTO app.tax_settings (company_id, effective_from, gst_basis, bas_frequency)
-            VALUES (${f.companyId}::uuid, '2031-01-01', 'accrual', 'monthly')
+            VALUES (${other.companyId}::uuid, '2031-01-01', 'accrual', 'monthly')
             RETURNING credit_note_bas`.execute(trx)
         ).rows[0],
     );

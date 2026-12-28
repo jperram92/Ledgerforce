@@ -38,6 +38,7 @@ import {
   isBasPeriodStart,
   percentOf,
   taxRefusal,
+  BASIS_CHANGE_NOTE,
 } from './settings-logic.ts';
 
 const TITLE = 'Tax settings';
@@ -162,6 +163,7 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
     c: useId(),
     cnbWhy: useId(),
     cnbHint: useId(),
+    basisNote: useId(),
   };
   const sendCnb = creditNoteBasFor(basis, cnb);
   const offPeriod = sendCnb !== inForce && !isBasPeriodStart(from, freq);
@@ -192,6 +194,9 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
       <section className="admin-block" aria-labelledby={ids.h}>
         <h2 id={ids.h}>GST and BAS</h2>
         <InForce t={t} />
+        <p className="admin-note" id={ids.basisNote}>
+          {BASIS_CHANGE_NOTE}
+        </p>
         <form
           className="admin-form"
           noValidate
@@ -210,7 +215,7 @@ function TaxForm({ t, companyId }: { t: TaxSettingsView; companyId: string }) {
             });
           }}
         >
-          <fieldset className="settings-choices">
+          <fieldset className="settings-choices" aria-describedby={ids.basisNote}>
             <legend>How you account for GST</legend>
             {BASES.map((b) => (
               <label key={b.value} className="check">

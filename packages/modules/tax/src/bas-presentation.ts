@@ -28,6 +28,9 @@ export type BasPreparationErrorCode =
   | 'INVALID_PERIOD'
   | 'NO_TAX_SETTINGS'
   | 'BASIS_CHANGED_IN_PERIOD'
+  // T-0499 (DL-1809, DL-1837): the settings change the basis on or before the period's end (only a
+  // direct write can; a defence).
+  | 'BASIS_CHANGED'
   | 'BASIS_MISMATCH';
 
 /** BAS preparation refused; nothing is presented. */

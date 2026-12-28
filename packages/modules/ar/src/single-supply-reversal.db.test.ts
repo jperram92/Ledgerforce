@@ -12,12 +12,12 @@
  * Tax settings: accruals monthly from 2026-07-01, cash monthly from 2027-03-01, accruals
  * quarterly from 2027-04-01, accruals annual from 2027-10-01.
  */
+import { seedOlderTaxSettings } from '@ledgerforce/db/testing';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { generateFiscalYear } from '@ledgerforce/ledger';
 import { approvedTables, parsePostings, type GoldenJournal } from '@ledgerforce/ledger/golden';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
-import { setTaxSettings } from '@ledgerforce/tax';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -197,14 +197,13 @@ beforeAll(async () => {
     for (const startYear of [2027, 2028]) {
       await generateFiscalYear(trx, { companyId: f.companyId, convention: 'AU', startYear });
     }
-    for (const [effectiveFrom, gstBasis, basFrequency] of [
+    // Both bases in one company: older data since T-0499 (DL-1809), seeded past the guard.
+    await seedOlderTaxSettings(f.admin, f.companyId, [
       ['2026-07-01', 'accrual', 'monthly'],
       ['2027-03-01', 'cash', 'monthly'],
       ['2027-04-01', 'accrual', 'quarterly'],
       ['2027-10-01', 'accrual', 'annual'],
-    ] as const) {
-      await setTaxSettings(trx, { companyId: f.companyId, effectiveFrom, gstBasis, basFrequency });
-    }
+    ]);
     const roles = await sql<{ role: string; code: string }>`
       SELECT b.role, a.code FROM app.account_role_binding b JOIN app.account a ON a.id = b.account_id
        WHERE b.company_id = ${f.companyId}::uuid`.execute(trx);

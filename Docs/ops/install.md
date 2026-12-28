@@ -349,6 +349,15 @@ After the Owner's first sign-in, setup refuses to reissue.
   rechecks late matches and raises any case missed this way the next night (DL-1806). With
   `docker compose … up -d --build` on one server, both are replaced together; check that the
   `worker` container is running the new image before people use new screens.
+- **Update refused because a company holds two GST bases (T-0499, DL-1837, DL-1839)**: LedgerForce supports
+  one GST basis (cash or accruals) per company. If a company's tax settings hold both, the update
+  step stops and setup prints how many companies and their ids (at most 20, then "and N more"). A
+  company whose single-supply contract was made on another basis than its settings is refused the
+  same way. No company data is changed by that step, but earlier steps of the same update stay
+  applied, so restore the database backup taken before the update (see `backup-restore.md`)
+  before you start the old version again. Do not record further BASs for those companies, and
+  contact support. If setup says tax settings are being changed, stop the old version (api and
+  worker) and run the update again.
 - **Hardening in the stack**: every service has `no-new-privileges`; app containers drop all Linux
   capabilities and run read-only as non-root users; images are pinned by digest.
 
