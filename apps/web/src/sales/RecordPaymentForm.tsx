@@ -280,7 +280,7 @@ export function RecordPaymentForm({
         onChange={(e) => setReference(e.target.value)}
       />
 
-      <fieldset>
+      <fieldset className="pay-items">
         <legend>What it pays</legend>
         {!partyId ? (
           <p className="admin-note">Choose the customer to see what they owe.</p>
@@ -299,20 +299,21 @@ export function RecordPaymentForm({
             const on = paying[i.id] !== undefined;
             return (
               <div key={i.id} className="pay-item">
-                <input
-                  id={`${ids}-pay-${i.id}`}
-                  type="checkbox"
-                  checked={on}
-                  onChange={(e) =>
-                    setPaying((p) =>
-                      e.target.checked
-                        ? { ...p, [i.id]: amountInput(i.open) }
-                        : Object.fromEntries(Object.entries(p).filter(([k]) => k !== i.id)),
-                    )
-                  }
-                />
-                <label htmlFor={`${ids}-pay-${i.id}`}>
-                  {itemLabel(i)}: still owing <Money value={i.open} />
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    onChange={(e) =>
+                      setPaying((p) =>
+                        e.target.checked
+                          ? { ...p, [i.id]: amountInput(i.open) }
+                          : Object.fromEntries(Object.entries(p).filter(([k]) => k !== i.id)),
+                      )
+                    }
+                  />
+                  <span>
+                    {itemLabel(i)}: still owing <Money value={i.open} />
+                  </span>
                 </label>
                 {on ? (
                   <>
@@ -361,17 +362,14 @@ export function RecordPaymentForm({
               </li>
             ))}
           </ul>
-          <div className="pay-item">
+          <label className="check">
             <input
-              id={`${ids}-different`}
               type="checkbox"
               checked={different}
               onChange={(e) => setDifferent(e.target.checked)}
             />
-            <label htmlFor={`${ids}-different`}>
-              This is a different payment: record it as well.
-            </label>
-          </div>
+            <span>This is a different payment: record it as well.</span>
+          </label>
           {matchInstead.isError ? refused(matchInstead.error) : null}
         </div>
       ) : null}

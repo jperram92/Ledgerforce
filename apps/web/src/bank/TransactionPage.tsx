@@ -7,6 +7,10 @@
  * line on the bank account's GL account, and posts it through the posting engine with the
  * manual-journal rules: control accounts refused, approval above the threshold, period checks.
  * The screen does no arithmetic: the amount is the line's own decimal string without its sign.
+ *
+ * T-0537 (RQ-0274 F5, DL-1856): the page sends no GST code, and says so; a money-in line for
+ * exactly what a customer owes is named as a probable customer payment (entered here the sale
+ * would be counted twice), and a person who also records receipts can record it as one here.
  */
 import { JournalTable, Money } from '@ledgerforce/ui';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
@@ -14,6 +18,9 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Empty, Failure, Loading, PageHead, useFailureRouting } from '../admin/common.tsx';
 import { useServices } from '../env.tsx';
+import { amountInput } from '../sales/cash-logic.ts';
+import { RecordPaymentForm, type PaymentDone } from '../sales/RecordPaymentForm.tsx';
+import { bankCustomerWarning, TRANSACTION_GST_NOTE } from '../sales/payment-logic.ts';
 import { typeGloss } from '../gl/gl-logic.ts';
 import {
   accountLabel,
@@ -48,7 +55,7 @@ export function TransactionPage({
   lineId?: string;
 }) {
   const ctx = useBankContext(accountId, statementId);
-  const { bank, gl } = useServices();
+  const { bank, gl, sales } = useServices();
   const queryClient = useQueryClient();
   const canReconcile = ctx.access.can('bank.reconcile');
   const account = ctx.account;
@@ -62,6 +69,22 @@ export function TransactionPage({
   const chart = useQuery({ queryKey: ['gl', 'chart'], queryFn: () => gl.chart(), enabled });
   useFailureRouting(lines.error ?? chart.error);
   const line = lines.data?.lines.find((l) => l.id === lineId);
+  const moneyIn = !!line && line.status === 'unmatched' && lineIsMoneyIn(line.amount);
+  const canSeeCustomers = ctx.access.can('ar.read');
+  const canRecordPayment = canReconcile && ctx.access.can('ar.receipt.record');
+  // Customers who owe exactly this amount (a probable payment), and, to record one, all who owe.
+  const owingExactly = useQuery({
+    queryKey: ['ar', 'open-items', ctx.companyId, 'amount', line?.amount ?? ''],
+    queryFn: () =>
+      sales.openItems(ctx.companyId, { amount: amountInput(counterAmount(line?.amount ?? '0')) }),
+    enabled: enabled && moneyIn && canSeeCustomers,
+  });
+  const owing = useQuery({
+    queryKey: ['ar', 'open-items', ctx.companyId, 'all'],
+    queryFn: () => sales.openItems(ctx.companyId),
+    enabled: enabled && moneyIn && canRecordPayment,
+  });
+  const [paid, setPaid] = useState<PaymentDone | null>(null);
   const suggestion = line?.suggestions.find((s) => s.kind === 'rule' && s.account_id);
   const [accountChoice, setAccountChoice] = useState<string | null>(null);
   const [amount, setAmount] = useState<string | null>(null);
@@ -177,71 +200,109 @@ export function TransactionPage({
         </dl>
       </Region>
 
-      <Region heading="The other side">
-        {done ? (
-          <p className="done" role="status">
-            Posted as {done.entry_no}. The line is matched to it.
+      {paid ? (
+        <p className="done" role="status">
+          Recorded as a customer payment. The line is matched to it.
+        </p>
+      ) : moneyIn && canRecordPayment && (owing.data?.items.length ?? 0) > 0 ? (
+        <Region heading="A customer payment?">
+          <p>
+            If a customer paid this, record it as their payment: it pays their invoices, and the
+            line is matched to it.
           </p>
-        ) : line.status !== 'unmatched' ? (
-          <p className="admin-note">
-            This line is already matched to {line.match?.entry_no ?? 'a posted entry'}. Unmatch it
-            first to record it differently.
-          </p>
-        ) : (
-          <form className="admin-form" onSubmit={submit}>
-            {suggestion ? (
-              <p className="admin-note">
-                The rule {suggestion.rule_name ?? ''} suggests {suggestion.account_code}{' '}
-                {suggestion.account_name}. Keep it to accept the suggestion.
+          <RecordPaymentForm
+            companyId={ctx.companyId}
+            customers={[
+              ...new Map(
+                (owing.data?.items ?? []).map((i) => [i.party_id, i.party_name] as const),
+              ).entries(),
+            ].map(([id, name]) => ({ id, name }))}
+            line={{
+              id: line.id,
+              date: line.posted_on,
+              amount: amountInput(counterAmount(line.amount)),
+              accountLabel: accountLabel(account),
+            }}
+            onDone={setPaid}
+          />
+        </Region>
+      ) : null}
+
+      {paid ? null : (
+        <Region heading="The other side">
+          {done ? (
+            <p className="done" role="status">
+              Posted as {done.entry_no}. The line is matched to it.
+            </p>
+          ) : line.status !== 'unmatched' ? (
+            <p className="admin-note">
+              This line is already matched to {line.match?.entry_no ?? 'a posted entry'}. Unmatch it
+              first to record it differently.
+            </p>
+          ) : (
+            <form className="admin-form" onSubmit={submit}>
+              {bankCustomerWarning(owingExactly.data?.items ?? []) ? (
+                <p className="bas-warning" role="note">
+                  {bankCustomerWarning(owingExactly.data?.items ?? [])}
+                </p>
+              ) : null}
+              <p className="admin-note">{TRANSACTION_GST_NOTE}</p>
+              {suggestion ? (
+                <p className="admin-note">
+                  The rule {suggestion.rule_name ?? ''} suggests {suggestion.account_code}{' '}
+                  {suggestion.account_name}. Keep it to accept the suggestion.
+                </p>
+              ) : null}
+              <label htmlFor="txn-account">Account</label>
+              <select
+                id="txn-account"
+                required
+                value={chosen}
+                onChange={(e) => setAccountChoice(e.target.value)}
+              >
+                <option value="">Choose an account</option>
+                {choices.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.code} {a.name}
+                  </option>
+                ))}
+              </select>
+              <label htmlFor="txn-amount">Amount</label>
+              <input
+                id="txn-amount"
+                inputMode="decimal"
+                required
+                value={amountText}
+                aria-describedby="txn-amount-hint"
+                onChange={(e) => setAmount(e.target.value)}
+              />
+              <p className="admin-note" id="txn-amount-hint">
+                The whole bank line goes to this account. The journal must balance, so the API
+                refuses any other amount.
               </p>
-            ) : null}
-            <label htmlFor="txn-account">Account</label>
-            <select
-              id="txn-account"
-              required
-              value={chosen}
-              onChange={(e) => setAccountChoice(e.target.value)}
-            >
-              <option value="">Choose an account</option>
-              {choices.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.code} {a.name}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="txn-amount">Amount</label>
-            <input
-              id="txn-amount"
-              inputMode="decimal"
-              required
-              value={amountText}
-              aria-describedby="txn-amount-hint"
-              onChange={(e) => setAmount(e.target.value)}
-            />
-            <p className="admin-note" id="txn-amount-hint">
-              The whole bank line goes to this account. The journal must balance, so the API refuses
-              any other amount.
-            </p>
-            <label htmlFor="txn-memo">Memo (optional)</label>
-            <input id="txn-memo" value={memo} onChange={(e) => setMemo(e.target.value)} />
-            <JournalPreview request={requestText} settled={settledText} preview={preview} />
-            <button
-              type="submit"
-              className="primary"
-              disabled={post.isPending || !previewCurrent}
-              aria-describedby="txn-post-hint"
-            >
-              Post transaction
-            </button>
-            <p className="admin-note" id="txn-post-hint">
-              {previewCurrent
-                ? 'Posting records exactly the journal shown above.'
-                : 'You can post once the journal above is built.'}
-            </p>
-            {post.isError ? <BankRefusal error={post.error} what="post this transaction" /> : null}
-          </form>
-        )}
-      </Region>
+              <label htmlFor="txn-memo">Memo (optional)</label>
+              <input id="txn-memo" value={memo} onChange={(e) => setMemo(e.target.value)} />
+              <JournalPreview request={requestText} settled={settledText} preview={preview} />
+              <button
+                type="submit"
+                className="primary"
+                disabled={post.isPending || !previewCurrent}
+                aria-describedby="txn-post-hint"
+              >
+                Post transaction
+              </button>
+              <p className="admin-note" id="txn-post-hint">
+                {previewCurrent
+                  ? 'Posting records exactly the journal shown above.'
+                  : 'You can post once the journal above is built.'}
+              </p>
+              {post.isError ? (
+                <BankRefusal error={post.error} what="post this transaction" />
+              ) : null}
+            </form>
+          )}
+        </Region>
+      )}
     </>
   );
 }

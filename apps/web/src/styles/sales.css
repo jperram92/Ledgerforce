@@ -72,3 +72,12 @@
     margin-bottom: var(--s2);
   }
 }
+
+/* T-0537: the customer payment form's open items, one per row with its amount under it. */
+.admin-form fieldset.pay-items {
+  grid-template-columns: 1fr;
+}
+.pay-item {
+  display: grid;
+  gap: var(--s1);
+}

@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0537",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-592",
+      "file": ".agent/evidence/T-0537/20261229-050043-SS-PLAT-592-receipts-record-payment-old-invoice-1440.png",
+      "test": "web/customer-payment-real-api.spec.ts \u203a SS-PLAT-589 SS-PLAT-592 a customer payment on the Receipts page pays an invoice from the old system; the unallocated part is explained @ 1440 and 390 [T-0537 AC-1, T-0124 AC-1]",
+      "commit": "d1c120c40136-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T05:00:43.492Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-589",
+      "file": ".agent/evidence/T-0537/20261229-050044-SS-PLAT-589-receipts-payment-recorded-unallocated-1440.png",
+      "test": "web/customer-payment-real-api.spec.ts \u203a SS-PLAT-589 SS-PLAT-592 a customer payment on the Receipts page pays an invoice from the old system; the unallocated part is explained @ 1440 and 390 [T-0537 AC-1, T-0124 AC-1]",
+      "commit": "d1c120c40136-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T05:00:44.396Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-592",
+      "file": ".agent/evidence/T-0537/20261229-050045-SS-PLAT-592-receipts-record-payment-old-invoice-390.png",
+      "test": "web/customer-payment-real-api.spec.ts \u203a SS-PLAT-589 SS-PLAT-592 a customer payment on the Receipts page pays an invoice from the old system; the unallocated part is explained @ 1440 and 390 [T-0537 AC-1, T-0124 AC-1]",
+      "commit": "d1c120c40136-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T05:00:45.822Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-591",
+      "file": ".agent/evidence/T-0537/20261229-050047-SS-PLAT-591-receipts-same-payment-1440.png",
+      "test": "web/customer-payment-real-api.spec.ts \u203a SS-PLAT-591 the same customer and amount within 7 days asks \"Is this the same payment?\" @ 1440 and 390 [T-0537]",
+      "commit": "d1c120c40136-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T05:00:47.529Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-591",
+      "file": ".agent/evidence/T-0537/20261229-050048-SS-PLAT-591-receipts-same-payment-390.png",
+      "test": "web/customer-payment-real-api.spec.ts \u203a SS-PLAT-591 the same customer and amount within 7 days asks \"Is this the same payment?\" @ 1440 and 390 [T-0537]",
+      "commit": "d1c120c40136-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T05:00:48.901Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-590",
+      "file": ".agent/evidence/T-0537/20261229-050050-SS-PLAT-590-bank-line-customer-payment-390.png",
+      "test": "web/customer-payment-real-api.spec.ts \u203a SS-PLAT-590 a money-in bank line: the double-count warning, the GST note, and the payment recorded from the line @ 1440 and 390 [T-0537 AC-2, AC-3]",
+      "commit": "d1c120c40136-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T05:00:50.564Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-590",
+      "file": ".agent/evidence/T-0537/20261229-050052-SS-PLAT-590-bank-line-customer-payment-1440.png",
+      "test": "web/customer-payment-real-api.spec.ts \u203a SS-PLAT-590 a money-in bank line: the double-count warning, the GST note, and the payment recorded from the line @ 1440 and 390 [T-0537 AC-2, AC-3]",
+      "commit": "d1c120c40136-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T05:00:52.157Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-590",
+      "file": ".agent/evidence/T-0537/20261229-050052-SS-PLAT-590-bank-line-payment-matched-1440.png",
+      "test": "web/customer-payment-real-api.spec.ts \u203a SS-PLAT-590 a money-in bank line: the double-count warning, the GST note, and the payment recorded from the line @ 1440 and 390 [T-0537 AC-2, AC-3]",
+      "commit": "d1c120c40136-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T05:00:52.972Z",
+      "result": "passed"
+    }
+  ]
+}
