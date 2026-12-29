@@ -37,9 +37,9 @@ keep the row and add the date and commit to its Source column.
 | [T-0531](../../.agent/backlog/T-0531.md) | Suppliers get their remittance advice by email; built, but the worker never sends it | UC-06; T-0530, DL-1848 |
 | [T-0532](../../.agent/backlog/T-0532.md) | CSV bank statements: choose the columns (today every CSV is refused); rules that suggest a match | UC-08; T-0530, DL-1848 |
 | [T-0540](../../.agent/backlog/T-0540.md) | The BAS page lists customer payments not matched to an invoice; today their GST can be late or missing without a warning | Accounting check of T-0534 AC-1; DL-1851 |
-| [T-0124](../../.agent/backlog/T-0124.md) | Customer payments, refunds and payment batches settle opening invoices and bills: a business that moves over with unpaid invoices cannot record their payment today | T-0528 accounting review (Q2), 2026-12-28 |
+| [T-0124](../../.agent/backlog/T-0124.md) | Customer payments, refunds and payment batches settle opening invoices and bills: a business that moves over with unpaid invoices cannot record their payment today | T-0528 accounting review (Q2), 2026-12-28; customer side (AC-1) built with T-0537 (DL-1860, DL-1861), payment batch side (AC-2) by builder C; reviews pending |
 | [T-0125](../../.agent/backlog/T-0125.md) | Cash-basis BAS: the GST on opening invoices and bills when they are paid; today it reaches no BAS and nothing says so | T-0528 accounting review (Q2), 2026-12-28 |
-| [T-0537](../../.agent/backlog/T-0537.md) | Record a customer payment in the app; the API can, no page does | UC-03; DL-1851 |
+| [T-0537](../../.agent/backlog/T-0537.md) | Record a customer payment in the app; the API can, no page does | UC-03; DL-1851; built on `feat/T-0537-record-customer-payment` (RQ-0274, DL-1856, DL-1857), browser test at 1440 and 390; accounting review, verify and cross-provider review pending |
 | [T-0538](../../.agent/backlog/T-0538.md) | Pay suppliers from start to finish: bank details, create and confirm a batch have no page | UC-06; DL-1851 |
 
 ## Checks and actions that are not cards
@@ -75,6 +75,9 @@ keep the row and add the date and commit to its Source column.
 | No page to reopen a locked period, pause reminders for a customer, change system accounts or make API tokens (card [T-0539](../../.agent/backlog/T-0539.md)) | Lock a period only when its BAS is lodged; an operator can use the API | T-0530, DL-1851 |
 | Every customer gets invoices by email; a preference for post is stored but not used (card [T-0541](../../.agent/backlog/T-0541.md)) | Print the PDF from the invoice page and post it as well | T-0508 security re-review 4 |
 | A supplier paid without a bill is not checked for a bill entered later | Enter the bill before recording its payment; if the payment was entered from the bank statement, do not enter the bill as well | Accounting check of T-0534 AC-1 |
+| A payment cannot be recorded into undeposited funds: no page banks undeposited receipts yet (card [T-0539](../../.agent/backlog/T-0539.md)) | Record each payment into the bank account it arrived in | T-0537, RQ-0274, DL-1856 |
+| One bank deposit that pays for several customers cannot be recorded or matched as one | Record each customer's payment on the Receipts page; the deposit line stays unmatched in the reconciliation | T-0537, DL-1856 |
+| Only the Owner can record a customer payment from a bank statement line (it needs bank reconciliation and receipt recording together) | Others record the payment on the Receipts page and match it on the statement page | T-0537, DL-1857 |
 
 ## Queries to run at release
 

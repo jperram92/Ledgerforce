@@ -100,3 +100,12 @@ API receipt; the route from a statement line must pass the outbox too.
    exactly that amount are named with the double-counting warning and a link to record the payment.
 7. One deposit paying for several customers: said on the page; a known limit.
 8. A test that the receipt from a statement line raises `ledger.entry.posted` (link check).
+
+## Amendment (2026-12-29, DL-1856) — conclusion 6 as built
+
+The transaction route posts the bank line against **one gross counter line**. A GST code on that line
+would need the GST worked out and posted on its own line, which the page cannot do (no accounting in the
+browser) and the route does not do. So the page carries the note only (AC-3's second option), and the
+double-counting warning is shown on any money-in line for which a customer owes exactly that amount,
+with the payment form on the same page for people who hold both permissions. A tax code with a
+server-side GST split remains possible later as a new posting shape with its own golden posting.

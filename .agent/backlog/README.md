@@ -183,7 +183,7 @@ graph LR
 | [T-0165](T-0165.md) | Documents - invoice HTML/PDF shows the company's branding and accepted payment methods | MVP | verifying | T-0158, T-0041 | UC-01 | 0 |
 | [T-0180](T-0180.md) | AR/Documents - print the company's chosen remittance bank account on invoices (ADR-0079) | MVP | verifying | T-0165 | UC-01 | 1 |
 | [T-0183](T-0183.md) | Setup/Web - wizard step 8 asks for a remittance account; screen to request and approve it (T-0180 AC-3) | MVP | verifying | T-0180, T-0176 | UC-01, UC-SETUP | 0 |
-| [T-0124](T-0124.md) | Receipts, refunds and payment batches settle opening AR/AP items | MVP | todo | T-0080, T-0046, T-0054, T-0057 | UC-03, UC-06 | 0 |
+| [T-0124](T-0124.md) | Receipts, refunds and payment batches settle opening AR/AP items | MVP | in_progress | T-0080, T-0046, T-0054, T-0057 | UC-03, UC-06 | 0 |
 | [T-0125](T-0125.md) | Cash-basis BAS: GST on opening AR/AP items when they are paid | MVP | todo | T-0080, T-0035, T-0124 | — | 0 |
 | [T-0126](T-0126.md) | Opening balances: foreign-currency open items and Xero import | MVP | verifying | T-0080 | — | 0 |
 | [T-0106](T-0106.md) | Timeline design system: component fixes and @ledgerforce/ui package | MVP | review | T-0009 | UC-10, UC-12 | 1 |
@@ -483,7 +483,7 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0533](T-0533.md) | Write off a bad debt, send a customer statement, reuse the coding of earlier bills | MVP | todo | — | UC-04 | 0 |
 | [T-0534](T-0534.md) | Deposits and prepayments: money taken before the invoice, and single-supply contracts | MVP | todo | — | UC-01 | 0 |
 | [T-0535](T-0535.md) | Supplier credit notes | MVP | todo | — | UC-05 | 0 |
-| [T-0537](T-0537.md) | Record a customer payment in the app | MVP | todo | — | UC-03 | 0 |
+| [T-0537](T-0537.md) | Record a customer payment in the app | MVP | verifying | — | UC-03 | 0 |
 | [T-0538](T-0538.md) | Pay suppliers from start to finish in the app | MVP | todo | T-0531 | UC-06 | 0 |
 | [T-0539](T-0539.md) | Actions without a page: reopen a locked period, pause reminders, system accounts, own API tokens | MVP | todo | — | UC-10 | 0 |
 | [T-0540](T-0540.md) | The BAS page lists customer payments not matched to an invoice | MVP | todo | T-0537 | UC-11 | 0 |

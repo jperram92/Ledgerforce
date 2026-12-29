@@ -246,6 +246,8 @@ function transactionInput(
   };
 }
 
+const RECEIPT_METHODS = ['eft', 'cheque', 'cash', 'card'] as const;
+
 @Controller('bank-rec')
 export class BankRecController {
   constructor(
@@ -544,8 +546,9 @@ export class BankRecController {
       receiptId = uuid(existing, 'receipt_id');
     } else {
       const facts = await lineReceiptFacts(trx, lineId).catch(refusal);
-      const method = b['method'] ?? 'eft';
-      if (method !== 'eft' && method !== 'cheque' && method !== 'cash' && method !== 'card')
+      const given: unknown = b['method'] ?? 'eft';
+      const method =
+        RECEIPT_METHODS.find((m) => m === given) ??
         bad('method must be one of eft, cheque, cash, card');
       const reference = optStr(b['reference'], 'reference', 100);
       const allocations = Array.isArray(b['allocations']) ? (b['allocations'] as unknown[]) : [];

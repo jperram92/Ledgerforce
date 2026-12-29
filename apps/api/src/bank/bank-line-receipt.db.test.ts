@@ -240,6 +240,16 @@ describe('SS-PLAT-590 a customer payment recorded from a bank statement line [T-
       null,
     );
     expect(nokey.status).toBe(400);
+    const method = await call(
+      `/bank-rec/lines/${line('Interest')}/receipt`,
+      'owner',
+      { company_id: f.companyId, party_id: acme, method: 'barter' },
+      'lr-5',
+    );
+    expect(method.status).toBe(400);
+    expect(await method.json()).toMatchObject({
+      message: expect.stringContaining('method must be one of eft, cheque, cash, card'),
+    });
   });
 });
 
