@@ -1,0 +1,20 @@
+# T-0464 re-review 3: mutations for merge checks 2, 3, 6 (each a one-line change to waitingForNotesOf, restored after)
+## mutation: check 2: the BAS's own effective record is not asked (its claim ignored)
+     × check 2: an entered BAS that claims an earlier decrease with no note does not also list it as waiting 2371ms
+      Tests  1 failed | 7 skipped (8)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ { …(18) } ] to deeply equal []
+## mutation: check 3: the claimed-now lateral reads the snapshot tables stored at lodgement (as before the merge)
+     × check 3: an earlier BAS later entered as claiming the decrease: not listed on a BAS still to be lodged; shown as claimed now on a lodged one 1767ms
+      Tests  1 failed | 7 skipped (8)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected null to deeply equal { Object (from, to) }
+## check 6, first attempt (green: July's own claim also kept it off the list):
+## mutation: check 6: claims by other records do not remove a decrease from the list
+      Tests  1 passed | 7 skipped (8)
+## check 6 after adding the case with July not recorded:
+## mutation: check 6: claims by other records do not remove a decrease from the list
+     × check 6: a decrease claimed twice, or paid back on a later BAS, is not listed 2492ms
+      Tests  1 failed | 7 skipped (8)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ { …(18) } ] to deeply equal []

@@ -1,0 +1,98 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+ ❯ |web| apps/web/src/reports/logic.test.ts (23 tests | 5 failed) 36ms
+     × SS-PLAT-551 review M1: a partly recorded period names its uncovered days and says which part is recorded 12ms
+     × SS-PLAT-551 review m1: a period cut at a settings change gets the default period’s note 2ms
+     × SS-PLAT-551 review m3: with nothing recorded before it, the text says what to do with a BAS lodged before LedgerForce 2ms
+     × SS-PLAT-551 accounting review 2 n1: with part of the period recorded, the text never offers to record a BAS lodged before LedgerForce for the uncovered days 3ms
+     × SS-PLAT-551 accounting review 2 n4: a part recorded and a settings cut together say which BAS period is part of a quarter 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |web| apps/web/src/reports/logic.test.ts > SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503] > SS-PLAT-551 review M1: a partly recorded period names its uncovered days and says which part is recorded
+AssertionError: expected { …(3) } to deeply equal { …(3) }
+
+- Expected
++ Received
+
+@@ -2,7 +2,7 @@
+    "link": "Open 1 Dec 2025 to 31 Dec 2025",
+    "search": {
+      "from": "2025-12-01",
+      "to": "2025-12-31",
+    },
+-   "text": "The oldest days not recorded as lodged in LedgerForce are 1 Dec 2025 to 31 Dec 2025, in the BAS period 1 Oct 2025 to 31 Dec 2025: 1 Oct 2025 to 30 Nov 2025 of it is already recorded. Check which dates the BAS you lodged covered. If it covered the whole period, LedgerForce cannot change the recorded dates yet; do not record a BAS you did not lodge. These days may have been lodged with the ATO without being recorded here.",
++   "text": "The oldest days not recorded as lodged in LedgerForce are 1 Dec 2025 to 31 Dec 2025, in the BAS period 1 Oct 2025 to 31 Dec 2025: 1 Oct 2025 to 30 Nov 2025 of it is already recorded. Check which dates the BAS you lodged covered: if it covered the whole period, the recorded dates may be the mistake. These days may have been lodged with the ATO without being recorded here.",
+  }
+
+ ❯ apps/web/src/reports/logic.test.ts:253:71
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |web| apps/web/src/reports/logic.test.ts > SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503] > SS-PLAT-551 review m1: a period cut at a settings change gets the default period’s note
+AssertionError: expected 'The oldest BAS period not recorded as…' to be 'The oldest BAS period not recorded as…' // Object.is equality
+
+Expected: "The oldest BAS period not recorded as lodged in LedgerForce is 1 Oct 2025 to 31 Oct 2025. It may have been lodged with the ATO without being recorded here. This BAS period is part of a quarter, because the BAS settings change on 1 Nov 2025. Check that the ATO gave you a BAS for these dates."
+Received: "The oldest BAS period not recorded as lodged in LedgerForce is 1 Oct 2025 to 31 Oct 2025. It may have been lodged with the ATO without being recorded here. It is part of a quarter, because the BAS settings change on 1 Nov 2025. Check that the ATO gave you a BAS for these dates."
+
+ ❯ apps/web/src/reports/logic.test.ts:281:76
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |web| apps/web/src/reports/logic.test.ts > SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503] > SS-PLAT-551 review m3: with nothing recorded before it, the text says what to do with a BAS lodged before LedgerForce
+AssertionError: expected 'The oldest BAS period not recorded as…' to be 'The oldest BAS period not recorded as…' // Object.is equality
+
+Expected: "The oldest BAS period not recorded as lodged in LedgerForce is 1 Oct 2025 to 31 Dec 2025. It may have been lodged with the ATO without being recorded here. If you lodged it before you started using LedgerForce, open it, record that lodgement here and then use “Record what was lodged” to enter the BAS as you lodged it, so this link moves on to the next days not recorded."
+Received: "The oldest BAS period not recorded as lodged in LedgerForce is 1 Oct 2025 to 31 Dec 2025. It may have been lodged with the ATO without being recorded here. If you lodged it before you started using LedgerForce, open it and record that lodgement here, so this link moves on to the next days not recorded."
+
+ ❯ apps/web/src/reports/logic.test.ts:301:7
+    299|       basOldestUnrecorded({ ...oldest, period: { ...whole, recorded_be…
+    300|         ?.text,
+    301|     ).toBe(
+       |       ^
+    302|       `The oldest BAS period not recorded as lodged in LedgerForce is …
+    303|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |web| apps/web/src/reports/logic.test.ts > SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503] > SS-PLAT-551 accounting review 2 n1: with part of the period recorded, the text never offers to record a BAS lodged before LedgerForce for the uncovered days
+AssertionError: expected 'The oldest days not recorded as lodge…' not to contain 'before you started'
+
+Expected: "before you started"
+Received: "The oldest days not recorded as lodged in LedgerForce are 1 Oct 2025 to 31 Oct 2025, in the BAS period 1 Oct 2025 to 31 Dec 2025: 1 Nov 2025 to 30 Nov 2025 of it is already recorded. Check which dates the BAS you lodged covered: if it covered the whole period, the recorded dates may be the mistake. These days may have been lodged with the ATO without being recorded here. If you lodged it before you started using LedgerForce, open it and record that lodgement here, so this link moves on to the next days not recorded."
+
+ ❯ apps/web/src/reports/logic.test.ts:317:22
+    315|     const text = basOldestUnrecorded({ ...oldest, period: middle }, sh…
+    316|     expect(text).toContain('1 Nov 2025 to 30 Nov 2025 of it is already…
+    317|     expect(text).not.toContain('before you started');
+       |                      ^
+    318|     expect(text).not.toContain('Record what was lodged');
+    319|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |web| apps/web/src/reports/logic.test.ts > SS-PLAT-551 the oldest BAS period not recorded as lodged in LedgerForce [T-0503] > SS-PLAT-551 accounting review 2 n4: a part recorded and a settings cut together say which BAS period is part of a quarter
+AssertionError: expected 'The oldest days not recorded as lodge…' to contain 'These days may have been lodged with …'
+
+Expected: "These days may have been lodged with the ATO without being recorded here. This BAS period is part of a quarter, because the BAS settings change on 1 Nov 2025."
+Received: "The oldest days not recorded as lodged in LedgerForce are 1 Oct 2025 to 15 Oct 2025, in the BAS period 1 Oct 2025 to 31 Oct 2025: 16 Oct 2025 to 31 Oct 2025 of it is already recorded. Check which dates the BAS you lodged covered: if it covered the whole period, the recorded dates may be the mistake. These days may have been lodged with the ATO without being recorded here. It is part of a quarter, because the BAS settings change on 1 Nov 2025. Check that the ATO gave you a BAS for these dates."
+
+ ❯ apps/web/src/reports/logic.test.ts:332:18
+    330|     };
+    331|     const text = basOldestUnrecorded({ ...oldest, period: both }, show…
+    332|     expect(text).toContain(
+       |                  ^
+    333|       'These days may have been lodged with the ATO without being reco…
+    334|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 18 passed (23)
+   Start at  21:34:10
+   Duration  2.99s (transform 223ms, setup 198ms, import 292ms, tests 36ms, environment 2.21s)
+

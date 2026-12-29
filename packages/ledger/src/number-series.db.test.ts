@@ -85,6 +85,23 @@ describe('SS-PLAT-131: defineNumberSeries (ledger)', () => {
     }
   });
 
+  it('T-0516 accounting review 1 m6: a prefix another series of the company uses is refused', async () => {
+    // The invoice series uses TI/ (the test before).
+    const define = (on: LedgerFixture, code: string, prefix: string, padWidth = 3) =>
+      on.inTenant((trx) =>
+        defineNumberSeries(trx, { companyId: on.companyId, code, prefix, padWidth }),
+      );
+    await expect(define(f, 'ar_credit_note_document', 'TI/')).rejects.toMatchObject({
+      code: 'PREFIX_IN_USE',
+      message:
+        'the prefix TI/ is already used by another number series of this company: choose another, so no two documents get the same number',
+    });
+    // Another prefix is fine; the series keeps its own prefix; another company may use it.
+    expect((await define(f, 'ar_credit_note_document', 'CN-')).changed).toBe(true);
+    expect((await define(f, CODE, 'TI/')).changed).toBe(false);
+    expect((await define(other, 'ar_credit_note_document', 'TI/')).changed).toBe(true);
+  });
+
   it("SS-PLAT-131 another tenant's company is unknown [T-0186]", async () => {
     const e = await other
       .inTenant((trx) =>

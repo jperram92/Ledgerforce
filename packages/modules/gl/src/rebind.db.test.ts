@@ -23,7 +23,7 @@ import {
   withTenant,
   type Database,
 } from '@ledgerforce/db';
-import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
+import { allowCompanies, createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
 import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadChartTemplate } from './chart.ts';
@@ -58,8 +58,11 @@ const rebind = (role: string, accountId: string) =>
 beforeAll(async () => {
   tdb = await createTestDatabase({ migrate: true });
   db = createDb(tdb.url('lf_app'), 3);
+  await inTenant((trx) =>
+    trx.insertInto('app.tenant').values({ id: T, name: 'Rebind Pty Ltd' }).execute(),
+  );
+  await allowCompanies(tdb.admin, T); // two companies in one tenant (ADR-0150)
   await inTenant(async (trx) => {
-    await trx.insertInto('app.tenant').values({ id: T, name: 'Rebind Pty Ltd' }).execute();
     for (const name of ['Rebind Pty Ltd', 'Sister Pty Ltd']) {
       const c = await trx
         .insertInto('app.company')

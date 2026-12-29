@@ -510,6 +510,50 @@ describe('SS-PLAT-267 a token for another host never leaves [T-0314]', () => {
   });
 });
 
+describe('T-0518 security review 1 L1: a token from another org never leaves [T-0518, DL-1855]', () => {
+  it('a token answer for another org is refused before any request, nothing is stored, and a Sync issue says what happened and what to do', async () => {
+    // Learn the org first: an earlier delivery recorded the org this fake answers for.
+    await f.inTenant((trx) => invalidateAccessToken(trx, connectionId));
+    const known = await f.admin.query<{ org_id: string | null }>(
+      'SELECT org_id FROM app.salesforce_connection WHERE id = $1',
+      [connectionId],
+    );
+    const recorded = known.rows[0]?.org_id ?? null;
+    expect(recorded).toBe(tokens.orgId);
+    const other = '00DTEST00000009ZZZ';
+    tokens.orgId = other;
+    try {
+      const inv = await invoiceEvent();
+      const before = rest.requests.length;
+      const r = await outboxPass(inv.eventId);
+      expect(r.status).toBe('deadletter');
+      expect(rest.requests.length).toBe(before);
+      expect(requestsFor(inv)).toHaveLength(0);
+      const issue = await deadLetterPass(inv.eventId);
+      expect(issue).toMatchObject({
+        eventId: inv.eventId,
+        connector: 'salesforce',
+        status: 'open',
+        attempts: 1,
+        errorName: 'SalesforceOrgMismatch',
+        retryable: false,
+      });
+      expect(issue.errorMessage).toContain(other);
+      expect(issue.errorMessage).toContain(recorded ?? '');
+      expect(issue.errorMessage).toContain('refreshed sandbox');
+      expect(issue.errorMessage).toContain('Nothing was stored or sent');
+      const row = await f.admin.query<{ org_id: string | null; cached: boolean }>(
+        `SELECT org_id, access_token_ct IS NOT NULL AS cached
+           FROM app.salesforce_connection WHERE id = $1`,
+        [connectionId],
+      );
+      expect(row.rows[0]).toEqual({ org_id: recorded, cached: false });
+    } finally {
+      tokens.orgId = recorded;
+    }
+  });
+});
+
 describe('SS-PLAT-92 API budget share as data', () => {
   it('SS-PLAT-92: the write-back throttles at the connection share of the daily API allocation', async () => {
     // The share is data on the connection: 25 % unless configured.

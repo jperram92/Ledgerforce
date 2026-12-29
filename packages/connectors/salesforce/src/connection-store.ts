@@ -24,7 +24,12 @@ import {
   trustedInstanceOrigin,
   type TrustedInstanceOrigin,
 } from './instance-host.ts';
-import { exchangeJwtAssertion, SalesforceAuthError, type HttpPost } from './token-client.ts';
+import {
+  exchangeJwtAssertion,
+  orgOfGrant,
+  SalesforceAuthError,
+  type HttpPost,
+} from './token-client.ts';
 
 /** Re-sign after this long even without a 401: Salesforce's shortest session timeout (DL-0106). */
 export const DEFAULT_TOKEN_MAX_AGE_SECONDS = 15 * 60;
@@ -68,7 +73,8 @@ export interface SalesforceConnectionView {
 }
 
 type Field = 'private_key' | 'access_token';
-const aadFor = (tenantId: string, companyId: string, id: string, field: Field) =>
+/** The AAD of a sealed connection field (also used by connection-setup.ts, T-0518). */
+export const aadFor = (tenantId: string, companyId: string, id: string, field: Field) =>
   `lf-field-v1|${tenantId}|${companyId}|app.salesforce_connection|${id}|${field}`;
 
 /** Save a JWT bearer connection; an existing active one for the company becomes superseded. */
@@ -311,6 +317,9 @@ export async function getAccessToken(
     now,
   });
   const grant = await exchangeJwtAssertion(opts.http, r.login_url, assertion);
+  // The org rule of every exchange (security review 1 L1, DL-1855): another org, or none, is
+  // refused before anything is stored; an unrecorded org is learnt here (L5).
+  const orgId = orgOfGrant(r.org_id, grant);
   const sealed = await sealField(
     kms,
     grant.accessToken,
@@ -327,6 +336,7 @@ export async function getAccessToken(
       access_token_kek_id: sealed.keyId,
       access_token_enc_version: sealed.version,
       access_token_obtained_at: now,
+      ...(r.org_id === null ? { org_id: orgId } : {}),
     })
     .where('id', '=', r.id)
     .execute();

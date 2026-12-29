@@ -19,7 +19,7 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { closeBasRecordingFence, createDb, withTenant, type Database } from '@ledgerforce/db';
-import { createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
+import { allowCompanies, createTestDatabase, type TestDatabase } from '@ledgerforce/db/testing';
 import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApi, type Api } from '../app.ts';
@@ -35,6 +35,7 @@ const companies: string[] = [];
 beforeAll(async () => {
   tdb = await createTestDatabase({ migrate: true });
   await tdb.admin.query('INSERT INTO app.tenant (id, name) VALUES ($1, $2)', [T, 'Fence Pty Ltd']);
+  await allowCompanies(tdb.admin, T); // two companies in one tenant (ADR-0150)
   await tdb.admin.query(
     `INSERT INTO app.app_user (id, tenant_id, email, display_name, status) VALUES ($1, $2, $3, $4, 'active')`,
     [OWNER, T, 'owner@fence.test', 'owner'],

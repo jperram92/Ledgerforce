@@ -209,6 +209,10 @@ async function fakeApi(page: Page, who: Who, notices = seed()): Promise<Fake> {
   page.on('pageerror', (e) => f.errors.push(String(e)));
   const send = (route: Route, status: number, body: unknown) =>
     route.fulfill({ status, json: body });
+  // T-0516 (ADR-0150): the shell asks GET /companies on every page; the tenant has its company.
+  await page.route(`${origin}/companies`, (route) =>
+    send(route, 200, [{ id: 'c-harbour', name: 'Harbour Co', base_currency: 'AUD' }]),
+  );
   await page.route(
     (url) => url.origin === origin && /^\/(auth|users|security-notices)(\/|$)/.test(url.pathname),
     async (route) => {

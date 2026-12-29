@@ -58,8 +58,18 @@ export function toPeriodError(error: unknown): PeriodLockedError | undefined {
   if (error instanceof PeriodLockedError) return error;
   const e = error as { code?: string; constraint?: string; message?: string } | null;
   const code = e?.code === '23514' && e.constraint ? DB_CONSTRAINTS[e.constraint] : undefined;
-  return code ? new PeriodLockedError(code, e?.message ?? code, { cause: error }) : undefined;
+  if (!code) return undefined;
+  // The trigger's NO_PERIOD message names the company's internal id: say it plainly, with what to
+  // do (T-0516 accounting review 1 m4). The database message stays in `cause`.
+  const day =
+    code === 'NO_PERIOD' ? /covers (\d{4}-\d{2}-\d{2})/.exec(e?.message ?? '')?.[1] : undefined;
+  const message = day ? noPeriodMessage(day) : (e?.message ?? code);
+  return new PeriodLockedError(code, message, { cause: error });
 }
+
+/** The plain NO_PERIOD message (T-0516 accounting review 1 m4). */
+const noPeriodMessage = (day: string) =>
+  `NO_PERIOD: no financial year of this company covers ${day}. Add the financial year in Company settings.`;
 
 export interface PeriodRow {
   id: string;
@@ -234,11 +244,9 @@ export async function resolvePostingDate(
   const settings = await getPeriodSettings(trx);
   const period = await findPeriod(trx, input.companyId, input.entryDate);
   if (!period) {
-    throw new PeriodLockedError(
-      'NO_PERIOD',
-      `NO_PERIOD: no fiscal period of company ${input.companyId} covers ${input.entryDate}`,
-      { entryDate: input.entryDate },
-    );
+    throw new PeriodLockedError('NO_PERIOD', noPeriodMessage(input.entryDate), {
+      entryDate: input.entryDate,
+    });
   }
   const decision = periodDecision(period.status, input.sourceType, settings);
   if (decision === 'allow') {

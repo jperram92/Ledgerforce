@@ -1,24 +1,24 @@
-# Handover: round 36, main at PR #22 (2026-12-28 01:45 UTC)
+# Handover: round 36, main at PR #23 (2026-12-29 04:45 UTC)
 
 ## Codex continuation prompt
 > Resume from the repository, not the chat. Read AGENTS.md, run `bash scripts/agent/resume.sh`, then read this file, `Docs/process/release-conditions.md` and DL-1815 onwards in the decision log. Branch `claude/loving-lovelace-nozqpk`.
 >
 > **State**
-> - `main` = adbb10db (PR #22: T-0501, T-0460, T-0500, DL-1815). Every GitHub check passed on fffc55f1.
-> - On top for the next PR: nginx from ghcr.io (DL-1838), T-0499 (one GST basis per company, migration 0122, both reviews PASS), T-0523 (the full check runs the unit and db tests once: 26 instead of 44 minutes, DL-1841, DL-1842). Read GitHub's run, open the PR, wait for its own run too, then merge. A push cancels a running check.
+> - `main` = ec96bce3 (PR #23: T-0499 one GST basis per company with migration 0122, T-0523 the full check in 20 to 26 minutes, nginx from ghcr.io). Every GitHub check passed on a17a6bc0.
 > - Every card stays `verifying`: gate 8 (Codex cross-review) is open for all.
 >
 > **In progress, each on its own branch**
-> - T-0464 entered BAS figures, `feat/T-0464-entered-bas`: accounting re-review 4 FAIL (T1, T2: the advice gives one step at a time, DL-1840), then re-review 5. Then T-0465, T-0503 (accounting PASS) and T-0475.
-> - T-0516 first company, `feat/T-0516-first-company`: security PASS; accounting review 1 FAIL (M1 the first BAS period, M2 the financial year), fixes under way; T-0528 follows.
-> - T-0508 PDF review leftovers, `fix/T-0508-pdf-review-leftovers`: security re-review FAIL (M-2, a first email blocked for good), DL-1843.
-> - T-0518 connect Salesforce, T-0519 the worker's inbound path: plans accepted, being built. T-0520 the whole journey after them.
-> - Not started: T-0529 (undo a posted mistake; nothing in the app can), T-0530 (finished functions the app never uses).
-> - Free ids: DL-1846, T-0531, RQ-0273, SS-PLAT-585, ADR-0153. Migrations: 0122 is the last merged, T-0464 takes 0123; an unmerged branch is renumbered at merge.
+> - Merged into the working branch since PR #23: T-0464 (migration 0123), T-0516 first company (0124), T-0503 oldest unrecorded BAS, T-0518 connect Salesforce (0125), the temp guard entry (DL-1858), one database container per Playwright run (DL-1863: containers starting and stopping made BAS browser tests see an empty page on GitHub).
+> - T-0528 (`feat/T-0528-bas-books-start`, adfc5b85): fixes of accounting review 1 done, re-review running; its migration is 0126. Same builder next: T-0124 customer side with T-0537, T-0125 (RQ-0275), T-0540. T-0465 (`feat/T-0465-lodged-period-changes`): page being built, then accounting review.
+> - T-0508 PDF review leftovers, `fix/T-0508-pdf-review-leftovers` (ed3a3bfd): security re-review 4 PASS; Lows L-j to L-m under way, then the lead reads and merges.
+> - T-0519 (`feat/T-0519-salesforce-inbound-worker`) follows T-0508 by the same builder.
+> - Not started: T-0529 (undo a posted mistake; nothing in the app can), T-0531 (remittance emails), T-0532 (CSV statements, match rules), T-0537 (record a customer payment), T-0538 (pay suppliers end to end), T-0540 (unmatched payments on the BAS page), T-0530 AC-3 (reachability test); DL-1848, DL-1851.
+> - T-0538 with T-0531 and T-0124 AC-2 (`feat/T-0538-pay-suppliers`), pay suppliers and opening bills: being built, two parts (part 2: returned payment, GP-063); suppliers are added in LedgerForce (DL-1852).
+> - Free ids: DL-1864, T-0542, RQ-0276, SS-PLAT-596, ADR-0154. Migrations: 0125 is the last merged; an unmerged branch is renumbered at merge.
 >
 > **Next actions**
-> 1. The next PR as above.
-> 2. Review and merge the branches above.
+> 1. Review and merge the branches above.
+> 2. Push, read GitHub's run, open the next PR, wait for its own run, merge.
 > 3. Owner: `legislation.gov.au` on the network allowlist or a registered agent's answer (T-0428, RQ-0257, 0264, 0266, 0267, 0269); a Stripe test account (T-0501); a Salesforce org (T-0520, T-0110, T-0111); the OK for a workflow change (T-0393).
 
 ## Open questions for human

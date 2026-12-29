@@ -1,0 +1,62 @@
+# RED — security review 1 fixes (T-0518, DL-1855), before any production change
+# Only SalesforceOrgMismatch / orgOfGrant were added (not wired) so the tests load.
+
+## db: connection-setup + connection-store
+     × a new connection for the company supersedes the old one (rotation); superseded rows give no token 29ms
+     × two active connections for one company are refused by the one-active index (23505) 3ms
+     × L1: the write-back token (getAccessToken) refuses an answer from another org or without an org; nothing is stored 71ms
+     × L1: the token helper (obtainAccessToken) refuses an answer without an org as well as another org; nothing is stored 99ms
+     × L1: Test connection records org_unknown for an answer without an org and org_changed for another org, and stores no token 68ms
+     × L2: after an org mismatch the claim is released at once, so the next caller does not wait for the claim limit 123ms
+     × L5: a connection without a recorded org learns it from the next successful exchange, before any token is returned 125ms
+     × L5: with an active connection whose org is not recorded and data moved, connecting any org is refused until a test records the org 218ms
+     × L6: as lf_app, a key pair cannot point at a connection that does not exist, and a disabled or superseded connection never becomes active again 250ms
+AssertionError: expected null to be an instance of SalesforceOrgMismatch
+AssertionError: expected SalesforceOrgChanged: the company is now … to be an instance of SalesforceOrgMismatch
+AssertionError: expected 'ok' to be 'org_unknown' // Object.is equality
+AssertionError: expected SalesforceOrgChanged: the company is now … to be an instance of SalesforceOrgMismatch
+AssertionError: expected null to be '00DTEST00000000AAA' // Object.is equality
+AssertionError: expected undefined to be 'ORG_CHANGE_REFUSED' // Object.is equality
+AssertionError: expected null to match object { code: '23503' }
+AssertionError: expected error: duplicate key value violates uniqu… { …(15) } to match object { code: '23514' }
+AssertionError: expected error: new row for relation "salesforce_c… { …(15) } to match object { code: '23505' }
+      Tests  9 failed | 30 passed (39)
+
+## db: worker sync-issues
+     × a token answer for another org is refused before any request, nothing is stored, and a Sync issue says what happened and what to do 12ms
+AssertionError: expected null to be '00DTEST00000000AAA' // Object.is equality
+      Tests  1 failed | 5 passed (6)
+
+## api-db: salesforce-connection
+     × L4: connecting again with the details of a connection that was disconnected is 409, not a replay of the old connection 148ms
+     × L3: moving invoice_from earlier needs a fresh step-up and a confirmation that names the day; a later day needs neither 40ms
+     × L3: an API token can neither move invoice_from earlier nor test the connection 51ms
+     × L7: Test connection holds no pooled database connection while Salesforce is asked (slow endpoint, pool of 3) 5766ms
+AssertionError: expected 200 to be 409 // Object.is equality
+AssertionError: expected 200 to be 401 // Object.is equality
+AssertionError: expected 200 to be 403 // Object.is equality
+AssertionError: expected 2057 to be less than 1000
+      Tests  4 failed | 9 passed (13)
+     × the only real mutating routes with their own transactions are the Salesforce connect and check 8ms
+     × a mutating route that is not on the list, or that has @SoD, is named even with the flag 14ms
+TypeError: mutatingOwnTransactionRoutes is not a function
+AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]
+      Tests  2 failed | 10 passed (12)
+
+## Playwright settings-salesforce (screen points 1-4, L3 confirm), before the screen change
+3 failed, 1 passed: step-2 list missing (line 343, both widths); replace button missing (line 421 timeout)
+Mutation: without the settings-choices/check classes, 'Production (login.salesforce.com): one line' fails (45.5 px, not under 40).
+
+## api-db: invoice_from before the first connection (coordinator review of 9c3d27c6), before the fix
+     × never connected, nothing saved: a day before today needs a fresh step-up 106ms
+     × never connected, nothing saved: a day before today needs the day confirmed by name 38ms
+     × never connected, nothing saved: an API token cannot choose a day before today 50ms
+AssertionError: expected 200 to be 401 // Object.is equality
+AssertionError: expected 200 to be 409 // Object.is equality
+AssertionError: expected 200 to be 403 // Object.is equality
+      Tests  3 failed | 1 passed | 13 skipped (17)
+
+## api-unit: audited only after commit (security review 2 L1), before the fix
+× a run that writes the row and then fails to commit does not count; a committed one does — expected { written: 2, committed: 0 } to equal { written: 2, committed: 1 }
+## api-db: two equal connects at once (security review 2 I2), before the fix: expected [ 409, 201 ] to equal [ 201, 200 ]
+## Playwright: certificate fingerprint overflowed its line at 390 px (seen in the screenshot), before the fix: scrollWidth > clientWidth

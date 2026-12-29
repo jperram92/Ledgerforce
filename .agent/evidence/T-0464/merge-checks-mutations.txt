@@ -1,0 +1,21 @@
+## mutation: check 1: claimed-now lateral reads excluded rows
+     × check 1: a lodged August shows the record that claims the decrease now, a September statement included 1467ms
+      Tests  1 failed | 7 skipped (8)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+## mutation: checks 4, 8: own period's excluded row not recognised
+     × check 4: an earlier BAS revised to leave a decrease out comes back to the list without a note; with a note held it is carried in, not listed 1314ms
+     × check 8: a decrease checked as not claimed on a later BAS is listed once, under its own period 454ms
+      Tests  2 failed | 6 skipped (8)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+## mutation: check 7: the lodged day from the lodgement row, not the effective record
+      Tests  1 passed | 7 skipped (8)
+## mutation: check 7: the lodged day from the lodgement row, not the effective record
+     × check 7: a corrected lodgement day changes the lodged day on the row and whether the note was held 1712ms
+      Tests  1 failed | 7 skipped (8)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+## mutation: check 5: claims by other BASs ignored
+      Tests  1 passed | 7 skipped (8)
+## mutation: check 5: claims by other BASs ignored
+     × check 5: a decrease of an unrecorded period that another BAS claims is not listed, and CLAIMED_IN_ANOTHER_BAS shows once 1111ms
+      Tests  1 failed | 7 skipped (8)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯

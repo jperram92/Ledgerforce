@@ -1,0 +1,104 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6
+
+ ❯ |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts (7 tests | 7 failed) 9ms
+     × SS-PLAT-550 skips the recorded periods and finds the first gap 4ms
+     × SS-PLAT-550 none when every ended period is recorded; the period in progress does not count 1ms
+     × SS-PLAT-550 nothing recorded: the first period, never earlier than the first settings row (cut there) 0ms
+     × SS-PLAT-550 joined settings: a row saved again cuts nothing; a real change cuts the period there 0ms
+     × SS-PLAT-550 a period that a recorded lodgement overlaps counts as recorded (it cannot be recorded again) 0ms
+     × SS-PLAT-550 no settings, or none in force before today: none 0ms
+     × SS-PLAT-550 a long history (monthly for twenty years) is walked to its start 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] > SS-PLAT-550 skips the recorded periods and finds the first gap
+TypeError: oldestUnrecordedBasPeriod is not a function
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:28:7
+     26|   it('SS-PLAT-550 skips the recorded periods and finds the first gap',…
+     27|     expect(
+     28|       oldestUnrecordedBasPeriod(
+       |       ^
+     29|         '2026-11-15',
+     30|         [quarterly('2025-07-01')],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] > SS-PLAT-550 none when every ended period is recorded; the period in progress does not count
+TypeError: oldestUnrecordedBasPeriod is not a function
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:48:12
+     46|       lodged('2026-07-01', '2026-09-30'),
+     47|     ];
+     48|     expect(oldestUnrecordedBasPeriod('2026-11-15', [quarterly('2025-07…
+       |            ^
+     49|     // 30 Sep is not over until 1 Oct: July to September has not ended…
+     50|     expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] > SS-PLAT-550 nothing recorded: the first period, never earlier than the first settings row (cut there)
+TypeError: oldestUnrecordedBasPeriod is not a function
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:59:12
+     57|
+     58|   it('SS-PLAT-550 nothing recorded: the first period, never earlier th…
+     59|     expect(oldestUnrecordedBasPeriod('2026-11-15', [quarterly('2025-07…
+       |            ^
+     60|       from: '2025-07-01',
+     61|       to: '2025-09-30',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] > SS-PLAT-550 joined settings: a row saved again cuts nothing; a real change cuts the period there
+TypeError: oldestUnrecordedBasPeriod is not a function
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:74:7
+     72|     const lodgedQ3 = [lodged('2025-07-01', '2025-09-30')];
+     73|     expect(
+     74|       oldestUnrecordedBasPeriod(
+       |       ^
+     75|         '2026-11-15',
+     76|         [quarterly('2025-07-01'), quarterly('2025-08-01')],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] > SS-PLAT-550 a period that a recorded lodgement overlaps counts as recorded (it cannot be recorded again)
+TypeError: oldestUnrecordedBasPeriod is not a function
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:94:7
+     92|   it('SS-PLAT-550 a period that a recorded lodgement overlaps counts a…
+     93|     expect(
+     94|       oldestUnrecordedBasPeriod(
+       |       ^
+     95|         '2026-11-15',
+     96|         [quarterly('2025-07-01')],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] > SS-PLAT-550 no settings, or none in force before today: none
+TypeError: oldestUnrecordedBasPeriod is not a function
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:103:12
+    101|
+    102|   it('SS-PLAT-550 no settings, or none in force before today: none', (…
+    103|     expect(oldestUnrecordedBasPeriod('2026-11-15', [], [])).toBeNull();
+       |            ^
+    104|     expect(oldestUnrecordedBasPeriod('2026-11-15', [quarterly('2026-12…
+    105|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |unit| packages/modules/tax/src/bas-oldest-unrecorded.test.ts > SS-PLAT-550 the oldest ended BAS period with no recorded lodgement [T-0503] > SS-PLAT-550 a long history (monthly for twenty years) is walked to its start
+TypeError: oldestUnrecordedBasPeriod is not a function
+ ❯ packages/modules/tax/src/bas-oldest-unrecorded.test.ts:108:12
+    106|
+    107|   it('SS-PLAT-550 a long history (monthly for twenty years) is walked …
+    108|     expect(oldestUnrecordedBasPeriod('2026-11-15', [monthly('2006-07-0…
+       |            ^
+    109|       from: '2006-07-01',
+    110|       to: '2006-07-31',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed (7)
+   Start at  06:37:02
+   Duration  666ms (transform 195ms, setup 0ms, import 399ms, tests 9ms, environment 0ms)
+

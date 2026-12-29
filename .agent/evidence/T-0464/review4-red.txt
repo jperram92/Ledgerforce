@@ -1,0 +1,111 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a9646a0dd6c608109
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:33597
+ ❯ |db| packages/modules/ar/src/bas-claim-count-advice.db.test.ts (5 tests | 5 failed) 4436ms
+     × T1: count -1 with no claim left: the open BAS already claims it, lodge it, check again; then claim once 1795ms
+     × T1: count -1 with a claim left: claim $75.01 on the next BAS, check again, never twice its GST 875ms
+     × T2: paid back in full with no note held: GST right for now, get the note first, on the waiting list 604ms
+     × u1: three claims say three times and the full amount; the next step pays back one claim 617ms
+     × u4: an entered statement after revisions out of order does not end REVISIONS_OUT_OF_ORDER 487ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-claim-count-advice.db.test.ts > SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] > T1: count -1 with no claim left: the open BAS already claims it, lodge it, check again; then claim once
+AssertionError: expected '1 decrease with GST over $75.00 (RH-1…' to contain 'paid back more often than claimed'
+
+Expected: "paid back more often than claimed"
+Received: "1 decrease with GST over $75.00 (RH-1 (2026-02-20, GST $75.01)) is claimed 0 times and paid back 1 time: -1 time in all, not once. No record claims it; it is paid back by the BAS for March 2026 (lodged 21 Apr 2026). GST is over-paid by $150.02 (a credit error). If a payback was not on the BAS as lodged, correct that BAS's record to take it out. If the records are right, claim $150.02 on a later BAS (a credit error can be corrected in a later BAS within the 4-year period of review) and record it there as claimed."
+
+ ❯ packages/modules/ar/src/bas-claim-count-advice.db.test.ts:120:18
+    118|       expect(jun.carriedIn.map((m) => m.sourceId)).toEqual([d]);
+    119|       const m1 = await one(x, JUN, 'DECREASE_CLAIM_COUNT');
+    120|       expect(m1).toContain('paid back more often than claimed');
+       |                  ^
+    121|       expect(m1).not.toMatch(/-1 time/);
+    122|       expect(m1).toContain('over-paid by $150.02');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-claim-count-advice.db.test.ts > SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] > T1: count -1 with a claim left: claim $75.01 on the next BAS, check again, never twice its GST
+AssertionError: expected '1 decrease with GST over $75.00 (RH-1…' to match /next step: claim \$75\.01 on the nex…/i
+
+- Expected:
+/next step: claim \$75\.01 on the next BAS you lodge \(one claim[^)]*\)[^.]*, then check here again/i
+
++ Received:
+"1 decrease with GST over $75.00 (RH-1 (2026-02-20, GST $75.01)) is claimed 1 time and paid back 2 times: -1 time in all, not once. It is claimed by the BAS for February 2026 (lodged 21 Mar 2026); it is paid back by the BAS for April 2026 (lodged 21 May 2026) and the BAS for May 2026 (lodged 21 Jun 2026). GST is over-paid by $150.02 (a credit error). If a payback was not on the BAS as lodged, correct that BAS's record to take it out. If the records are right, claim $150.02 on a later BAS (a credit error can be corrected in a later BAS within the 4-year period of review) and record it there as claimed."
+
+ ❯ packages/modules/ar/src/bas-claim-count-advice.db.test.ts:162:18
+    160|       const m1 = await one(x, JUN, 'DECREASE_CLAIM_COUNT');
+    161|       expect(m1).toContain('over-paid by $150.02');
+    162|       expect(m1).toMatch(
+       |                  ^
+    163|         /next step: claim \$75\.01 on the next BAS you lodge \(one cla…
+    164|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-claim-count-advice.db.test.ts > SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] > T2: paid back in full with no note held: GST right for now, get the note first, on the waiting list
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "b167bbb1-6df1-4a2e-a0fc-ab074017aa44",
+- ]
++ []
+
+ ❯ packages/modules/ar/src/bas-claim-count-advice.db.test.ts:197:58
+    195|       });
+    196|       const may = await prepare(x, MAY);
+    197|       expect(may.waitingForNotes.map((m) => m.sourceId)).toEqual([d]);
+       |                                                          ^
+    198|       const m1 = await one(x, MAY, 'DECREASE_CLAIM_COUNT');
+    199|       expect(m1).not.toMatch(/over-paid|under-paid/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-claim-count-advice.db.test.ts > SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] > u1: three claims say three times and the full amount; the next step pays back one claim
+AssertionError: expected '1 decrease with GST over $75.00 (RH-1…' to contain 'claimed 3 times'
+
+Expected: "claimed 3 times"
+Received: "1 decrease with GST over $75.00 (RH-1 (2026-02-20, GST $75.01)) is claimed twice: by the records of the BASs for February 2026 and March 2026 and April 2026. GST is under-paid by $75.01 (a debit error). Revise one of the BASs with the ATO and record the revision there, or pay back $75.01 on a later BAS such as this one where the ATO allows (ask your registered tax or BAS agent whether a later BAS can carry it) and record it with that BAS's record as a paid-back double claim. If the BAS for February 2026 did not claim it, correct its record. If the BAS for March 2026 did not claim it, correct its record. If the BAS for April 2026 did not claim it, correct its record."
+
+ ❯ packages/modules/ar/src/bas-claim-count-advice.db.test.ts:231:17
+    229|       await restate(x, apr, { kind: 'entered', claimed: c(d), checked:…
+    230|       const m = await one(x, MAY, 'DECREASE_CLAIMED_TWICE');
+    231|       expect(m).toContain('claimed 3 times');
+       |                 ^
+    232|       expect(m).not.toContain('claimed twice');
+    233|       expect(m).toContain('under-paid by $150.02');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |db| packages/modules/ar/src/bas-claim-count-advice.db.test.ts > SS-PLAT-561: the claim count states the facts and only the next step [T-0464 re-review 4] > u4: an entered statement after revisions out of order does not end REVISIONS_OUT_OF_ORDER
+AssertionError: REVISIONS_OUT_OF_ORDER on 2026-02-01: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ one packages/modules/ar/src/bas-claim-count-advice.db.test.ts:66:36
+     64| const one = async (x: History, p: Period, code: string) => {
+     65|   const ws = find((await prepare(x, p)).lodgedBasWarnings, code);
+     66|   expect(ws, `${code} on ${p[0]}`).toHaveLength(1);
+       |                                    ^
+     67|   return ws[0]?.message ?? '';
+     68| };
+ ❯ packages/modules/ar/src/bas-claim-count-advice.db.test.ts:255:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  20:44:37
+   Duration  6.71s (transform 882ms, setup 0ms, import 1.21s, tests 4.44s, environment 0ms)
+

@@ -82,6 +82,9 @@ importers:
       '@ledgerforce/bank':
         specifier: workspace:*
         version: link:../../packages/modules/bank
+      '@ledgerforce/connector-salesforce':
+        specifier: workspace:*
+        version: link:../../packages/connectors/salesforce
       '@ledgerforce/connector-stripe':
         specifier: workspace:*
         version: link:../../packages/connectors/stripe
@@ -817,6 +820,9 @@ importers:
 
   packages/modules/setup:
     dependencies:
+      '@ledgerforce/ap':
+        specifier: workspace:*
+        version: link:../ap
       '@ledgerforce/ar':
         specifier: workspace:*
         version: link:../ar

@@ -11,7 +11,7 @@ keep the row and add the date and commit to its Source column.
 
 | Card | What | Source |
 |---|---|---|
-| [T-0464](../../.agent/backlog/T-0464.md) | Lodged BAS: let the preparer enter the lodged labels and claimed decreases when they differ from the preparation | DL-1666; S3 example added, DL-1676 |
+| [T-0464](../../.agent/backlog/T-0464.md) | Lodged BAS: let the preparer enter the lodged labels and claimed decreases when they differ from the preparation | DL-1666; S3 example added, DL-1676; merged 2026-12-28 (fdde7d5b, migration 0123); accounting re-review 5 PASS, v1 to v3 read by the lead (DL-1847) |
 | [T-0465](../../.agent/backlog/T-0465.md) | Lodged BAS: list changes to a lodged period after lodgement (snapshot vs current preparation) | DL-1666 |
 | [T-0475](../../.agent/backlog/T-0475.md) | Lodged BAS snapshot: store the labels in lodged form (whole dollars, no negatives); G labels on error corrections; cash-basis notice | DL-1666, DL-1673 |
 | [T-0481](../../.agent/backlog/T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | T-0457 accounting review 3; marked in the card, DL-1676. Built and reviewed (re-review PASS), merged to the working branch 2026-12-24; full verify PASS on 265b8b0c, on `main` 2026-12-25 (PR #20) |
@@ -27,12 +27,20 @@ keep the row and add the date and commit to its Source column.
 | [T-0489](../../.agent/backlog/T-0489.md) | Payment reminders and invoice emails: read what is owed when sent, show only ways to pay that are printed and still accepted | T-0470 security review; built and reviewed (re-review 1 PASS), merged to the working branch 2026-12-24; full verify PASS on 265b8b0c, on `main` 2026-12-25 (PR #20) |
 | [T-0501](../../.agent/backlog/T-0501.md) | Stripe payment links in the invoice email (payment reminders keep having no link and say so, DL-1790): nothing passes them today | T-0489 security review I6; design 9.1 puts payment links in the MVP; built on `feat/T-0501-payment-link-wiring`; security review 1 FAIL, fixes DL-1794 to DL-1796; re-review PASS, merged to the working branch 2026-12-25; the Stripe test-mode checks (a) to (h) below and full verify pending |
 | [T-0500](../../.agent/backlog/T-0500.md) | Bank account statement time zone: let a person set the zone of a bank that does not date in Sydney time (for example Perth), guarded; until then the T-0496 bank-date comparison is weaker than the UTC rule for such a bank. Acceptance: the reviewer's two Perth cases (failure 14:30 UTC on 06/11: a match to the 07/11 line is flagged; failure first, a match to the 06/11 line is refused) | T-0496 bank review F1, DL-1780, ADR-0145; built on feat/T-0500-bank-timezone (merged to the working branch 2026-12-27, ADR-0148 Accepted, DL-1781, DL-1782). After the merge, run the query for unconfirmed bank accounts and have each confirmed (Bankwest accounts before go-live; an unconfirmed Bankwest account shows a notice on the bank accounts, match and reconciliation screens), then re-run the T-0466 release query: it computes the bank date when read and uses the one late-match rule (DL-1803), so a match the guard refuses that was made under another zone is listed too. Deploy the worker before the API (row below). Corrected after bank review 1 and security review 1 (DL-1803 to DL-1806) and the re-reviews (DL-1816) |
-| [T-0516](../../.agent/backlog/T-0516.md) | First company: a fresh install has no company and no product path to make one; end-to-end test from an empty database | Found 2026-12-27 (DL-1818); design 6.3 |
-| [T-0518](../../.agent/backlog/T-0518.md) | Connect Salesforce from the product: connection API with a sealed key, test and disconnect | Found 2026-12-27 (RQ-0270, DL-1827) |
+| [T-0516](../../.agent/backlog/T-0516.md) | First company: a fresh install has no company and no product path to make one; end-to-end test from an empty database | merged 2026-12-28 (d6f6b2ee, migration 0124); security PASS, accounting re-review 3 PASS, w1 and w2 read by the lead |
+| [T-0528](../../.agent/backlog/T-0528.md) | The BAS warns when the books start inside its period (the opening balance date in it, or the first entry after its first day): sales before that are missing | T-0516 accounting review 1 M1 (DL-1844) |
+| [T-0518](../../.agent/backlog/T-0518.md) | Connect Salesforce from the product: connection API with a sealed key, test and disconnect | merged 2026-12-28 (migration 0125); security reviews 1 and 2 PASS (DL-1855); a real org confirms it in T-0520 |
 | [T-0519](../../.agent/backlog/T-0519.md) | Worker runs the Salesforce inbound path: first import, changes, polling, nightly reconciliation, won deals to draft invoices | Found 2026-12-27 (RQ-0270, DL-1827) |
 | [T-0520](../../.agent/backlog/T-0520.md) | Salesforce setup screens and the whole first-customer journey, tested from an empty install | Found 2026-12-27 (RQ-0270, DL-1827) |
 | [T-0529](../../.agent/backlog/T-0529.md) | Undo a posted mistake from the app: journal, customer receipt, supplier bill; today nothing in the app can | Found 2026-12-28 |
 | [T-0530](../../.agent/backlog/T-0530.md) | Finished functions nothing in the app uses: each wired, carded or listed as a known limit | Found 2026-12-28 |
+| [T-0531](../../.agent/backlog/T-0531.md) | Suppliers get their remittance advice by email; built, but the worker never sends it | UC-06; T-0530, DL-1848 |
+| [T-0532](../../.agent/backlog/T-0532.md) | CSV bank statements: choose the columns (today every CSV is refused); rules that suggest a match | UC-08; T-0530, DL-1848 |
+| [T-0540](../../.agent/backlog/T-0540.md) | The BAS page lists customer payments not matched to an invoice; today their GST can be late or missing without a warning | Accounting check of T-0534 AC-1; DL-1851 |
+| [T-0124](../../.agent/backlog/T-0124.md) | Customer payments, refunds and payment batches settle opening invoices and bills: a business that moves over with unpaid invoices cannot record their payment today | T-0528 accounting review (Q2), 2026-12-28 |
+| [T-0125](../../.agent/backlog/T-0125.md) | Cash-basis BAS: the GST on opening invoices and bills when they are paid; today it reaches no BAS and nothing says so | T-0528 accounting review (Q2), 2026-12-28 |
+| [T-0537](../../.agent/backlog/T-0537.md) | Record a customer payment in the app; the API can, no page does | UC-03; DL-1851 |
+| [T-0538](../../.agent/backlog/T-0538.md) | Pay suppliers from start to finish: bank details, create and confirm a batch have no page | UC-06; DL-1851 |
 
 ## Checks and actions that are not cards
 
@@ -55,10 +63,18 @@ keep the row and add the date and commit to its Source column.
 | Limit | What people do meanwhile | Source |
 |---|---|---|
 | A completed bank reconciliation cannot be reopened, so a line under it cannot be unmatched (card [T-0514](../../.agent/backlog/T-0514.md)) | For a late-match issue under a completed reconciliation: if the line is not the payout, record the deposit's own entry in an open period only if it is missing from the books (the failure entry already cancelled the payout), post nothing else, and ignore the issue with a note. Not a release condition: there is a workaround and no balance is wrong | T-0500 bank re-review 2, DL-1816 |
+| A GST difference between the labels entered for a lodged BAS and LedgerForce's figures (STATEMENT_LABELS_DIFFER) shows only on that BAS, not on the BAS that follows | The preparer sees it when entering the labels, and it stays there until a later BAS records the correction or the BAS is revised; check each lodged BAS with entered labels before preparing the next | T-0464 accounting re-review 3 m4, DL-1836 |
 | A business that is not registered for GST cannot be set up (card [T-0521](../../.agent/backlog/T-0521.md)) | Wait for a later release; the company screen says so | RQ-0270, DL-1827 |
 | Customers, products and invoices come only from Salesforce (card [T-0522](../../.agent/backlog/T-0522.md)) | Create them in Salesforce | RQ-0270, DL-1827 |
 | A bank statement line cannot be matched to a manual journal already posted (card [T-0526](../../.agent/backlog/T-0526.md)) | Make the entry from the statement line instead | T-0516 |
 | The next invoice number cannot be chosen, only the prefix (card [T-0527](../../.agent/backlog/T-0527.md)) | Use a new prefix | T-0516 |
+| The next financial year is not made or announced before the current one ends; from its first day nothing can be posted in it, including postings made without a user (card [T-0536](../../.agent/backlog/T-0536.md)) | Add the next financial year in Company settings before the current one ends | T-0516 accounting re-review 2 n3, DL-1849 |
+| No bad-debt write-off, customer statements or suggested bill coding (card [T-0533](../../.agent/backlog/T-0533.md)) | A manual journal with the accountant for a bad debt; the aged receivables report | T-0530, DL-1848 |
+| No deposits, prepayments or single-supply contracts (card [T-0534](../../.agent/backlog/T-0534.md)) | Send the invoice before taking the money | T-0530, DL-1848 |
+| No supplier credit notes (card [T-0535](../../.agent/backlog/T-0535.md)) | Undo the bill (T-0529) and enter it for the lower amount | T-0530, DL-1848 |
+| No page to reopen a locked period, pause reminders for a customer, change system accounts or make API tokens (card [T-0539](../../.agent/backlog/T-0539.md)) | Lock a period only when its BAS is lodged; an operator can use the API | T-0530, DL-1851 |
+| Every customer gets invoices by email; a preference for post is stored but not used (card [T-0541](../../.agent/backlog/T-0541.md)) | Print the PDF from the invoice page and post it as well | T-0508 security re-review 4 |
+| A supplier paid without a bill is not checked for a bill entered later | Enter the bill before recording its payment; if the payment was entered from the bank statement, do not enter the bill as well | Accounting check of T-0534 AC-1 |
 
 ## Queries to run at release
 
