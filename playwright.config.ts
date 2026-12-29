@@ -15,7 +15,11 @@ export default defineConfig({
   forbidOnly: !!process.env['CI'],
   retries: 0,
   // T-0358 (DL-1420): a private os.tmpdir() per run; the run fails if a spec leaves a folder in it.
-  globalSetup: './packages/testing/src/temp-guard/playwright-global-setup.ts',
+  // DL-1863: with Docker, one test database for the run, started before the first browser.
+  globalSetup: [
+    './packages/testing/src/temp-guard/playwright-global-setup.ts',
+    './packages/db/src/testing/playwright-global-setup.ts',
+  ],
   reporter: process.env['CI']
     ? [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]]
     : [['list']],

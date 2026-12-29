@@ -406,7 +406,7 @@ export interface PartyTable {
   /** Migration 0033 (T-0038): posting profiles when the party buys / sells to us. */
   customer_profile_id: Generated<string | null>;
   supplier_profile_id: Generated<string | null>;
-  /** Migration 0126 (T-0538): Idempotency-Key of POST /suppliers; null otherwise. */
+  /** Migration 0127 (T-0538): Idempotency-Key of POST /suppliers; null otherwise. */
   creation_key: ColumnType<string | null, string | null | undefined, never>;
 }
 
@@ -1621,7 +1621,7 @@ export interface PaymentBatchConfirmationTable {
   bank_reference: string | null;
   confirmed_by: string | null;
   confirmed_at: Timestamp;
-  /** Migration 0126: the worker emails the advices by itself (false for older confirmations). */
+  /** Migration 0127: the worker emails the advices by itself (false for older confirmations). */
   remittance_auto: ColumnType<boolean, boolean | undefined, never>;
 }
 
@@ -1697,7 +1697,7 @@ export interface PaymentBatchRefundTable {
   payable_from: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
 }
 
-/** Migration 0126 (T-0124 AC-2, DL-1862): an opening AP item paid in a batch. Append-only. */
+/** Migration 0127 (T-0124 AC-2, DL-1862): an opening AP item paid in a batch. Append-only. */
 export interface PaymentBatchOpeningItemTable {
   tenant_id: TenantId;
   company_id: string;
@@ -1711,7 +1711,7 @@ export interface PaymentBatchOpeningItemTable {
   payable_from: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
 }
 
-/** Migration 0126 (T-0531, ADR-0153): one remittance advice attempt. Append-only. */
+/** Migration 0127 (T-0531, ADR-0153): one remittance advice attempt. Append-only. */
 export interface PaymentBatchRemittanceTable {
   id: Generated<string>;
   tenant_id: TenantId;

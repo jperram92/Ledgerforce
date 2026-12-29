@@ -1,4 +1,4 @@
--- 0126_ap_pay_suppliers.sql — owner: packages/modules/ap (T-0538, T-0531, T-0124 AC-2; ADR-0153,
+-- 0127_ap_pay_suppliers.sql — owner: packages/modules/ap (T-0538, T-0531, T-0124 AC-2; ADR-0153,
 -- DL-1854, DL-1862). Forward-only and additive.
 --
 -- 1. app.payment_batch_opening_item: a bill brought over at conversion (an `ap` opening item,
@@ -87,7 +87,7 @@ ALTER TABLE app.payment_batch_confirmation
 ALTER TABLE app.payment_batch_confirmation
   ALTER COLUMN remittance_auto SET DEFAULT true;
 COMMENT ON COLUMN app.payment_batch_confirmation.remittance_auto IS
-  'True: the worker emails this confirmation''s remittance advices by itself. False for confirmations made before migration 0126 (ADR-0153, DL-1854).';
+  'True: the worker emails this confirmation''s remittance advices by itself. False for confirmations made before migration 0127 (ADR-0153, DL-1854).';
 
 -- (3) Each remittance advice attempt.
 CREATE TABLE app.payment_batch_remittance (

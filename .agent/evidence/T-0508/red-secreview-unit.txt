@@ -1,0 +1,40 @@
+/^check f{16}: /
+
++ Received:
+"invoice inv-1: the customer's Billing contacts changed after the PDF review decided to send the held invoice email. It would now go to t•••@acme.example, t•••@acme.example, t•••@acme.example, t•••@acme.example, t•••@acme.example, with a copy to c•••@acme.example, c•••@acme.example, c•••@acme.example, c•••@acme.example, c•••@acme.example. Check the customer's contacts, then retry this issue to send it to them (check ffffffffffffffff)."
+
+ ❯ packages/modules/email/src/invoice-recipient-changed.test.ts:19:23
+     17|     const cc = Array.from({ length: 6 }, (_, i) => addr(`cc${String(i)…
+     18|     const e = new InvoiceRecipientChangedError('inv-1', to, cc, 'f'.re…
+     19|     expect(e.message).toMatch(/^check f{16}: /);
+       |                       ^
+     20|     expect(e.message).toContain('and 2 more');
+     21|     expect(e.message).toContain('and 1 more');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |unit| packages/modules/email/src/invoice-recipient-changed.test.ts > SS-PLAT-571 the changed-recipient issue covers every recipient [T-0508 security review 1 L-5] > SS-PLAT-571 very long addresses: the stored message is cut but keeps the check reference
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/modules/email/src/invoice-recipient-changed.test.ts:32:59
+     30|     expect(e.message.length).toBeGreaterThan(1000);
+     31|     expect(stored.length).toBeLessThanOrEqual(1000);
+     32|     expect(stored.startsWith('check 0123456789abcdef: ')).toBe(true);
+       |                                                           ^
+     33|   });
+     34| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  2 failed (2)
+   Start at  12:22:00
+   Duration  4.53s (transform 2.35s, setup 0ms, import 3.86s, tests 27ms, environment 0ms)
+

@@ -93,7 +93,22 @@ describe('SS-PLAT-488 a stored PDF records its printed remittance account and is
       )
     ).rows[0];
     expect(row).toMatchObject({ remittance_printed: 'account', remittance_bank_account_id: aud });
-    const metadata = JSON.stringify({ ...row, content: null });
+    // Every stored value is scanned except generated ids, the content hash and the time: those are
+    // random and could contain "040" by chance (a flake), and their types cannot hold an account
+    // number. The snapshot, the file name and every other field are still checked.
+    const {
+      id: _id,
+      tenant_id: _tenant,
+      company_id: _company,
+      document_id: _document,
+      remittance_bank_account_id: _account,
+      source_event_id: _event,
+      sha256: _sha,
+      created_at: _created,
+      ...stored
+    } = row ?? {};
+    const metadata = JSON.stringify({ ...stored, content: null });
+    expect(metadata).toContain('document_snapshot');
     for (const clear of ['062000', '062-000', '10203040', '040']) {
       expect(metadata).not.toContain(clear);
     }

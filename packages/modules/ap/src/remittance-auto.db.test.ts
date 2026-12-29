@@ -1,7 +1,7 @@
 /**
  * T-0531 / T-0538 (SS-PLAT-588 advices part, ADR-0153 point 4, RQ-0273 Q6, DL-1854), against a real
  * PostgreSQL as lf_app.
- * - Settled first by this test: an OLD confirmation (made before migration 0126, so
+ * - Settled first by this test: an OLD confirmation (made before migration 0127, so
  *   remittance_auto is false) whose `ledger.entry.posted` event is delivered to the newly
  *   registered handler sends nothing and records nothing.
  * - A new confirmation sends one advice per supplier, records each attempt in
@@ -199,7 +199,7 @@ describe('SS-PLAT-588 remittance advices sent by the worker, recorded and sent a
     const old = await p.addSupplier('Old Paper Pty Ltd', 72);
     await contact(old, 'remit@old.example');
     const { batch, event } = await confirmedBatch([old], 'OLD');
-    // As made before migration 0126 (admin: the table is append-only for lf_app).
+    // As made before migration 0127 (admin: the table is append-only for lf_app).
     await f.admin.query(
       'UPDATE app.payment_batch_confirmation SET remittance_auto = false WHERE batch_id = $1',
       [batch.batchId],

@@ -1,0 +1,34 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35977
+ ❯ |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts (18 tests | 1 failed | 17 skipped) 1604ms
+     × SS-PLAT-571 GET /ar/invoices/:id/email/undelivered (ar.read): null until the email fails, then the reason, the action and the Sync issue, never an address; another tenant learns nothing 27ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts > SS-PLAT-571 the invoice page learns of an undelivered invoice email, whatever the reason [T-0508 security re-review 3 L-f, DL-1850] > SS-PLAT-571 GET /ar/invoices/:id/email/undelivered (ar.read): null until the email fails, then the reason, the action and the Sync issue, never an address; another tenant learns nothing
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ apps/api/src/ar/invoice-pdf-versions.db.test.ts:783:25
+    781|     const path = `/ar/invoices/${hist.invoiceId}/email/undelivered${q(…
+    782|     const none = await call('GET', path, 'clerk');
+    783|     expect(none.status).toBe(200);
+       |                         ^
+    784|     expect(await none.json()).toEqual({ undelivered: null });
+    785|     // The invoice email failed at the mail server and its retries ran…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 17 skipped (18)
+   Start at  11:05:13
+   Duration  6.21s (transform 2.49s, setup 0ms, import 3.71s, tests 1.60s, environment 0ms)
+

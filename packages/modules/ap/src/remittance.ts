@@ -14,7 +14,7 @@
  * paymentOutboxHandlers (registered by the worker when an email sender is configured):
  * - `email.remittance_advice` runs on the `ledger.entry.posted` event of the confirmation's GP-009
  *   entry. It sends only for a confirmation whose `remittance_auto` is true (new ones; migration
- *   0126 set it false for the confirmations made before, so an old event delivered to this newly
+ *   0127 set it false for the confirmations made before, so an old event delivered to this newly
  *   registered handler sends nothing — RQ-0273 Q6). A supplier without a Remittance contact is
  *   recorded (no_recipient) and reported with a `ap.remittance.no_recipient` event in the same
  *   transaction; the other suppliers' advices are not held back.
@@ -402,7 +402,7 @@ export function remittanceAdviceHandler(deps: {
           `payment entry ${event.aggregateId} has no batch confirmation`,
         );
       }
-      // Confirmed before migration 0126: sent by hand only (RQ-0273 Q6, DL-1854).
+      // Confirmed before migration 0127: sent by hand only (RQ-0273 Q6, DL-1854).
       if (!confirmation.remittance_auto) return;
       const { recordedNoRecipient } = await runBatch(
         trx,
