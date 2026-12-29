@@ -63,7 +63,9 @@ import {
   completeReconciliation,
   createTransactionFromLine,
   importStatement,
+  lineReceiptFacts,
   listCompanyBankAccounts,
+  matchLineToReceipt,
   previewTransactionFromLine,
   reconcileFailedPayoutPair,
   reconciliationReport,
@@ -79,6 +81,7 @@ import {
   type ReconciliationReport,
   type StatementFormat,
 } from '@ledgerforce/bank';
+import { ReceiptError, recordReceipt } from '@ledgerforce/ar';
 import { PeriodLockedError, type PostingOutbox } from '@ledgerforce/ledger';
 import { DomainError } from '@ledgerforce/shared';
 import type { Request, Response } from 'express';
@@ -119,7 +122,7 @@ const requireKey = (key: string | undefined): void => {
 
 /** Module and engine refusals: 422 with the module's code. Nothing was written. */
 function refusal(e: unknown): never {
-  if (e instanceof DomainError || e instanceof PeriodLockedError) {
+  if (e instanceof DomainError || e instanceof PeriodLockedError || e instanceof ReceiptError) {
     throw new UnprocessableEntityException({ error: e.code, message: e.message });
   }
   if (e instanceof StatementImportError) {
@@ -504,6 +507,96 @@ export class BankRecController {
     };
     if (r.replayed) res.status(200);
     else this.audit.describe({ entityType: 'bank_transaction', entityId: r.matchId, after: view });
+    return view;
+  }
+
+  /**
+   * A customer payment on a money-in statement line (T-0537 AC-2, RQ-0274, DL-1856), one step,
+   * one transaction: with `party_id` a receipt is recorded (dated on the line, for its amount,
+   * deposited to its bank account, allocated as asked; the posting outbox raises
+   * ledger.entry.posted, so payment links are checked as for an API receipt, T-0501) and matched to
+   * the line (method `created`); with `receipt_id` a receipt already recorded is matched instead
+   * (method `manual`, "Is this the same payment?"). Needs bank.reconcile AND ar.receipt.record.
+   * A repeat of the Idempotency-Key replays (200).
+   */
+  @Post('lines/:id/receipt')
+  @HttpCode(201)
+  @RequirePermission('bank.reconcile', 'ar.receipt.record')
+  async recordLineReceipt(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Param('id') idParam: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: unknown,
+  ) {
+    requireKey(key);
+    const b = obj(body);
+    const company = uuid(b['company_id'], 'company_id');
+    const lineId = uuid(idParam, 'id');
+    await this.owned('app.bank_statement_line', lineId, company, 'statement line');
+    const by = actorOf(req);
+    const trx = this.tx.get();
+    const existing = b['receipt_id'];
+    let receiptId: string;
+    let receiptReplayed = true;
+    if (existing !== undefined) {
+      if (b['party_id'] !== undefined) bad('send receipt_id or party_id, not both');
+      receiptId = uuid(existing, 'receipt_id');
+    } else {
+      const facts = await lineReceiptFacts(trx, lineId).catch(refusal);
+      const method = b['method'] ?? 'eft';
+      if (method !== 'eft' && method !== 'cheque' && method !== 'cash' && method !== 'card')
+        bad('method must be one of eft, cheque, cash, card');
+      const reference = optStr(b['reference'], 'reference', 100);
+      const allocations = Array.isArray(b['allocations']) ? (b['allocations'] as unknown[]) : [];
+      const r = await recordReceipt(
+        trx,
+        {
+          companyId: company,
+          partyId: uuid(b['party_id'], 'party_id'),
+          receiptDate: facts.postedOn,
+          amount: facts.amount,
+          method,
+          depositTo: { accountId: facts.glAccountId },
+          ...(reference === undefined ? {} : { reference }),
+          idempotencyKey: key ?? '',
+          createdBy: by,
+          allocations: allocations.map((a, i) => {
+            const o = obj(a);
+            const at = `allocations[${String(i)}]`;
+            if (typeof o['amount'] !== 'string') bad(`${at}.amount must be a decimal string`);
+            if (o['invoice_id'] !== undefined && o['opening_item_id'] !== undefined)
+              bad(`${at} names invoice_id or opening_item_id, not both`);
+            return o['opening_item_id'] !== undefined
+              ? {
+                  openingItemId: uuid(o['opening_item_id'], `${at}.opening_item_id`),
+                  amount: o['amount'] as string,
+                }
+              : {
+                  invoiceId: uuid(o['invoice_id'], `${at}.invoice_id`),
+                  amount: o['amount'] as string,
+                };
+          }),
+        },
+        this.outbox ? { outbox: this.outbox } : {},
+      ).catch(refusal);
+      receiptId = r.receiptId;
+      receiptReplayed = r.replayed;
+    }
+    const m = await matchLineToReceipt(trx, {
+      statementLineId: lineId,
+      receiptId,
+      method: existing !== undefined ? 'manual' : 'created',
+      by,
+    }).catch(refusal);
+    const view = {
+      match_id: m.matchId,
+      receipt_id: receiptId,
+      entry_id: m.journalEntryId,
+      replayed: m.replayed && receiptReplayed,
+    };
+    if (view.replayed) res.status(200);
+    else this.audit.describe({ entityType: 'bank_match', entityId: m.matchId, after: view });
     return view;
   }
 

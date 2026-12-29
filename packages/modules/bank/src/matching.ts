@@ -67,7 +67,9 @@ export type BankMatchErrorCode =
   | 'NOT_MATCHED'
   | 'NOT_A_CANDIDATE'
   | 'RECONCILED'
-  | 'PAYOUT_FAILED';
+  | 'PAYOUT_FAILED'
+  /** T-0537: the receipt does not explain the line (amount, account or direction). */
+  | 'RECEIPT_NOT_THIS_LINE';
 
 export class BankMatchError extends DomainError {
   declare readonly code: BankMatchErrorCode;
@@ -362,7 +364,7 @@ interface MatchFacts {
   entryId: string;
   sourceKind: 'customer_receipt' | 'supplier_payment' | 'bank_transaction' | 'journal_entry';
   sourceId: string;
-  method: 'auto_exact' | 'rule' | 'suggestion' | 'created';
+  method: 'auto_exact' | 'rule' | 'suggestion' | 'created' | 'manual';
   ruleId: string | null;
   by: string | null;
 }
@@ -977,4 +979,139 @@ export async function reconcileFailedPayoutPair(
     })
     .execute();
   return result(offsetId, false);
+}
+
+export interface MatchLineToReceiptInput {
+  statementLineId: string;
+  receiptId: string;
+  /** `created`: the receipt was recorded from this line; `manual`: a person chose it. */
+  method: 'created' | 'manual';
+  by: string;
+}
+
+export interface MatchLineToReceiptResult {
+  matchId: string;
+  journalEntryId: string;
+  /** The line was already matched to this receipt: nothing was written. */
+  replayed: boolean;
+}
+
+/**
+ * Match a money-in statement line to a customer receipt the matcher did not suggest (T-0537 AC-2,
+ * RQ-0274, DL-1856): the receipt just recorded from the line, or one recorded earlier ("Is this the
+ * same payment?"). Writes the same match row as an accepted suggestion (recordMatch, which also
+ * dismisses the line's open suggestions). The receipt must be deposited to the line's bank GL
+ * account for exactly the line's amount; the 0056 guard re-checks the entry and its unique index
+ * refuses a receipt already matched elsewhere. A repeat for the same receipt returns the match.
+ *
+ * Refusals: NOT_FOUND, ALREADY_MATCHED (line or receipt), RECEIPT_NOT_THIS_LINE.
+ */
+export async function matchLineToReceipt(
+  trx: Trx,
+  input: MatchLineToReceiptInput,
+): Promise<MatchLineToReceiptResult> {
+  const line = await statementLine(trx, input.statementLineId, true);
+  const rid = UUID_RE.test(input.receiptId) ? input.receiptId : null;
+  const receipt = (
+    await sql<{
+      id: string;
+      entry_id: string;
+      amount: string;
+      account_id: string;
+      receipt_no: string;
+    }>`
+      SELECT id::text, entry_id::text, amount::text, account_id::text, receipt_no
+        FROM app.customer_receipt WHERE id = ${rid}`.execute(trx)
+  ).rows[0];
+  if (!receipt) throw new BankMatchError('NOT_FOUND', `receipt ${input.receiptId} not found`);
+  const bank = await bankAccount(trx, line.bank_account_id);
+  const existing = (
+    await sql<{ id: string; statement_line_id: string }>`
+      SELECT id::text, statement_line_id::text FROM app.bank_match
+       WHERE journal_entry_id = ${receipt.entry_id} AND status = 'matched'`.execute(trx)
+  ).rows[0];
+  if (existing?.statement_line_id === line.id)
+    return { matchId: existing.id, journalEntryId: receipt.entry_id, replayed: true };
+  if (line.status !== 'unmatched')
+    throw new BankMatchError(
+      'ALREADY_MATCHED',
+      `statement line ${line.id} is ${line.status}; unmatch it before matching it to a receipt`,
+    );
+  if (existing)
+    throw new BankMatchError(
+      'ALREADY_MATCHED',
+      `receipt ${receipt.receipt_no} is already matched to another statement line`,
+    );
+  const lineAmount = Money.of(line.amount, 'XXX');
+  const receiptAmount = Money.of(receipt.amount, 'XXX');
+  if (!lineAmount.isPositive())
+    throw new BankMatchError(
+      'RECEIPT_NOT_THIS_LINE',
+      `statement line ${line.id} is money out; a customer receipt explains money in`,
+    );
+  if (receipt.account_id !== bank.gl_account_id)
+    throw new BankMatchError(
+      'RECEIPT_NOT_THIS_LINE',
+      `receipt ${receipt.receipt_no} was deposited to another account, not this bank account`,
+    );
+  if (!receiptAmount.equals(lineAmount))
+    throw new BankMatchError(
+      'RECEIPT_NOT_THIS_LINE',
+      `receipt ${receipt.receipt_no} is ${receiptAmount.roundToCents().toNumericString()}; the statement line is ${lineAmount.roundToCents().toNumericString()}`,
+    );
+  const matchId = await recordMatch(trx, bank, {
+    lineId: line.id,
+    entryId: receipt.entry_id,
+    sourceKind: 'customer_receipt',
+    sourceId: receipt.id,
+    method: input.method,
+    ruleId: null,
+    by: input.by,
+  });
+  return { matchId, journalEntryId: receipt.entry_id, replayed: false };
+}
+
+/** What a receipt recorded from a statement line takes from it (T-0537 AC-2). */
+export interface LineReceiptFacts {
+  companyId: string;
+  bankAccountId: string;
+  /** The bank account's GL account: the receipt is deposited there. */
+  glAccountId: string;
+  postedOn: string;
+  /** The line's amount in cents, as the receipt API takes it ("1375.00"). */
+  amount: string;
+  status: string;
+}
+
+/**
+ * The date, amount and bank GL account a receipt recorded from this line must have. Refuses a
+ * money-out line (RECEIPT_NOT_THIS_LINE); whether the line is still unmatched is matchLineToReceipt's
+ * check, so a repeat of the same request can replay.
+ */
+export async function lineReceiptFacts(
+  trx: Trx,
+  statementLineId: string,
+): Promise<LineReceiptFacts> {
+  const line = await statementLine(trx, statementLineId, false);
+  const amount = Money.of(line.amount, 'XXX');
+  if (!amount.isPositive())
+    throw new BankMatchError(
+      'RECEIPT_NOT_THIS_LINE',
+      `statement line ${line.id} is money out; a customer receipt explains money in`,
+    );
+  const bank = await bankAccount(trx, line.bank_account_id);
+  const cents = /^(\d+)\.(\d{2})0*$/.exec(amount.toNumericString());
+  if (!cents)
+    throw new BankMatchError(
+      'RECEIPT_NOT_THIS_LINE',
+      `statement line ${line.id} has an amount finer than cents`,
+    );
+  return {
+    companyId: bank.company_id,
+    bankAccountId: bank.id,
+    glAccountId: bank.gl_account_id,
+    postedOn: line.posted_on,
+    amount: `${cents[1] ?? ''}.${cents[2] ?? ''}`,
+    status: line.status,
+  };
 }
