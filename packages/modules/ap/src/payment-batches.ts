@@ -36,14 +36,23 @@ export type PaymentBatchErrorCode =
   | 'NOT_RELEASABLE'
   | 'NOT_CONFIRMABLE'
   | 'NOT_CONFIRMED'
-  | 'NOT_CANCELLABLE';
+  | 'NOT_CANCELLABLE'
+  /** A create's `seen` list no longer matches what can be paid (DL-1854); see `changes`. */
+  | 'PROPOSAL_CHANGED';
 
 export class PaymentBatchError extends Error {
   readonly code: PaymentBatchErrorCode;
-  constructor(code: PaymentBatchErrorCode, message: string) {
+  /** PROPOSAL_CHANGED: each seen item that changed. */
+  readonly changes: readonly ProposalChange[];
+  constructor(
+    code: PaymentBatchErrorCode,
+    message: string,
+    changes: readonly ProposalChange[] = [],
+  ) {
     super(message);
     this.name = 'PaymentBatchError';
     this.code = code;
+    this.changes = changes;
   }
 }
 
@@ -139,6 +148,7 @@ export interface PaymentBatchCancellation {
 export const CANCEL_REASON_MAX = 500;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const AMOUNT_RE = /^\d{1,15}(\.\d{1,4})?$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const numeric = (d: Decimal | string) => Money.of(d, 'XXX').toNumericString();
 
@@ -375,6 +385,16 @@ export async function createPaymentBatch(
     /** The operating bank account the payments leave from (GL account, subtype bank). */
     accountId: string;
     createdBy?: string;
+    /**
+     * What the person saw in the proposal (DL-1854). When given, only these are paid, each at the
+     * amount seen; one no longer payable or with another amount refuses the create
+     * (PROPOSAL_CHANGED, naming each). Bank-detail exclusions are still recorded.
+     */
+    seen?: {
+      bills?: readonly { billId: string; amount: string }[];
+      openingItems?: readonly { openingItemId: string; amount: string }[];
+      refunds?: readonly { refundId: string; amount: string }[];
+    };
   },
 ): Promise<PaymentBatchView> {
   const companyId = c.companyId.toLowerCase();
@@ -409,56 +429,99 @@ export async function createPaymentBatch(
     .where('id', '=', companyId)
     .executeTakeFirstOrThrow();
 
-  const due = (
-    await sql<{ bill_id: string; party_id: string; open: string }>`
-      SELECT b.id::text AS bill_id, b.party_id::text AS party_id, abs(s.open_amount)::text AS open
-        FROM app.supplier_bill b
-        JOIN app.subledger_entry s ON s.tenant_id = b.tenant_id AND s.entry_id = b.entry_id
-                                  AND s.control_role = 'AP_CONTROL'
-       WHERE b.company_id = ${companyId} AND b.status = 'posted'
-         AND b.due_date <= ${c.dueBy}::date AND s.open_amount <> 0
-         AND NOT EXISTS (
-           SELECT 1 FROM app.payment_batch_item i
-             JOIN app.payment_batch pb ON pb.tenant_id = i.tenant_id AND pb.id = i.batch_id
-            WHERE i.tenant_id = b.tenant_id AND i.bill_id = b.id
-              AND i.excluded_reason IS NULL AND pb.status <> 'cancelled')
-       ORDER BY b.due_date, b.bill_no`.execute(trx)
-  ).rows;
-  // Bills brought over at conversion (T-0124 AC-2, DL-1862): `ap` credit items of the live opening
-  // entry, in the base currency, still open, due by the date, that no live batch pays.
-  const openingDue = await dueOpeningItems(trx, companyId, c.dueBy, company.base_currency);
-  // Requested and approved (ADR-0074) bank refunds (T-0055) payable by the due-by date that no
-  // live batch pays.
-  const refundsDue = (
-    await sql<{ refund_id: string; party_id: string; amount: string }>`
-      SELECT r.id::text AS refund_id, r.party_id::text AS party_id, r.amount::text AS amount
-        FROM app.customer_refund r
-       WHERE r.company_id = ${companyId} AND r.status = 'requested' AND r.method = 'bank_batch'
-         AND r.refund_date <= ${c.dueBy}::date
-         AND EXISTS (
-           SELECT 1 FROM app.customer_refund_approval a
-            WHERE a.tenant_id = r.tenant_id AND a.refund_id = r.id)
-         AND NOT EXISTS (
-           SELECT 1 FROM app.payment_batch_refund i
-             JOIN app.payment_batch pb ON pb.tenant_id = i.tenant_id AND pb.id = i.batch_id
-            WHERE i.tenant_id = r.tenant_id AND i.refund_id = r.id
-              AND i.excluded_reason IS NULL AND pb.status <> 'cancelled')
-       ORDER BY r.refund_date, r.refund_no`.execute(trx)
-  ).rows;
-  const eligibility = new Map(
-    (
-      await paymentEligibility(trx, [
-        ...new Set([
-          ...due.map((d) => d.party_id),
-          ...openingDue.map((o) => o.party_id),
-          ...refundsDue.map((r) => r.party_id),
-        ]),
-      ])
-    ).map((e) => [e.partyId, e]),
-  );
-  const payable = due.filter((d) => eligibility.get(d.party_id)?.eligible === true);
-  const payableRefunds = refundsDue.filter((r) => eligibility.get(r.party_id)?.eligible === true);
-  const payableOpening = openingDue.filter((o) => eligibility.get(o.party_id)?.eligible === true);
+  // The one payable rule (ADR-0153 point 2): the same candidates as the proposal. A bill, old bill
+  // or refund is taken when it is due and payable, or due and held back only by its bank details
+  // (then recorded as an exclusion with the reason, as before).
+  const cand = await candidates(trx, companyId, c.dueBy, company.base_currency, false);
+  const takes = (x: Candidate) =>
+    x.reason === null ||
+    x.reason === 'NO_VERIFIED_BANK_DETAILS' ||
+    x.reason === 'BANK_DETAILS_COOLING_OFF';
+  const pick = (kind: Candidate['kind']) => cand.rows.filter((x) => x.kind === kind && takes(x));
+  const due = pick('bill').map((x) => ({ bill_id: x.id, party_id: x.partyId, open: x.amount }));
+  const openingDue = pick('opening').map((x) => ({
+    opening_item_id: x.id,
+    party_id: x.partyId,
+    open: x.amount,
+  }));
+  const refundsDue = pick('refund').map((x) => ({
+    refund_id: x.id,
+    party_id: x.partyId,
+    amount: x.amount,
+  }));
+  const eligibility = cand.eligibility;
+  const isPayable = (party: string) => eligibility.get(party)?.eligible === true;
+  let payable = due.filter((d) => isPayable(d.party_id));
+  let payableRefunds = refundsDue.filter((r) => isPayable(r.party_id));
+  let payableOpening = openingDue.filter((o) => isPayable(o.party_id));
+  if (c.seen) {
+    // DL-1854: only what the person saw is paid, and only at the amount they saw.
+    const seenList: { kind: Candidate['kind']; id: string; amount: string }[] = [
+      ...(c.seen.bills ?? []).map((x) => ({
+        kind: 'bill' as const,
+        id: x.billId,
+        amount: x.amount,
+      })),
+      ...(c.seen.openingItems ?? []).map((x) => ({
+        kind: 'opening' as const,
+        id: x.openingItemId,
+        amount: x.amount,
+      })),
+      ...(c.seen.refunds ?? []).map((x) => ({
+        kind: 'refund' as const,
+        id: x.refundId,
+        amount: x.amount,
+      })),
+    ];
+    const changes: ProposalChange[] = [];
+    for (const x of seenList) {
+      if (!UUID_RE.test(x.id) || !AMOUNT_RE.test(x.amount)) {
+        throw new PaymentBatchError('INVALID_BATCH', 'each seen item is a uuid and an amount');
+      }
+      const now = cand.rows.find((r) => r.kind === x.kind && r.id === x.id.toLowerCase());
+      const label = !now
+        ? x.id
+        : now.number && now.supplierRef
+          ? `${now.number} (${now.supplierRef})`
+          : (now.number ?? now.supplierRef ?? now.id);
+      if (!now || now.reason !== null) {
+        changes.push({
+          kind: x.kind,
+          id: x.id.toLowerCase(),
+          label,
+          change: 'NOT_PAYABLE',
+          reason: now?.reason ?? 'NOT_FOUND',
+          amount: now?.amount ?? null,
+        });
+      } else if (!new Decimal(now.amount).eq(x.amount)) {
+        changes.push({
+          kind: x.kind,
+          id: now.id,
+          label,
+          change: 'AMOUNT_CHANGED',
+          reason: null,
+          amount: now.amount,
+        });
+      }
+    }
+    if (changes.length > 0) {
+      throw new PaymentBatchError(
+        'PROPOSAL_CHANGED',
+        `the bills changed since they were shown: ${changes
+          .map((x) =>
+            x.change === 'AMOUNT_CHANGED'
+              ? `${x.label} is now ${x.amount ?? ''}`
+              : `${x.label} cannot be paid now (${x.reason ?? ''})`,
+          )
+          .join('; ')}`,
+        changes,
+      );
+    }
+    const seenIds = new Set(seenList.map((x) => `${x.kind}:${x.id.toLowerCase()}`));
+    payable = payable.filter((d) => seenIds.has(`bill:${d.bill_id}`));
+    payableOpening = payableOpening.filter((o) => seenIds.has(`opening:${o.opening_item_id}`));
+    payableRefunds = payableRefunds.filter((r) => seenIds.has(`refund:${r.refund_id}`));
+  }
   if (payable.length + payableOpening.length + payableRefunds.length === 0) {
     throw new PaymentBatchError(
       'NOTHING_DUE',
@@ -487,14 +550,11 @@ export async function createPaymentBatch(
     })
     .execute();
   // Payments first, then exclusions, each in due order.
-  const ordered = [...payable, ...due.filter((d) => !payable.includes(d))];
+  const ordered = [...payable, ...due.filter((d) => !isPayable(d.party_id))];
   if (ordered.length > 0) {
     await insertBillItems(trx, companyId, id, ordered, eligibility);
   }
-  const orderedOpening = [
-    ...payableOpening,
-    ...openingDue.filter((o) => !payableOpening.includes(o)),
-  ];
+  const orderedOpening = [...payableOpening, ...openingDue.filter((o) => !isPayable(o.party_id))];
   if (orderedOpening.length > 0) {
     await trx
       .insertInto('app.payment_batch_opening_item')
@@ -517,10 +577,7 @@ export async function createPaymentBatch(
       )
       .execute();
   }
-  const orderedRefunds = [
-    ...payableRefunds,
-    ...refundsDue.filter((r) => !payableRefunds.includes(r)),
-  ];
+  const orderedRefunds = [...payableRefunds, ...refundsDue.filter((r) => !isPayable(r.party_id))];
   if (orderedRefunds.length > 0) {
     await trx
       .insertInto('app.payment_batch_refund')
@@ -546,36 +603,119 @@ export async function createPaymentBatch(
   return getPaymentBatch(trx, companyId, id);
 }
 
+/** Why a due item cannot be paid now (ADR-0153 point 2); null when it can. */
+export type ProposalReason =
+  | 'NOT_APPROVED'
+  | 'IN_LIVE_BATCH'
+  | 'NO_VERIFIED_BANK_DETAILS'
+  | 'BANK_DETAILS_COOLING_OFF'
+  | 'NOT_DUE';
+
+export interface ProposalItem {
+  /** A bill, a bill brought over at conversion (DL-1862), or a customer refund paid by bank. */
+  readonly kind: 'bill' | 'opening' | 'refund';
+  readonly id: string;
+  /** BILL-…, the old bill number, or the refund number; null for a bill not yet approved. */
+  readonly number: string | null;
+  /** The supplier's own invoice number (a bill), else null. */
+  readonly supplierRef: string | null;
+  readonly partyId: string;
+  readonly partyName: string;
+  /** The payee has no ABN (the no-ABN withholding statement, RQ-0273 Q1; nothing computed). */
+  readonly abnMissing: boolean;
+  /** YYYY-MM-DD (a refund: its date). */
+  readonly dueDate: string;
+  /** The amount a batch would pay (a bill: its open amount; unapproved: its total). */
+  readonly amount: string;
+  readonly payable: boolean;
+  readonly reason: ProposalReason | null;
+  /** IN_LIVE_BATCH: the batch that pays it. */
+  readonly batchNo: string | null;
+  /** BANK_DETAILS_COOLING_OFF: when it becomes payable. */
+  readonly payableFrom: Date | null;
+}
+
+export interface PaymentProposal {
+  readonly dueBy: string;
+  /** Oldest due first. */
+  readonly items: readonly ProposalItem[];
+  readonly payableCount: number;
+  readonly payableTotal: string;
+  /** Releases a batch of the payable total needs (two above the tenant threshold). */
+  readonly releasesRequired: 1 | 2;
+  readonly twoReleasersAbove: string;
+}
+
+/** One item the person saw that has changed (PROPOSAL_CHANGED). */
+export interface ProposalChange {
+  readonly kind: ProposalItem['kind'];
+  readonly id: string;
+  /** Its number (or supplier reference) as shown. */
+  readonly label: string;
+  readonly change: 'NOT_PAYABLE' | 'AMOUNT_CHANGED';
+  /** NOT_PAYABLE: why (NOT_FOUND when it is no longer owed at all). */
+  readonly reason: ProposalReason | 'NOT_FOUND' | null;
+  /** What it would pay now, when it is still owed. */
+  readonly amount: string | null;
+}
+
+type Candidate = ProposalItem;
+type Eligibility = Awaited<ReturnType<typeof paymentEligibility>>[number];
+
 /**
- * Due opening AP items (GP-037) that can still be paid: kind `ap`, a credit (money we owe), on the
- * company's live (posted) opening entry, in the base currency, with an open credit, due by `dueBy`
- * and in no live batch; oldest due first (T-0124 AC-2, DL-1862).
+ * Everything owed that a batch could pay, due by `dueBy` (and after it with `includeNotDue`), with
+ * the reason each cannot be paid now. Bills: posted with an open AP amount, or not yet approved
+ * (draft). Old bills (DL-1862): `ap` credit items of the live opening entry, in the base currency,
+ * still open. Refunds: requested bank refunds (approved, else NOT_APPROVED). Database clock for the
+ * cooling-off.
  */
-export async function dueOpeningItems(
+async function candidates(
   trx: Trx,
   companyId: string,
   dueBy: string,
   baseCurrency: string,
-): Promise<
-  {
-    opening_item_id: string;
+  includeNotDue: boolean,
+): Promise<{ rows: Candidate[]; eligibility: Map<string, Eligibility> }> {
+  type Row = {
+    kind: 'bill' | 'opening' | 'refund';
+    id: string;
+    number: string | null;
+    supplier_ref: string | null;
     party_id: string;
-    document_no: string;
+    party_name: string;
+    abn: string | null;
     due_date: string;
-    open: string;
-  }[]
-> {
-  return (
-    await sql<{
-      opening_item_id: string;
-      party_id: string;
-      document_no: string;
-      due_date: string;
-      open: string;
-    }>`
-      SELECT i.id::text AS opening_item_id, i.party_id::text AS party_id, i.document_no,
-             to_char(i.due_date, 'YYYY-MM-DD') AS due_date, abs(s.open_amount)::text AS open
+    amount: string;
+    approved: boolean;
+    live_batch: string | null;
+  };
+  const rows = (
+    await sql<Row>`
+      SELECT 'bill' AS kind, b.id::text, b.bill_no AS number, b.supplier_ref,
+             b.party_id::text AS party_id, p.legal_name AS party_name, p.abn,
+             to_char(b.due_date, 'YYYY-MM-DD') AS due_date,
+             (CASE WHEN b.status = 'posted' THEN abs(s.open_amount) ELSE b.gross_total END)::text AS amount,
+             b.status = 'posted' AS approved,
+             (SELECT pb.batch_no FROM app.payment_batch_item i
+                JOIN app.payment_batch pb ON pb.tenant_id = i.tenant_id AND pb.id = i.batch_id
+               WHERE i.tenant_id = b.tenant_id AND i.bill_id = b.id
+                 AND i.excluded_reason IS NULL AND pb.status <> 'cancelled' LIMIT 1) AS live_batch
+        FROM app.supplier_bill b
+        JOIN app.party p ON p.tenant_id = b.tenant_id AND p.id = b.party_id
+        LEFT JOIN app.subledger_entry s ON s.tenant_id = b.tenant_id AND s.entry_id = b.entry_id
+                                       AND s.control_role = 'AP_CONTROL'
+       WHERE b.company_id = ${companyId}
+         AND (b.status = 'draft' OR (b.status = 'posted' AND s.open_amount <> 0))
+         AND (${includeNotDue} OR b.due_date <= ${dueBy}::date)
+      UNION ALL
+      SELECT 'opening', i.id::text, i.document_no, NULL, i.party_id::text, p.legal_name, p.abn,
+             to_char(i.due_date, 'YYYY-MM-DD'), abs(s.open_amount)::text, true,
+             (SELECT pb.batch_no FROM app.payment_batch_opening_item bi
+                JOIN app.payment_batch pb ON pb.tenant_id = bi.tenant_id AND pb.id = bi.batch_id
+               WHERE bi.tenant_id = i.tenant_id AND bi.opening_item_id = i.id
+                 AND bi.excluded_reason IS NULL AND pb.status <> 'cancelled' LIMIT 1)
         FROM app.opening_balance_item i
+        JOIN app.party p ON p.tenant_id = i.tenant_id AND p.id = i.party_id
         JOIN app.opening_balance o ON o.tenant_id = i.tenant_id AND o.id = i.opening_balance_id
         JOIN app.journal_entry e ON e.tenant_id = o.tenant_id AND e.id = o.entry_id
                                 AND e.status = 'posted'
@@ -583,14 +723,97 @@ export async function dueOpeningItems(
                                   AND s.line_no = i.line_no AND s.control_role = 'AP_CONTROL'
        WHERE i.company_id = ${companyId} AND i.kind = 'ap' AND i.amount < 0
          AND s.currency = ${baseCurrency} AND s.open_amount < 0
-         AND i.due_date <= ${dueBy}::date
-         AND NOT EXISTS (
-           SELECT 1 FROM app.payment_batch_opening_item bi
-             JOIN app.payment_batch pb ON pb.tenant_id = bi.tenant_id AND pb.id = bi.batch_id
-            WHERE bi.tenant_id = i.tenant_id AND bi.opening_item_id = i.id
-              AND bi.excluded_reason IS NULL AND pb.status <> 'cancelled')
-       ORDER BY i.due_date, i.document_no`.execute(trx)
+         AND (${includeNotDue} OR i.due_date <= ${dueBy}::date)
+      UNION ALL
+      SELECT 'refund', r.id::text, r.refund_no, NULL, r.party_id::text, p.legal_name, p.abn,
+             to_char(r.refund_date, 'YYYY-MM-DD'), r.amount::text,
+             EXISTS (SELECT 1 FROM app.customer_refund_approval a
+                      WHERE a.tenant_id = r.tenant_id AND a.refund_id = r.id),
+             (SELECT pb.batch_no FROM app.payment_batch_refund ri
+                JOIN app.payment_batch pb ON pb.tenant_id = ri.tenant_id AND pb.id = ri.batch_id
+               WHERE ri.tenant_id = r.tenant_id AND ri.refund_id = r.id
+                 AND ri.excluded_reason IS NULL AND pb.status <> 'cancelled' LIMIT 1)
+        FROM app.customer_refund r
+        JOIN app.party p ON p.tenant_id = r.tenant_id AND p.id = r.party_id
+       WHERE r.company_id = ${companyId} AND r.status = 'requested' AND r.method = 'bank_batch'
+         AND (${includeNotDue} OR r.refund_date <= ${dueBy}::date)
+       ORDER BY due_date, number NULLS LAST, id`.execute(trx)
   ).rows;
+  const eligibility = new Map(
+    (await paymentEligibility(trx, [...new Set(rows.map((r) => r.party_id))])).map((e) => [
+      e.partyId,
+      e,
+    ]),
+  );
+  return {
+    eligibility,
+    rows: rows.map((r) => {
+      const e = eligibility.get(r.party_id);
+      const reason: ProposalReason | null =
+        r.due_date > dueBy
+          ? 'NOT_DUE'
+          : !r.approved
+            ? 'NOT_APPROVED'
+            : r.live_batch !== null
+              ? 'IN_LIVE_BATCH'
+              : e?.eligible === true
+                ? null
+                : (e?.reason ?? 'NO_VERIFIED_BANK_DETAILS');
+      return {
+        kind: r.kind,
+        id: r.id,
+        number: r.number,
+        supplierRef: r.supplier_ref,
+        partyId: r.party_id,
+        partyName: r.party_name,
+        abnMissing: r.abn === null || r.abn.trim() === '',
+        dueDate: r.due_date,
+        amount: numeric(r.amount),
+        payable: reason === null,
+        reason,
+        batchNo: reason === 'IN_LIVE_BATCH' ? r.live_batch : null,
+        payableFrom: reason === 'BANK_DETAILS_COOLING_OFF' ? (e?.payableFrom ?? null) : null,
+      };
+    }),
+  };
+}
+
+/**
+ * What a batch built now would pay, and what it would not and why (ADR-0153 point 2, SS-PLAT-586):
+ * the same rule createPaymentBatch applies. Reads only.
+ */
+export async function paymentProposal(
+  trx: Trx,
+  c: { companyId: string; dueBy: string; includeNotDue?: boolean },
+): Promise<PaymentProposal> {
+  const companyId = c.companyId.toLowerCase();
+  if (!DATE_RE.test(c.dueBy)) {
+    throw new PaymentBatchError('INVALID_BATCH', 'the due-by date is YYYY-MM-DD');
+  }
+  const company = await trx
+    .selectFrom('app.company')
+    .select('base_currency')
+    .where('id', '=', companyId)
+    .executeTakeFirst();
+  if (!company) throw new PaymentBatchError('INVALID_BATCH', `company ${companyId} is not found`);
+  const { rows } = await candidates(
+    trx,
+    companyId,
+    c.dueBy,
+    company.base_currency,
+    c.includeNotDue === true,
+  );
+  const payable = rows.filter((r) => r.payable);
+  const total = payable.reduce((s, r) => s.plus(r.amount), new Decimal(0));
+  const threshold = await twoReleaserThreshold(trx);
+  return {
+    dueBy: c.dueBy,
+    items: rows,
+    payableCount: payable.length,
+    payableTotal: numeric(total),
+    releasesRequired: total.gt(threshold) ? 2 : 1,
+    twoReleasersAbove: numeric(threshold),
+  };
 }
 
 async function insertBillItems(

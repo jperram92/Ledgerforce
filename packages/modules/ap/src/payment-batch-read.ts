@@ -24,7 +24,18 @@ export interface PaymentBatchListRow {
   readonly releaseCount: number;
   readonly createdByName: string | null;
   readonly createdAt: Date;
+  /** The final release (the batch is released), else null (ADR-0153 point 3). */
+  readonly releasedAt: Date | null;
+  /** The bank's confirmation date, else null. */
+  readonly confirmedOn: string | null;
+  /** Released and unconfirmed: whole days since the release, in the report time zone. */
+  readonly daysAwaitingConfirmation: number | null;
+  /** Released and unconfirmed for 5 days or more. */
+  readonly awaitingConfirmationTooLong: boolean;
 }
+
+/** A released batch unconfirmed this many days is marked on the list (RQ-0273 Q4). */
+export const CONFIRMATION_OVERDUE_DAYS = 5;
 
 /** The company's payment batches, newest first (at most 200). */
 export async function listPaymentBatches(
@@ -42,6 +53,9 @@ export async function listPaymentBatches(
     release_count: number;
     created_by_name: string | null;
     created_at: Date;
+    released_at: Date | null;
+    confirmed_on: string | null;
+    days_waiting: number | null;
   }>`
     SELECT b.id, b.batch_no, b.status, to_char(b.payment_date, 'YYYY-MM-DD') AS payment_date,
            b.total::text AS total, b.payment_count, b.created_at, u.display_name AS created_by_name,
@@ -52,8 +66,17 @@ export async function listPaymentBatches(
           + (SELECT count(*) FROM app.payment_batch_opening_item i
               WHERE i.batch_id = b.id AND i.excluded_reason IS NOT NULL))::int AS excluded_count,
            (SELECT count(*) FROM app.payment_batch_release x WHERE x.batch_id = b.id)::int
-             AS release_count
+             AS release_count,
+           rel.released_at, to_char(c.confirmed_on, 'YYYY-MM-DD') AS confirmed_on,
+           CASE WHEN b.status = 'released' AND c.batch_id IS NULL THEN
+             ((now() AT TIME ZONE app.sod_report_timezone())::date
+              - (rel.released_at AT TIME ZONE app.sod_report_timezone())::date)
+           END AS days_waiting
       FROM app.payment_batch b
+      LEFT JOIN LATERAL (
+        SELECT max(x.released_at) AS released_at FROM app.payment_batch_release x
+         WHERE x.tenant_id = b.tenant_id AND x.batch_id = b.id AND b.status = 'released') rel ON true
+      LEFT JOIN app.payment_batch_confirmation c ON c.tenant_id = b.tenant_id AND c.batch_id = b.id
       LEFT JOIN app.app_user u ON u.tenant_id = b.tenant_id AND u.id = b.created_by
      WHERE b.company_id = ${companyId.toLowerCase()}::uuid
      ORDER BY b.created_at DESC, b.id DESC
@@ -71,6 +94,10 @@ export async function listPaymentBatches(
     releaseCount: b.release_count,
     createdByName: b.created_by_name,
     createdAt: new Date(b.created_at),
+    releasedAt: b.released_at === null ? null : new Date(b.released_at),
+    confirmedOn: b.confirmed_on,
+    daysAwaitingConfirmation: b.days_waiting,
+    awaitingConfirmationTooLong: (b.days_waiting ?? 0) >= CONFIRMATION_OVERDUE_DAYS,
   }));
 }
 
@@ -91,11 +118,14 @@ export async function paymentBatchNames(trx: Trx, b: PaymentBatchView): Promise<
     ...b.excluded.map((x) => x.partyId),
     ...b.refunds.map((x) => x.partyId),
     ...b.excludedRefunds.map((x) => x.partyId),
+    ...b.openingItems.map((x) => x.partyId),
+    ...b.excludedOpeningItems.map((x) => x.partyId),
   ]);
   const billIds = unique([...b.payments.map((x) => x.billId), ...b.excluded.map((x) => x.billId)]);
   const accountIds = unique([
     ...b.payments.map((x) => x.bankAccountId),
     ...b.refunds.map((x) => x.bankAccountId),
+    ...b.openingItems.map((x) => x.bankAccountId),
   ]);
   const userIds = unique([
     b.createdBy,

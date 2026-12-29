@@ -124,6 +124,11 @@ describe('T-0153 AC-1: payment batches read for the release screen', () => {
           release_count: 1,
           created_by_name: 'Casey Clerk',
           created_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+          // T-0538 (ADR-0153 point 3): released today, not yet confirmed.
+          released_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+          confirmed_on: null,
+          days_awaiting_confirmation: 0,
+          awaiting_confirmation_too_long: false,
         },
       ],
     });

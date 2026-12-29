@@ -5,7 +5,8 @@
  * the remittance advices) in the same transaction. It needs ap.payment_batch.release, is
  * idempotent (a repeat returns the first confirmation, replayed) and audited; a draft batch is
  * refused with NOT_CONFIRMABLE, an AP Clerk with 403, and without the posting queue it answers 503
- * (nothing posts without the event that sends the remittances). Real PostgreSQL as lf_app, real
+ * (nothing posts without the event that sends the remittances). Since T-0538 (ADR-0153 point 3) the
+ * route refuses a date before the release or after today, so the batch is confirmed today. Real PostgreSQL as lf_app, real
  * sessions, real pg-boss outbox.
  */
 import 'reflect-metadata';
@@ -21,6 +22,8 @@ let f: LedgerFixture;
 let p: PayablesFixture;
 let api: Api;
 let noQueue: Api;
+/** Today in the report time zone: the route refuses a confirmation before the release or after today (ADR-0153). */
+let today = '';
 let outboxHarness: OutboxHarness;
 const cookies = new Map<string, string>();
 const people: Record<string, { id: string; roles: string[] }> = {
@@ -57,6 +60,12 @@ beforeAll(async () => {
     }
   }
   p = await seedPayablesCompany(f);
+  today =
+    (
+      await f.admin.query<{ d: string }>(
+        `SELECT to_char(now() AT TIME ZONE app.sod_report_timezone(), 'YYYY-MM-DD') AS d`,
+      )
+    ).rows[0]?.d ?? '';
   outboxHarness = await createOutboxHarness(f.tdb);
   const boss = await outboxHarness.startRuntime();
   api = await createApi({
@@ -107,7 +116,7 @@ describe('SS-UC06-07: Batch posts GP-009 on confirmation only', () => {
     await build(id, '2026-11-27');
 
     // Draft: refused, nothing posted.
-    const early = await confirm(id, 'treasurer', { confirmed_on: '2026-11-28' });
+    const early = await confirm(id, 'treasurer', { confirmed_on: today });
     expect(early.status).toBe(422);
     expect(await early.json()).toMatchObject({ error: 'NOT_CONFIRMABLE' });
 
@@ -118,12 +127,12 @@ describe('SS-UC06-07: Batch posts GP-009 on confirmation only', () => {
     expect(await released.json()).toMatchObject({ status: 'released', confirmation: null });
 
     // An AP Clerk cannot confirm; bad input is refused; no queue → 503.
-    expect((await confirm(id, 'apClerk', { confirmed_on: '2026-11-28' })).status).toBe(403);
+    expect((await confirm(id, 'apClerk', { confirmed_on: today })).status).toBe(403);
     expect((await confirm(id, 'treasurer', {})).status).toBe(400);
     const before = await confirm(id, 'treasurer', { confirmed_on: '2026-11-26' });
     expect(before.status).toBe(422);
     expect(await before.json()).toMatchObject({ error: 'INVALID_BATCH' });
-    const unqueued = await confirm(id, 'treasurer', { confirmed_on: '2026-11-28' }, noQueue);
+    const unqueued = await confirm(id, 'treasurer', { confirmed_on: today }, noQueue);
     expect(unqueued.status).toBe(503);
     expect(await unqueued.json()).toMatchObject({ error: 'queue_not_configured' });
     const none = await f.admin.query(
@@ -133,14 +142,14 @@ describe('SS-UC06-07: Batch posts GP-009 on confirmation only', () => {
     expect(none.rows).toHaveLength(0);
 
     const res = await confirm(id, 'treasurer', {
-      confirmed_on: '2026-11-28',
+      confirmed_on: today,
       bank_reference: 'CBA-20261128-001',
     });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { entry_id: string };
     expect(body).toMatchObject({
       batch_id: id,
-      confirmed_on: '2026-11-28',
+      confirmed_on: today,
       bank_reference: 'CBA-20261128-001',
       confirmed_by: people['treasurer']?.id,
       replayed: false,
@@ -167,13 +176,13 @@ describe('SS-UC06-07: Batch posts GP-009 on confirmation only', () => {
     expect(again.status).toBe(200);
     expect(await again.json()).toMatchObject({
       entry_id: body.entry_id,
-      confirmed_on: '2026-11-28',
+      confirmed_on: today,
       replayed: true,
     });
     const got = await call('GET', `/ap/payment-batches/${id}?${q()}`, 'treasurer');
     expect(await got.json()).toMatchObject({
       status: 'released',
-      confirmation: { entry_id: body.entry_id, confirmed_on: '2026-11-28' },
+      confirmation: { entry_id: body.entry_id, confirmed_on: today },
     });
 
     const audit = await f.admin.query<{ action: string; entity_id: string; after: unknown }>(
@@ -188,7 +197,7 @@ describe('SS-UC06-07: Batch posts GP-009 on confirmation only', () => {
         entity_id: id,
         after: {
           entry_id: body.entry_id,
-          confirmed_on: '2026-11-28',
+          confirmed_on: today,
           bank_reference: 'CBA-20261128-001',
           total: '2750.0000',
         },

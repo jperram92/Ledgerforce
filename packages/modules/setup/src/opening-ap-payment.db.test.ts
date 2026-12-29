@@ -20,6 +20,7 @@ import {
   createPaymentBatch,
   exportPaymentBatchAba,
   getPaymentBatch,
+  paymentProposal,
   releasePaymentBatch,
   type PaymentBatchError,
 } from '@ledgerforce/ap';
@@ -116,6 +117,20 @@ const create = (id: string) =>
   );
 
 describe('SS-PLAT-595 payment batches pay the bills brought over at conversion (T-0124 AC-2)', () => {
+  it('SS-PLAT-595 the proposal lists the old bills by their old number, with the reason for each one that cannot be paid', async () => {
+    const pr = await f.inTenant((trx) =>
+      paymentProposal(trx, { companyId: f.companyId, dueBy: '2026-11-30', includeNotDue: true }),
+    );
+    expect(
+      pr.items.filter((i) => i.kind === 'opening').map((i) => [i.number, i.payable, i.reason]),
+    ).toEqual([
+      ['B-77', true, null],
+      ['R-12', false, 'NO_VERIFIED_BANK_DETAILS'],
+      ['B-90', false, 'NOT_DUE'],
+    ]);
+    expect(pr).toMatchObject({ payableCount: 2, payableTotal: '1660.0000' });
+  });
+
   it('SS-PLAT-595 the batch pays the due old bill next to the app bill, names it by its old number, and excludes the one without bank details', async () => {
     batchId = randomUUID();
     const b = await create(batchId);

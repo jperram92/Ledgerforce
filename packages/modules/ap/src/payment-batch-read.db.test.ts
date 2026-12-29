@@ -133,6 +133,8 @@ describe('paymentBatchNames [T-0128]', () => {
       releases: [],
       payments: [],
       excluded: [],
+      openingItems: [],
+      excludedOpeningItems: [],
       refunds: [],
       excludedRefunds: [],
       createdBy: null,
@@ -168,6 +170,8 @@ describe('paymentBatchNames [T-0128]', () => {
       releases: [],
       payments: [],
       excluded: [],
+      openingItems: [],
+      excludedOpeningItems: [],
       refunds: [
         {
           refundId: randomUUID(),

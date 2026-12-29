@@ -49,6 +49,8 @@ import {
   PaymentBatchError,
   paymentBatchNames,
   type PaymentBatchNames,
+  paymentProposal,
+  type PaymentProposal,
   releasePaymentBatch,
   type PaymentBatchView,
   type PaymentConfirmationView,
@@ -69,6 +71,21 @@ const bad = (message: string): never => {
   throw new BadRequestException({ error: 'invalid_payment_batch', message });
 };
 const refusal = (e: unknown): never => {
+  if (e instanceof PaymentBatchError && e.code === 'PROPOSAL_CHANGED') {
+    // DL-1854: each seen item that changed, by name, so the page can show the new proposal.
+    throw new UnprocessableEntityException({
+      error: 'proposal_changed',
+      message: e.message,
+      changes: e.changes.map((x) => ({
+        kind: x.kind,
+        id: x.id,
+        label: x.label,
+        change: x.change,
+        reason: x.reason,
+        amount: x.amount,
+      })),
+    });
+  }
   if (e instanceof PaymentBatchError || e instanceof AbaExportError) {
     throw new UnprocessableEntityException({ error: e.code, message: e.message });
   }
@@ -81,6 +98,63 @@ const uuid = (v: unknown, name: string): string =>
 const str = (v: unknown, name: string): string =>
   typeof v === 'string' ? v : bad(`${name} is required`);
 const actorOf = (req: Request) => principalOf(req)?.userId ?? tokenPrincipalOf(req)?.userId;
+
+const AMOUNT = /^\d{1,15}(\.\d{1,4})?$/;
+/** `seen` (DL-1854): lists of {<id field>, amount}; amounts are decimal strings. */
+const seenList = <K extends string>(v: unknown, idField: K, name: string) => {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > 2000) bad(`seen.${name} must be a list`);
+  return (v as unknown[]).map((x) => {
+    const o = obj(x);
+    const amount = o['amount'];
+    if (typeof amount !== 'string' || !AMOUNT.test(amount)) {
+      bad(`seen.${name}[].amount must be a decimal string`);
+    }
+    return { id: uuid(o[idField], `seen.${name}[].${idField}`), amount: amount as string };
+  });
+};
+const seenOf = (v: unknown) => {
+  if (v === undefined) return undefined;
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) bad('seen must be an object');
+  const o = obj(v);
+  return {
+    bills: seenList(o['bills'], 'bill_id', 'bills').map((x) => ({
+      billId: x.id,
+      amount: x.amount,
+    })),
+    openingItems: seenList(o['opening_items'], 'opening_item_id', 'opening_items').map((x) => ({
+      openingItemId: x.id,
+      amount: x.amount,
+    })),
+    refunds: seenList(o['refunds'], 'refund_id', 'refunds').map((x) => ({
+      refundId: x.id,
+      amount: x.amount,
+    })),
+  };
+};
+
+const proposalOf = (pr: PaymentProposal) => ({
+  due_by: pr.dueBy,
+  payable_count: pr.payableCount,
+  payable_total: pr.payableTotal,
+  releases_required: pr.releasesRequired,
+  two_releasers_above: pr.twoReleasersAbove,
+  items: pr.items.map((i) => ({
+    kind: i.kind,
+    id: i.id,
+    number: i.number,
+    supplier_ref: i.supplierRef,
+    party_id: i.partyId,
+    party_name: i.partyName,
+    abn_missing: i.abnMissing,
+    due_date: i.dueDate,
+    amount: i.amount,
+    payable: i.payable,
+    reason: i.reason,
+    batch_no: i.batchNo,
+    payable_from: i.payableFrom?.toISOString() ?? null,
+  })),
+});
 
 const idFromParam: SubjectFrom = (req) => {
   const id = req.params.id;
@@ -134,6 +208,21 @@ const viewOf = (b: PaymentBatchView) => ({
     reason: x.reason,
     payable_from: x.payableFrom?.toISOString() ?? null,
   })),
+  opening_items: b.openingItems.map((o) => ({
+    opening_item_id: o.openingItemId,
+    document_no: o.documentNo,
+    party_id: o.partyId,
+    amount: o.amount,
+    bank_account_id: o.bankAccountId,
+  })),
+  excluded_opening_items: b.excludedOpeningItems.map((o) => ({
+    opening_item_id: o.openingItemId,
+    document_no: o.documentNo,
+    party_id: o.partyId,
+    amount: o.amount,
+    reason: o.reason,
+    payable_from: o.payableFrom?.toISOString() ?? null,
+  })),
   confirmation: b.confirmation
     ? {
         entry_id: b.confirmation.entryId,
@@ -181,6 +270,18 @@ const namedViewOf = (b: PaymentBatchView, n: PaymentBatchNames) => {
       bill_no: n.bills.get(x.billId) ?? null,
       party_name: n.parties.get(x.partyId) ?? null,
     })),
+    opening_items: b.openingItems.map((o, i) => {
+      const a = n.accounts.get(o.bankAccountId);
+      return {
+        ...v.opening_items[i],
+        party_name: n.parties.get(o.partyId) ?? null,
+        bank_account: a ? { bsb: a.bsb, account_number: a.accountNumber } : null,
+      };
+    }),
+    excluded_opening_items: b.excludedOpeningItems.map((o, i) => ({
+      ...v.excluded_opening_items[i],
+      party_name: n.parties.get(o.partyId) ?? null,
+    })),
   };
 };
 
@@ -196,6 +297,12 @@ const confirmationOf = (c: PaymentConfirmationView) => ({
   payments: c.payments.map((x) => ({
     bill_id: x.billId,
     bill_no: x.billNo,
+    party_id: x.partyId,
+    amount: x.amount,
+  })),
+  opening_items: c.openingItems.map((x) => ({
+    opening_item_id: x.openingItemId,
+    document_no: x.documentNo,
     party_id: x.partyId,
     amount: x.amount,
   })),
@@ -223,7 +330,9 @@ export class ApPaymentBatchesController {
   ) {
     const b = obj(body);
     const by = actorOf(req);
+    const seen = seenOf(b['seen']);
     const batch = await createPaymentBatch(this.tx.get(), {
+      ...(seen ? { seen } : {}),
       companyId: uuid(b['company_id'], 'company_id'),
       id: uuid(id, 'id'),
       paymentDate: str(b['payment_date'], 'payment_date'),
@@ -259,8 +368,31 @@ export class ApPaymentBatchesController {
         release_count: b.releaseCount,
         created_by_name: b.createdByName,
         created_at: b.createdAt.toISOString(),
+        released_at: b.releasedAt?.toISOString() ?? null,
+        confirmed_on: b.confirmedOn,
+        days_awaiting_confirmation: b.daysAwaitingConfirmation,
+        awaiting_confirmation_too_long: b.awaitingConfirmationTooLong,
       })),
     };
+  }
+
+  /**
+   * What a batch built now would pay, and what it would not and why (ADR-0153 point 2): the rule
+   * the create applies. Declared before `:id` so the path is not read as a batch id.
+   */
+  @Get('proposal')
+  @RequirePermission('ap.read')
+  async proposal(
+    @Query('company_id') companyId: string | undefined,
+    @Query('due_by') dueBy: string | undefined,
+    @Query('include_not_due') includeNotDue: string | undefined,
+  ) {
+    const pr = await paymentProposal(this.tx.get(), {
+      companyId: uuid(companyId, 'company_id'),
+      dueBy: str(dueBy, 'due_by'),
+      includeNotDue: includeNotDue === 'true',
+    }).catch(refusal);
+    return proposalOf(pr);
   }
 
   /** One batch with names (T-0153); a batch not in the caller's company is 404. */
@@ -400,6 +532,8 @@ export class ApPaymentBatchesController {
         companyId: uuid(companyId, 'company_id'),
         batchId: uuid(id, 'id'),
         confirmedOn,
+        // ADR-0153 point 3: not before the final release, not after today (report time zone).
+        checkDates: true,
         ...(typeof ref === 'string' ? { bankReference: ref } : {}),
         ...(by ? { confirmedBy: by } : {}),
       },

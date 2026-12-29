@@ -45,6 +45,11 @@ export interface ConfirmPaymentBatchInput {
   /** The bank's reference for the batch (1–100 characters), if any. */
   readonly bankReference?: string;
   readonly confirmedBy?: string;
+  /**
+   * Also refuse a date before the batch's final release or after today, both in the report time
+   * zone (ADR-0153 point 3, DL-1854). The API always asks for it.
+   */
+  readonly checkDates?: boolean;
 }
 
 export interface PaymentConfirmationView {
@@ -265,6 +270,27 @@ export async function confirmPaymentBatch(
       'INVALID_BATCH',
       `the bank cannot confirm ${batch.batchNo} on ${c.confirmedOn}, before its payment date ${batch.paymentDate}`,
     );
+  }
+  if (c.checkDates) {
+    const d = (
+      await sql<{ released: string | null; today: string }>`
+        SELECT to_char(max(r.released_at) AT TIME ZONE app.sod_report_timezone(), 'YYYY-MM-DD')
+                 AS released,
+               to_char(now() AT TIME ZONE app.sod_report_timezone(), 'YYYY-MM-DD') AS today
+          FROM app.payment_batch_release r WHERE r.batch_id = ${batchId}::uuid`.execute(trx)
+    ).rows[0];
+    if (d?.released && c.confirmedOn < d.released) {
+      throw new PaymentBatchError(
+        'NOT_CONFIRMABLE',
+        `${batch.batchNo} was released on ${d.released}; the bank cannot have paid it on ${c.confirmedOn}, before it was released`,
+      );
+    }
+    if (d && c.confirmedOn > d.today) {
+      throw new PaymentBatchError(
+        'NOT_CONFIRMABLE',
+        `${c.confirmedOn} is in the future; confirm ${batch.batchNo} once the bank shows the payment, with the date it was paid`,
+      );
+    }
   }
   const bankReference = c.bankReference?.trim();
   if (bankReference !== undefined && (bankReference.length < 1 || bankReference.length > 100)) {
