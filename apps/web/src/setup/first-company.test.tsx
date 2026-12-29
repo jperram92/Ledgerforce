@@ -71,7 +71,12 @@ describe('SS-PLAT-576 before the first company [T-0516]', () => {
     const user = userEvent.setup();
     const { calls } = start('/sales', { canCreate: true });
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Set up your company' }),
+      // The first render of the file loads the whole app: more than the default second when busy.
+      await screen.findByRole(
+        'heading',
+        { level: 1, name: 'Set up your company' },
+        { timeout: 10_000 },
+      ),
     ).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 1, name: 'Sales' })).toBeNull();
 
@@ -123,7 +128,7 @@ describe('SS-PLAT-576 before the first company [T-0516]', () => {
       first_bas_period_from: '2027-01-01',
     });
     expect(await screen.findByRole('heading', { level: 1, name: 'Sales' })).toBeTruthy();
-  });
+  }, 20_000);
 
   it('someone who may not create it is told the owner has not set it up yet', async () => {
     start('/bank', { canCreate: false });

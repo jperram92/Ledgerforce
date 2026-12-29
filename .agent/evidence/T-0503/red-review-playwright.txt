@@ -1,0 +1,87 @@
+
+Running 8 tests using 2 workers
+
+  ✓  1 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:255:3 › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 390 [T-0503] (9.9s)
+  ✓  2 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:255:3 › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 1440 [T-0503] (12.8s)
+  ✓  3 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:283:3 › SS-PLAT-551 no link when every ended period is recorded @ 390 [T-0503] (5.3s)
+  ✓  4 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:283:3 › SS-PLAT-551 no link when every ended period is recorded @ 1440 [T-0503] (5.5s)
+  ✓  5 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:298:3 › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 390 [T-0503] (8.3s)
+  ✓  6 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:298:3 › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 1440 [T-0503] (9.9s)
+  ✘  7 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:339:3 › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 390 [T-0503] (8.5s)
+  ✘  8 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:339:3 › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 1440 [T-0503] (8.5s)
+
+
+  1) [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:339:3 › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 1440 [T-0503] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('The oldest BAS period not recorded as lodged in LedgerForce is 1 Jan 2026 to 31 Mar 2026. It may have been lodged with the ATO without being recorded here.')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('The oldest BAS period not recorded as lodged in LedgerForce is 1 Jan 2026 to 31 Mar 2026. It may have been lodged with the ATO without being recorded here.') with timeout 5000ms
+      - waiting for getByText('The oldest BAS period not recorded as lodged in LedgerForce is 1 Jan 2026 to 31 Mar 2026. It may have been lodged with the ATO without being recorded here.')
+
+
+      344 |     await open(page, '/reports/bas', width);
+      345 |     await expect(page.getByText('The GST basis changes inside these dates.')).toBeVisible();
+    > 346 |     await expect(page.getByText(TEXT)).toBeVisible();
+          |                                        ^
+      347 |     const link = page.getByRole('link', { name: LINK });
+      348 |     await expect(link).toBeVisible();
+      349 |     await assertPage(page, width);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-oldest-unrecorded.spec.ts:346:40
+
+    Error Context: test-results/web-bas-oldest-unrecorded--d22f0-is-still-shown-1440-T-0503--chromium/error-context.md
+
+    Error Context: test-results/web-bas-oldest-unrecorded--d22f0-is-still-shown-1440-T-0503--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-oldest-unrecorded--d22f0-is-still-shown-1440-T-0503--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-oldest-unrecorded--d22f0-is-still-shown-1440-T-0503--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:339:3 › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 390 [T-0503] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('The oldest BAS period not recorded as lodged in LedgerForce is 1 Jan 2026 to 31 Mar 2026. It may have been lodged with the ATO without being recorded here.')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('The oldest BAS period not recorded as lodged in LedgerForce is 1 Jan 2026 to 31 Mar 2026. It may have been lodged with the ATO without being recorded here.') with timeout 5000ms
+      - waiting for getByText('The oldest BAS period not recorded as lodged in LedgerForce is 1 Jan 2026 to 31 Mar 2026. It may have been lodged with the ATO without being recorded here.')
+
+
+      344 |     await open(page, '/reports/bas', width);
+      345 |     await expect(page.getByText('The GST basis changes inside these dates.')).toBeVisible();
+    > 346 |     await expect(page.getByText(TEXT)).toBeVisible();
+          |                                        ^
+      347 |     const link = page.getByRole('link', { name: LINK });
+      348 |     await expect(link).toBeVisible();
+      349 |     await assertPage(page, width);
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-oldest-unrecorded.spec.ts:346:40
+
+    Error Context: test-results/web-bas-oldest-unrecorded--7f6ec--is-still-shown-390-T-0503--chromium/error-context.md
+
+    Error Context: test-results/web-bas-oldest-unrecorded--7f6ec--is-still-shown-390-T-0503--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-oldest-unrecorded--7f6ec--is-still-shown-390-T-0503--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-oldest-unrecorded--7f6ec--is-still-shown-390-T-0503--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:339:3 › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 1440 [T-0503] 
+    [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:339:3 › SS-PLAT-551 review m2: when the period on screen cannot be prepared, the link to an older period that can is still shown @ 390 [T-0503] 
+  6 passed (40.8s)

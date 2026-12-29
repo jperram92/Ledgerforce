@@ -10,7 +10,7 @@ import type { Database } from '@ledgerforce/db';
 import type { Permission } from '@ledgerforce/shared/rbac';
 import type { Transaction } from 'kysely';
 import { describe, expect, it } from 'vitest';
-import { runOutsideTenantTx, scope, TenantTx, type RunAccess } from './tenant-tx.ts';
+import { AuditTrail, runOutsideTenantTx, scope, TenantTx, type RunAccess } from './tenant-tx.ts';
 
 const fakeTrx = (n: number) => ({ n }) as unknown as Transaction<Database>;
 
@@ -113,5 +113,47 @@ describe('SS-PLAT-212: TenantTx.run refreshes the access view and refuses nestin
     await expect(
       runOutsideTenantTx(h.open, h.authorize, access([], null), () => tx.run(async () => tx.get())),
     ).rejects.toThrow(/use run\(\)/);
+  });
+});
+
+describe('DL-1855 (security review 2 L1): a mutating own-transactions request counts as audited only once the run that wrote the row has committed [T-0518]', () => {
+  const audit = new AuditTrail();
+  const tx = new TenantTx();
+
+  it('a run that writes the row and then fails to commit does not count; a committed one does', async () => {
+    const h = harness([access([], null), access([], null)]);
+    let written = 0;
+    let committed = 0;
+    let failNext = true;
+    // The opener runs the work, then "commits": the first commit fails.
+    const open = async <T>(fn: (trx: Transaction<Database>) => Promise<T>): Promise<T> => {
+      const r = await h.open(fn);
+      if (failNext) {
+        failNext = false;
+        throw new Error('commit failed');
+      }
+      return r;
+    };
+    const extra = {
+      recordAudit: async () => {
+        written += 1;
+      },
+      auditCommitted: () => {
+        committed += 1;
+      },
+    };
+    await runOutsideTenantTx(
+      open,
+      h.authorize,
+      access([], null),
+      async () => {
+        // A handler that catches the failed run and goes on.
+        await tx.run((trx) => audit.record(trx, { entityType: 'x' })).catch(() => undefined);
+        expect({ written, committed }).toEqual({ written: 1, committed: 0 });
+        await tx.run((trx) => audit.record(trx, { entityType: 'x' }));
+      },
+      extra,
+    );
+    expect({ written, committed }).toEqual({ written: 2, committed: 1 });
   });
 });

@@ -18,6 +18,8 @@ import { CommitPoint } from './commit-point.decorator.ts';
 import {
   commitPointMisuse,
   commitPointRoutes,
+  MUTATING_OWN_TRANSACTION_ROUTES,
+  mutatingOwnTransactionRoutes,
   OwnTransactionsCheck,
   ownTransactionsMisuse,
 } from './own-transactions.check.ts';
@@ -304,5 +306,48 @@ describe('SS-PLAT-222 r15 M1: @CommitPoint is allow-listed and refused where it 
         testControllers: [CommitPointChild265],
       }),
     ).rejects.toThrow(/CommitPointChild265\.inherited \(HEAD\)/);
+  });
+});
+
+/**
+ * DL-1855 (T-0518 security review 1 L7, ADR-0108 amendment): a mutating route may run its own
+ * transactions only with `{ mutating: true }`, without @SoD, and only when it is on the pinned
+ * allow-list (the two Salesforce routes that wait for a token exchange).
+ */
+@Controller('t518-own-mutating')
+@AnyMember()
+class MutatingOwn518 {
+  @Post('unlisted')
+  @OwnTransactions({ mutating: true })
+  unlisted(): string {
+    return 'unlisted';
+  }
+
+  @Post('sod')
+  @RequirePermission('ap.bill.approve')
+  @SoD('bill.approve', fromBody('id'))
+  @OwnTransactions({ mutating: true })
+  sod(): string {
+    return 'sod';
+  }
+}
+
+describe('DL-1855: mutating @OwnTransactions routes are allow-listed [T-0518]', () => {
+  it('the only real mutating routes with their own transactions are the Salesforce connect and check', () => {
+    expect(mutatingOwnTransactionRoutes(API_CONTROLLERS)).toEqual([
+      'SalesforceConnectionController.connect',
+      'SalesforceConnectionController.check',
+    ]);
+    expect([...MUTATING_OWN_TRANSACTION_ROUTES]).toEqual([
+      'SalesforceConnectionController.connect',
+      'SalesforceConnectionController.check',
+    ]);
+  });
+
+  it('a mutating route that is not on the list, or that has @SoD, is named even with the flag', () => {
+    expect(ownTransactionsMisuse([MutatingOwn518])).toEqual([
+      'MutatingOwn518.unlisted (POST, not allow-listed)',
+      'MutatingOwn518.sod (POST, @SoD, not allow-listed)',
+    ]);
   });
 });
