@@ -151,11 +151,58 @@ export interface ReceiptResult {
   unallocated: string;
 }
 
-export interface AllocationRequest {
+/** An allocation names a LedgerForce invoice or an invoice from the old system (T-0124). */
+export type AllocationTarget = { invoice_id: string } | { opening_item_id: string };
+
+export type AllocationRequest = AllocationTarget & {
   company_id: string;
-  invoice_id: string;
   amount: string;
   allocation_date: string;
+};
+
+/** GET /ar/open-items (T-0124, T-0537): what a customer still owes, both kinds. */
+export interface OpenItem {
+  kind: 'invoice' | 'opening';
+  id: string;
+  document_no: string;
+  document_date: string;
+  due_date: string;
+  party_id: string;
+  party_name: string;
+  amount: string;
+  open: string;
+}
+
+/** GET /ar/receipts/similar (T-0537): perhaps the same payment. */
+export interface SimilarReceipt {
+  id: string;
+  receipt_no: string;
+  receipt_date: string;
+  amount: string;
+  method: ReceiptRow['method'];
+  reference: string | null;
+  stripe: boolean;
+  matched: boolean;
+}
+
+/** GET /ar/deposit-accounts (T-0537). */
+export interface DepositAccount {
+  id: string;
+  name: string;
+  account_number: string;
+  gl_account_id: string;
+}
+
+/** POST /ar/receipts (T-0046; T-0537 page). */
+export interface ReceiptRequest {
+  company_id: string;
+  party_id: string;
+  receipt_date: string;
+  amount: string;
+  method: ReceiptRow['method'];
+  deposit_to: { account_id: string };
+  reference?: string;
+  allocations: (AllocationTarget & { amount: string })[];
 }
 
 /** PUT /ar/credit-notes/:id, GET /ar/credit-notes/:id, POST …/approve (T-0045). */
@@ -345,6 +392,16 @@ export interface PdfReviewDecision {
 
 export interface SalesClient {
   receipts(companyId: string): Promise<{ receipts: ReceiptRow[] }>;
+  recordReceipt(body: ReceiptRequest, idempotencyKey: string): Promise<ReceiptResult>;
+  openItems(
+    companyId: string,
+    q?: { partyId?: string; amount?: string },
+  ): Promise<{ items: OpenItem[] }>;
+  similarReceipts(
+    companyId: string,
+    q: { partyId: string; amount: string; date: string },
+  ): Promise<{ receipts: SimilarReceipt[] }>;
+  depositAccounts(companyId: string): Promise<{ accounts: DepositAccount[] }>;
   allocate(
     receiptId: string,
     body: AllocationRequest,
@@ -438,6 +495,18 @@ export function createSalesClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Sales
   const co = (companyId: string) => `company_id=${seg(companyId)}`;
   return {
     receipts: (companyId) => get(`/ar/receipts?${co(companyId)}&unallocated=true`),
+    recordReceipt: (body, key) => send('POST', '/ar/receipts', body, { 'idempotency-key': key }),
+    openItems: (companyId, q = {}) =>
+      get(
+        `/ar/open-items?${co(companyId)}${q.partyId ? `&party_id=${seg(q.partyId)}` : ''}${
+          q.amount ? `&amount=${seg(q.amount)}` : ''
+        }`,
+      ),
+    similarReceipts: (companyId, q) =>
+      get(
+        `/ar/receipts/similar?${co(companyId)}&party_id=${seg(q.partyId)}&amount=${seg(q.amount)}&date=${seg(q.date)}`,
+      ),
+    depositAccounts: (companyId) => get(`/ar/deposit-accounts?${co(companyId)}`),
     allocate: (receiptId, body, key) =>
       send('POST', `/ar/receipts/${seg(receiptId)}/allocations`, body, { 'idempotency-key': key }),
     paymentStatus: (companyId, invoiceId) =>

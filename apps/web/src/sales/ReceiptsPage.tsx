@@ -21,7 +21,9 @@ import {
   useFailureRouting,
 } from '../admin/common.tsx';
 import { useServices } from '../env.tsx';
-import { amountInput, invoicesFor, PAYMENT_WORD } from './cash-logic.ts';
+import { amountInput, PAYMENT_WORD } from './cash-logic.ts';
+import { itemLabel } from './payment-logic.ts';
+import { RecordPaymentForm, type PaymentDone } from './RecordPaymentForm.tsx';
 import type { ReceiptRow } from './client.ts';
 import { AR_READERS, useCompany } from './InvoicesPage.tsx';
 
@@ -38,6 +40,8 @@ const receiptsKey = (companyId: string) => ['ar', 'receipts', companyId] as cons
 interface Done {
   invoiceId: string;
   invoiceNo: string;
+  /** An invoice from the old system: no payment status route (T-0124). */
+  opening?: boolean;
 }
 
 export function ReceiptsPage() {
@@ -95,6 +99,7 @@ export function ReceiptsPage() {
     const receipt = receipts.find((r) => r.id === chosen);
     body = (
       <>
+        {canAllocate ? <RecordRegion companyId={companyId} /> : null}
         {done ? <PaidNote companyId={companyId} done={done} /> : null}
         {receipts.length === 0 ? (
           <Empty heading="No receipts waiting">
@@ -197,7 +202,14 @@ function PaidNote({ companyId, done }: { companyId: string; done: Done }) {
   const status = useQuery({
     queryKey: ['ar', 'invoice', done.invoiceId, 'payment-status'],
     queryFn: () => sales.paymentStatus(companyId, done.invoiceId),
+    enabled: !done.opening,
   });
+  if (done.opening)
+    return (
+      <p className="admin-state" role="status">
+        Allocated to {done.invoiceNo}, an invoice from your old system.
+      </p>
+    );
   if (!status.data) return null;
   return (
     <p className="admin-state" role="status">
@@ -222,33 +234,40 @@ function AllocateForm({
   const { sales } = useServices();
   const queryClient = useQueryClient();
   const headingId = useId();
+  // T-0124: the customer's open items, invoices from the old system included.
   const invoices = useQuery({
-    queryKey: ['ar', 'invoices', companyId, 'posted'],
-    queryFn: () => sales.invoices(companyId, 'posted'),
+    queryKey: ['ar', 'open-items', companyId, receipt.party_id],
+    queryFn: () => sales.openItems(companyId, { partyId: receipt.party_id }),
   });
-  const options = invoicesFor(invoices.data?.invoices ?? [], receipt.party_id);
+  const options = invoices.data?.items ?? [];
   const [picked, setPicked] = useState('');
   const invoiceId = picked || options[0]?.id || '';
   const invoice = options.find((i) => i.id === invoiceId);
   const [amount, setAmount] = useState(() => amountInput(receipt.unallocated));
   const [date, setDate] = useState(receipt.receipt_date);
   const [key, setKey] = useState(newKey);
-  const status = useQuery({
-    queryKey: ['ar', 'invoice', invoiceId, 'payment-status'],
-    queryFn: () => sales.paymentStatus(companyId, invoiceId),
-    enabled: !!invoiceId,
-  });
   const allocate = useMutation({
     mutationFn: () =>
       sales.allocate(
         receipt.id,
-        { company_id: companyId, invoice_id: invoiceId, amount, allocation_date: date },
+        {
+          company_id: companyId,
+          ...(invoice?.kind === 'opening'
+            ? { opening_item_id: invoiceId }
+            : { invoice_id: invoiceId }),
+          amount,
+          allocation_date: date,
+        },
         key,
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['ar', 'invoice', invoiceId] });
       await queryClient.invalidateQueries({ queryKey: receiptsKey(companyId) });
-      onDone({ invoiceId, invoiceNo: invoice?.invoice_no ?? '' });
+      onDone({
+        invoiceId,
+        invoiceNo: invoice?.document_no ?? '',
+        opening: invoice?.kind === 'opening',
+      });
     },
     // A refused allocation wrote nothing; the next try is a new request.
     onError: () => setKey(newKey()),
@@ -286,8 +305,8 @@ function AllocateForm({
         />
       ) : options.length === 0 ? (
         <p className="admin-note">
-          {receipt.party_name} has no posted invoice to allocate this receipt to. It stays as their
-          credit until one is posted.
+          {receipt.party_name} owes nothing to allocate this receipt to. It stays as their credit
+          until an invoice is posted.
         </p>
       ) : (
         <form className="admin-form" onSubmit={submit} noValidate>
@@ -299,17 +318,13 @@ function AllocateForm({
           >
             {options.map((i) => (
               <option key={i.id} value={i.id}>
-                {i.invoice_no}, due {i.due_date}
+                {itemLabel(i)}, due {i.due_date}
               </option>
             ))}
           </select>
-          {status.data ? (
+          {invoice ? (
             <p className="admin-note" id="alloc-open">
-              {invoice?.invoice_no} is{' '}
-              <span className="word" data-status={status.data.status}>
-                {PAYMENT_WORD[status.data.status]}
-              </span>
-              ; still owing <Money value={status.data.open} />.
+              {invoice.document_no}: still owing <Money value={invoice.open} />.
             </p>
           ) : null}
           <label htmlFor="alloc-amount">Amount</label>
@@ -330,7 +345,7 @@ function AllocateForm({
             onChange={(e) => change(setDate)(e.target.value)}
           />
           <button type="submit" className="primary" disabled={allocate.isPending || !invoiceId}>
-            Allocate to {invoice?.invoice_no}
+            Allocate to {invoice?.document_no}
           </button>
           {refused ? (
             <p className="refusal" role="alert">
@@ -340,6 +355,65 @@ function AllocateForm({
             <Refusal error={allocate.error} />
           )}
         </form>
+      )}
+    </section>
+  );
+}
+
+/**
+ * T-0537 AC-1: record a payment from any customer who owes something (invoices from the old
+ * system included, T-0124). A payment in advance is invoiced first (T-0534 section 3).
+ */
+function RecordRegion({ companyId }: { companyId: string }) {
+  const { sales } = useServices();
+  const headingId = useId();
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState<PaymentDone | null>(null);
+  const [n, setN] = useState(0);
+  const owing = useQuery({
+    queryKey: ['ar', 'open-items', companyId, 'all'],
+    queryFn: () => sales.openItems(companyId),
+    enabled: open,
+  });
+  const customers = [
+    ...new Map((owing.data?.items ?? []).map((i) => [i.party_id, i.party_name])).entries(),
+  ].map(([id, name]) => ({ id, name }));
+  return (
+    <section className="admin-block" aria-labelledby={headingId}>
+      <h2 id={headingId}>Record a payment</h2>
+      {done ? (
+        <div role="status">
+          <p className="admin-state">Payment {done.receiptNo ?? ''} recorded.</p>
+          {done.unallocated ? <p>{done.unallocated}</p> : null}
+        </div>
+      ) : null}
+      {!open ? (
+        <button type="button" className="secondary" onClick={() => setOpen(true)}>
+          Record a payment from a customer
+        </button>
+      ) : owing.isPending ? (
+        <Loading what="customers who owe you" />
+      ) : owing.isError ? (
+        <Failure
+          heading="We could not load what customers owe"
+          error={owing.error}
+          onRetry={() => void owing.refetch()}
+        />
+      ) : customers.length === 0 ? (
+        <p className="admin-note">
+          No customer owes anything. For a deposit or a payment in advance, issue the invoice first,
+          dated no later than the day you received the money, then record the payment.
+        </p>
+      ) : (
+        <RecordPaymentForm
+          key={n}
+          companyId={companyId}
+          customers={customers}
+          onDone={(d) => {
+            setDone(d);
+            setN((k) => k + 1);
+          }}
+        />
       )}
     </section>
   );

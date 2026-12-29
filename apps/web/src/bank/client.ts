@@ -67,6 +67,23 @@ export interface Suggestion {
   basis: 'reference' | 'amount' | null;
 }
 
+/** POST /bank-rec/lines/:id/receipt (T-0537). */
+export type LineReceiptRequest =
+  | {
+      party_id: string;
+      method?: 'eft' | 'cheque' | 'cash' | 'card';
+      reference?: string;
+      allocations: (({ invoice_id: string } | { opening_item_id: string }) & { amount: string })[];
+    }
+  | { receipt_id: string };
+
+export interface LineReceiptResult {
+  match_id: string;
+  receipt_id: string;
+  entry_id: string;
+  replayed: boolean;
+}
+
 export interface StatementLine {
   id: string;
   statement_id: string;
@@ -205,6 +222,16 @@ export interface BankClient {
     input: TransactionInput,
     key: string,
   ): Promise<TransactionResult>;
+  /**
+   * T-0537: a customer payment on a money-in line, recorded and matched in one step
+   * (`party_id`), or a receipt recorded earlier matched to it (`receipt_id`).
+   */
+  recordLineReceipt(
+    companyId: string,
+    lineId: string,
+    body: LineReceiptRequest,
+    key: string,
+  ): Promise<LineReceiptResult>;
   /** The journal createTransaction would post for the same input (T-0150). Writes nothing. */
   previewTransaction(
     companyId: string,
@@ -286,6 +313,13 @@ export function createBankClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): BankCl
       send(
         'GET',
         `/bank-rec/accounts/${seg(accountId)}/lines?${co(companyId)}&statement_id=${seg(statementId)}`,
+      ),
+    recordLineReceipt: (companyId, lineId, body, key) =>
+      send(
+        'POST',
+        `/bank-rec/lines/${seg(lineId)}/receipt`,
+        { company_id: companyId, ...body },
+        key,
       ),
     createTransaction: (companyId, lineId, input, key) =>
       send(

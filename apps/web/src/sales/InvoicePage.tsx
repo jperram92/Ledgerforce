@@ -21,6 +21,7 @@ import {
   useFailureRouting,
 } from '../admin/common.tsx';
 import { useServices } from '../env.tsx';
+import { RecordPaymentForm, type PaymentDone } from './RecordPaymentForm.tsx';
 import { typeGloss } from '../gl/gl-logic.ts';
 import type { ApprovedInvoice, Invoice } from './client.ts';
 import { approvalNote, approveRefusalText } from './invoice-approve.ts';
@@ -421,6 +422,9 @@ export function InvoicePage({
           canCredit={access.can('ar.credit_note.create')}
         />
       ) : null}
+      {inv.status === 'posted' && access.can('ar.receipt.record') ? (
+        <PaymentRegion companyId={companyId} invoiceId={inv.id} />
+      ) : null}
       {inv.status === 'posted' && access.can('ar.credit_note.create') ? (
         <p className="admin-note">
           <Link to="/sales/credit-notes" search={{ invoice: inv.id }}>
@@ -432,5 +436,43 @@ export function InvoicePage({
         <Link to="/sales/invoices">All invoices</Link>
       </p>
     </>
+  );
+}
+
+/**
+ * T-0537 AC-1: record a payment of this invoice (its customer and the invoice ticked, the open
+ * amount filled in). Shown while something is still owed on it.
+ */
+function PaymentRegion({ companyId, invoiceId }: { companyId: string; invoiceId: string }) {
+  const { sales } = useServices();
+  const [done, setDone] = useState<PaymentDone | null>(null);
+  const [n, setN] = useState(0);
+  const items = useQuery({
+    queryKey: ['ar', 'open-items', companyId, 'invoice', invoiceId],
+    queryFn: () => sales.openItems(companyId),
+  });
+  const item = items.data?.items.find((i) => i.kind === 'invoice' && i.id === invoiceId);
+  if (!done && !item) return null;
+  return (
+    <Region heading="Record a payment">
+      {done ? (
+        <div role="status">
+          <p className="admin-state">Payment {done.receiptNo ?? ''} recorded.</p>
+          {done.unallocated ? <p>{done.unallocated}</p> : null}
+        </div>
+      ) : null}
+      {item ? (
+        <RecordPaymentForm
+          key={n}
+          companyId={companyId}
+          party={{ id: item.party_id, name: item.party_name }}
+          preselect={item}
+          onDone={(d) => {
+            setDone(d);
+            setN((k) => k + 1);
+          }}
+        />
+      ) : null}
+    </Region>
   );
 }
