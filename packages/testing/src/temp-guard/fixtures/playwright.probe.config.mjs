@@ -14,6 +14,6 @@ export default defineConfig({
   outputDir: process.env['LF_PROBE_OUT'] ?? resolve(root, 'test-results'),
   reporter: [['list']],
   workers: 1,
-  // the repository config names its global setup relative to the repository root
-  ...(typeof repo.globalSetup === 'string' ? { globalSetup: resolve(root, repo.globalSetup) } : {}),
+  // the repository config names its global setups (one or a list) relative to the repository root
+  globalSetup: [repo.globalSetup ?? []].flat().map((file) => resolve(root, file)),
 });

@@ -81,6 +81,9 @@ try {
   await root.connect();
   const name = `lf_e2e_${randomBytes(6).toString('hex')}`;
   try {
+    // Two specs may share one server (DL-1863): only one sets up its roles at a time. The lock ends
+    // with this connection.
+    await root.query(`SELECT pg_advisory_lock(hashtext('lf-e2e-bootstrap'))`);
     await bootstrapCluster(root, {
       migrator: ROLE_PASSWORD,
       app: ROLE_PASSWORD,

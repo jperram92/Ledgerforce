@@ -9950,3 +9950,10 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: GitHub's browser run on a3516f20 passed all 490 tests and then failed on this file. T-0464 brought the first Playwright specs that start a real database, so on GitHub they start Testcontainers, whose `withFileLock` (12.2.1, build/common/file-lock.js) writes the file into os.tmpdir() and never removes it. No test creates it, and the guard removes it with the run folder.
 - Alternatives: removing the file in the specs (another container start may be using it); running those specs without a database (they exist to test the real API).
 - ADR: none · Status: accepted
+
+### DL-1863 — One test database container per Playwright run, started before the first browser (T-0464)
+- Date: 2026-12-29 · By: claude · Task: T-0464 · Category: testing
+- Decision: with Docker, Playwright's global setup starts one PostgreSQL container and gives its URL to the specs that run the real API; each still creates its own database. Role set-up in the shared server is taken in turn (advisory lock). Without Docker nothing changes.
+- Why: on ba3d269c four BAS browser tests on GitHub saw an empty page for 5 s; 499 passed. Each failure began within seconds of a spec's database container, or its helper container about 10 s later, stopping. A container that starts or stops changes the machine's network, and Chromium then aborts every request in flight. Reproduced here without Docker: 8 of 8 page loads worked on a quiet network; 8 of 8 stayed empty, with ERR_NETWORK_CHANGED, while a temporary network interface came and went. No product code is involved.
+- Alternatives: longer waits or retries (the page never recovers, and they hide real faults); running those specs last (their own pages still meet each other's containers).
+- ADR: none · Status: accepted
