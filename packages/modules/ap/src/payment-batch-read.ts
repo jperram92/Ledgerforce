@@ -48,6 +48,8 @@ export async function listPaymentBatches(
            ((SELECT count(*) FROM app.payment_batch_item i
               WHERE i.batch_id = b.id AND i.excluded_reason IS NOT NULL)
           + (SELECT count(*) FROM app.payment_batch_refund i
+              WHERE i.batch_id = b.id AND i.excluded_reason IS NOT NULL)
+          + (SELECT count(*) FROM app.payment_batch_opening_item i
               WHERE i.batch_id = b.id AND i.excluded_reason IS NOT NULL))::int AS excluded_count,
            (SELECT count(*) FROM app.payment_batch_release x WHERE x.batch_id = b.id)::int
              AS release_count

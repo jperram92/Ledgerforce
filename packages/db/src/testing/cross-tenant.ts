@@ -198,6 +198,17 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     amount: () => '1',
     excluded_reason: () => 'NO_VERIFIED_BANK_DETAILS',
   },
+  // T-0124 AC-2 (migration 0126): an opening AP item's batch line, excluded (its guard checks the
+  // opening item only for a paid line, as payment_batch_refund); a remittance attempt.
+  'app.payment_batch_opening_item': {
+    amount: () => '1',
+    excluded_reason: () => 'NO_VERIFIED_BANK_DETAILS',
+  },
+  'app.payment_batch_remittance': {
+    attempt: () => '1',
+    origin: () => 'auto',
+    status: () => 'no_recipient',
+  },
   // T-0057: bank confirmation of a batch (bank reference length CHECK).
   'app.payment_batch_confirmation': { bank_reference: () => 'BANK-REF-1' },
   // T-0241 (migration 0089): a recorded ABA file and a cancellation (format, length, status CHECKs).

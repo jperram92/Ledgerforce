@@ -89,6 +89,26 @@ export interface PaymentBatchView {
     reason: ExclusionReason;
     payableFrom: Date | null;
   }[];
+  /**
+   * Bills brought over at conversion (opening AP items, GP-037) paid in the batch, after the bills
+   * and before the refunds, named by their old bill number (T-0124 AC-2, DL-1862).
+   */
+  readonly openingItems: readonly {
+    openingItemId: string;
+    documentNo: string;
+    partyId: string;
+    amount: string;
+    bankAccountId: string;
+  }[];
+  /** Due opening AP items not paid in this batch, with the reason. */
+  readonly excludedOpeningItems: readonly {
+    openingItemId: string;
+    documentNo: string;
+    partyId: string;
+    amount: string;
+    reason: ExclusionReason;
+    payableFrom: Date | null;
+  }[];
   readonly createdBy: string | null;
   /** The bank's confirmation and its GP-009 entry (T-0057); null until confirmed. */
   readonly confirmation: {
@@ -172,6 +192,23 @@ export async function getPaymentBatch(
     .select([
       'i.refund_id',
       'r.refund_no',
+      'i.party_id',
+      'i.amount',
+      'i.bank_account_id',
+      'i.excluded_reason',
+      'i.payable_from',
+    ])
+    .where('i.batch_id', '=', b.id)
+    .orderBy('i.line_no')
+    .execute();
+  const openingRows = await trx
+    .selectFrom('app.payment_batch_opening_item as i')
+    .innerJoin('app.opening_balance_item as o', (j) =>
+      j.onRef('o.tenant_id', '=', 'i.tenant_id').onRef('o.id', '=', 'i.opening_item_id'),
+    )
+    .select([
+      'i.opening_item_id',
+      'o.document_no',
       'i.party_id',
       'i.amount',
       'i.bank_account_id',
@@ -272,11 +309,40 @@ export async function getPaymentBatch(
           ]
         : [],
     ),
+    openingItems: openingRows.flatMap((i) =>
+      i.bank_account_id !== null && i.excluded_reason === null
+        ? [
+            {
+              openingItemId: i.opening_item_id,
+              documentNo: i.document_no,
+              partyId: i.party_id,
+              amount: numeric(i.amount),
+              bankAccountId: i.bank_account_id,
+            },
+          ]
+        : [],
+    ),
+    excludedOpeningItems: openingRows.flatMap((i) =>
+      i.excluded_reason !== null
+        ? [
+            {
+              openingItemId: i.opening_item_id,
+              documentNo: i.document_no,
+              partyId: i.party_id,
+              amount: numeric(i.amount),
+              reason: i.excluded_reason,
+              payableFrom: i.payable_from,
+            },
+          ]
+        : [],
+    ),
     createdBy: b.created_by,
     confirmation: confirmation
       ? {
           // A refunds-only batch's row names a GP-006 entry (migration 0049); it has no GP-009.
-          entryId: items.some((i) => i.excluded_reason === null) ? confirmation.entry_id : null,
+          entryId: [...items, ...openingRows].some((i) => i.excluded_reason === null)
+            ? confirmation.entry_id
+            : null,
           confirmedOn: confirmation.confirmed_on,
           bankReference: confirmation.bank_reference,
           confirmedBy: confirmation.confirmed_by,
@@ -358,6 +424,9 @@ export async function createPaymentBatch(
               AND i.excluded_reason IS NULL AND pb.status <> 'cancelled')
        ORDER BY b.due_date, b.bill_no`.execute(trx)
   ).rows;
+  // Bills brought over at conversion (T-0124 AC-2, DL-1862): `ap` credit items of the live opening
+  // entry, in the base currency, still open, due by the date, that no live batch pays.
+  const openingDue = await dueOpeningItems(trx, companyId, c.dueBy, company.base_currency);
   // Requested and approved (ADR-0074) bank refunds (T-0055) payable by the due-by date that no
   // live batch pays.
   const refundsDue = (
@@ -379,22 +448,28 @@ export async function createPaymentBatch(
   const eligibility = new Map(
     (
       await paymentEligibility(trx, [
-        ...new Set([...due.map((d) => d.party_id), ...refundsDue.map((r) => r.party_id)]),
+        ...new Set([
+          ...due.map((d) => d.party_id),
+          ...openingDue.map((o) => o.party_id),
+          ...refundsDue.map((r) => r.party_id),
+        ]),
       ])
     ).map((e) => [e.partyId, e]),
   );
   const payable = due.filter((d) => eligibility.get(d.party_id)?.eligible === true);
   const payableRefunds = refundsDue.filter((r) => eligibility.get(r.party_id)?.eligible === true);
-  if (payable.length + payableRefunds.length === 0) {
+  const payableOpening = openingDue.filter((o) => eligibility.get(o.party_id)?.eligible === true);
+  if (payable.length + payableOpening.length + payableRefunds.length === 0) {
     throw new PaymentBatchError(
       'NOTHING_DUE',
-      `nothing due by ${c.dueBy} can be paid now (${String(due.length)} bills and ${String(refundsDue.length)} refunds due, all excluded or already in a batch)`,
+      `nothing due by ${c.dueBy} can be paid now (${String(due.length + openingDue.length)} bills and ${String(refundsDue.length)} refunds due, all excluded or already in a batch)`,
     );
   }
-  const total = [...payable.map((d) => d.open), ...payableRefunds.map((r) => r.amount)].reduce(
-    (s, a) => s.plus(a),
-    new Decimal(0),
-  );
+  const total = [
+    ...payable.map((d) => d.open),
+    ...payableOpening.map((o) => o.open),
+    ...payableRefunds.map((r) => r.amount),
+  ].reduce((s, a) => s.plus(a), new Decimal(0));
   const batchNo = await nextNumber(trx, companyId, PAYMENT_BATCH_NUMBER_SERIES);
   await trx
     .insertInto('app.payment_batch')
@@ -407,7 +482,7 @@ export async function createPaymentBatch(
       account_id: c.accountId,
       currency: company.base_currency,
       total: numeric(total),
-      payment_count: payable.length + payableRefunds.length,
+      payment_count: payable.length + payableOpening.length + payableRefunds.length,
       created_by: c.createdBy ?? null,
     })
     .execute();
@@ -415,6 +490,32 @@ export async function createPaymentBatch(
   const ordered = [...payable, ...due.filter((d) => !payable.includes(d))];
   if (ordered.length > 0) {
     await insertBillItems(trx, companyId, id, ordered, eligibility);
+  }
+  const orderedOpening = [
+    ...payableOpening,
+    ...openingDue.filter((o) => !payableOpening.includes(o)),
+  ];
+  if (orderedOpening.length > 0) {
+    await trx
+      .insertInto('app.payment_batch_opening_item')
+      .values(
+        orderedOpening.map((o, i) => {
+          const e = eligibility.get(o.party_id);
+          const ok = e?.eligible === true;
+          return {
+            company_id: companyId,
+            batch_id: id,
+            line_no: i + 1,
+            opening_item_id: o.opening_item_id,
+            party_id: o.party_id,
+            amount: numeric(o.open),
+            bank_account_id: ok ? (e.bankAccountId ?? null) : null,
+            excluded_reason: ok ? null : (e?.reason ?? 'NO_VERIFIED_BANK_DETAILS'),
+            payable_from: ok ? null : (e?.payableFrom ?? null),
+          };
+        }),
+      )
+      .execute();
   }
   const orderedRefunds = [
     ...payableRefunds,
@@ -443,6 +544,53 @@ export async function createPaymentBatch(
       .execute();
   }
   return getPaymentBatch(trx, companyId, id);
+}
+
+/**
+ * Due opening AP items (GP-037) that can still be paid: kind `ap`, a credit (money we owe), on the
+ * company's live (posted) opening entry, in the base currency, with an open credit, due by `dueBy`
+ * and in no live batch; oldest due first (T-0124 AC-2, DL-1862).
+ */
+export async function dueOpeningItems(
+  trx: Trx,
+  companyId: string,
+  dueBy: string,
+  baseCurrency: string,
+): Promise<
+  {
+    opening_item_id: string;
+    party_id: string;
+    document_no: string;
+    due_date: string;
+    open: string;
+  }[]
+> {
+  return (
+    await sql<{
+      opening_item_id: string;
+      party_id: string;
+      document_no: string;
+      due_date: string;
+      open: string;
+    }>`
+      SELECT i.id::text AS opening_item_id, i.party_id::text AS party_id, i.document_no,
+             to_char(i.due_date, 'YYYY-MM-DD') AS due_date, abs(s.open_amount)::text AS open
+        FROM app.opening_balance_item i
+        JOIN app.opening_balance o ON o.tenant_id = i.tenant_id AND o.id = i.opening_balance_id
+        JOIN app.journal_entry e ON e.tenant_id = o.tenant_id AND e.id = o.entry_id
+                                AND e.status = 'posted'
+        JOIN app.subledger_entry s ON s.tenant_id = i.tenant_id AND s.entry_id = o.entry_id
+                                  AND s.line_no = i.line_no AND s.control_role = 'AP_CONTROL'
+       WHERE i.company_id = ${companyId} AND i.kind = 'ap' AND i.amount < 0
+         AND s.currency = ${baseCurrency} AND s.open_amount < 0
+         AND i.due_date <= ${dueBy}::date
+         AND NOT EXISTS (
+           SELECT 1 FROM app.payment_batch_opening_item bi
+             JOIN app.payment_batch pb ON pb.tenant_id = bi.tenant_id AND pb.id = bi.batch_id
+            WHERE bi.tenant_id = i.tenant_id AND bi.opening_item_id = i.id
+              AND bi.excluded_reason IS NULL AND pb.status <> 'cancelled')
+       ORDER BY i.due_date, i.document_no`.execute(trx)
+  ).rows;
 }
 
 async function insertBillItems(

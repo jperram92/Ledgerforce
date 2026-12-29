@@ -9988,3 +9988,14 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Why: GitHub's browser run on a3516f20 passed all 490 tests and then failed on this file. T-0464 brought the first Playwright specs that start a real database, so on GitHub they start Testcontainers, whose `withFileLock` (12.2.1, build/common/file-lock.js) writes the file into os.tmpdir() and never removes it. No test creates it, and the guard removes it with the run folder.
 - Alternatives: removing the file in the specs (another container start may be using it); running those specs without a database (they exist to test the real API).
 - ADR: none · Status: accepted
+
+### DL-1862 — Payment batches pay the bills brought over at conversion; GP-009 covers them, no new golden (T-0538, T-0124 AC-2)
+- Date: 2026-12-29 · By: claude · Task: T-0538, T-0124 · Category: accounting
+- Decision:
+  - (1) A due opening AP item (GP-037, `app.opening_balance_item` of kind `ap` with a credit amount, its opening entry posted, its open item still open, in no live batch) is payable next to app bills. It is subject to the same bank-detail rules, listed in the proposal, and recorded in a new append-only table `app.payment_batch_opening_item` (like `app.payment_batch_refund`).
+  - (2) Confirmation posts it inside the batch's one GP-009 entry as one AP_CONTROL debit with the supplier, memo the old bill number, allocated to the opening open item. No new golden posting: GP-009's lines, accounts and signs are unchanged, and GP-037 settles opening items "like any open item". This is decided under the standing delegation (DL-0263).
+  - (3) The proposal, batch, bank file and remittance advice name it by its old bill number.
+  - (4) The test is `packages/modules/setup/src/opening-ap-payment.db.test.ts`, not the card's AP path, because @ledgerforce/setup already depends on @ledgerforce/ap.
+- Why: a converted company otherwise cannot pay the bills it brought over through a batch (RQ-0273 Q8). Xero, MYOB and QuickBooks pay conversion bills through the normal bill payment.
+- Alternatives: converting each opening item into an app bill (a second document for the same debt, with GP-008 not applicable); a separate golden variant of GP-009 (identical lines, adds nothing); a nullable `bill_id` on `app.payment_batch_item` (changes a merged table's meaning and its foreign key).
+- ADR: ADR-0153 · Status: accepted

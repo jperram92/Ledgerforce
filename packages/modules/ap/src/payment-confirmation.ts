@@ -19,6 +19,10 @@
  * credits the bank with the bills' total only, and a batch that pays only refunds has no GP-009
  * entry: its confirmation row names its first refund's GP-006 entry (migration 0049) and the view
  * reports entryId null.
+ *
+ * Bills brought over at conversion (opening AP items, GP-037; T-0124 AC-2, DL-1862) are paid in the
+ * same GP-009 entry, after the bills: one AP control debit each, memo the old bill number,
+ * allocated to the opening entry's open item. GP-009 covers them unchanged.
  */
 import type { Database } from '@ledgerforce/db';
 import { payCustomerRefund, RefundError } from '@ledgerforce/ar';
@@ -56,6 +60,13 @@ export interface PaymentConfirmationView {
   readonly replayed: boolean;
   /** The payments posted, in batch line order. */
   readonly payments: readonly { billId: string; billNo: string; partyId: string; amount: string }[];
+  /** The bills brought over at conversion paid, by their old number (DL-1862). */
+  readonly openingItems: readonly {
+    openingItemId: string;
+    documentNo: string;
+    partyId: string;
+    amount: string;
+  }[];
   /** The customer refunds paid, each with its own GP-006 entry (T-0055). */
   readonly refunds: readonly {
     refundId: string;
@@ -99,12 +110,39 @@ async function paymentsOf(trx: Trx, batch: PaymentBatchView) {
   });
 }
 
-/** The batch's payments with bill numbers and references (for confirmations and remittances). */
+/** The batch's opening AP items with their opening entry's open item (DL-1862). */
+async function openingOf(trx: Trx, batch: PaymentBatchView) {
+  const ids = batch.openingItems.map((o) => o.openingItemId);
+  if (ids.length === 0) return [];
+  const rows = new Map(
+    (
+      await sql<{ id: string; entry_id: string; line_no: number }>`
+        SELECT i.id::text, o.entry_id::text, i.line_no
+          FROM app.opening_balance_item i
+          JOIN app.opening_balance o ON o.tenant_id = i.tenant_id AND o.id = i.opening_balance_id
+         WHERE i.id = ANY(${ids}::uuid[])`.execute(trx)
+    ).rows.map((r) => [r.id, r]),
+  );
+  return batch.openingItems.map((o) => {
+    const r = rows.get(o.openingItemId);
+    if (!r) {
+      throw new PaymentBatchError('NOT_CONFIRMABLE', `bill ${o.documentNo} has no opening entry`);
+    }
+    return { ...o, openingEntryId: r.entry_id, lineNo: r.line_no };
+  });
+}
+
+/**
+ * The batch's payments with bill numbers and references (for confirmations and remittances): the
+ * bills, then the bills brought over at conversion, named by their old number (`kind: 'opening'`,
+ * `billId` = the opening item id).
+ */
 export async function batchPayments(
   trx: Trx,
   batch: PaymentBatchView,
 ): Promise<
   {
+    kind: 'bill' | 'opening';
     billId: string;
     billNo: string;
     supplierRef: string;
@@ -112,13 +150,24 @@ export async function batchPayments(
     amount: string;
   }[]
 > {
-  return (await paymentsOf(trx, batch)).map((p) => ({
-    billId: p.billId,
-    billNo: p.billNo,
-    supplierRef: p.supplierRef,
-    partyId: p.partyId,
-    amount: p.amount,
-  }));
+  return [
+    ...(await paymentsOf(trx, batch)).map((p) => ({
+      kind: 'bill' as const,
+      billId: p.billId,
+      billNo: p.billNo,
+      supplierRef: p.supplierRef,
+      partyId: p.partyId,
+      amount: p.amount,
+    })),
+    ...batch.openingItems.map((o) => ({
+      kind: 'opening' as const,
+      billId: o.openingItemId,
+      billNo: o.documentNo,
+      supplierRef: o.documentNo,
+      partyId: o.partyId,
+      amount: o.amount,
+    })),
+  ];
 }
 
 async function viewOf(
@@ -145,7 +194,9 @@ async function viewOf(
             .execute()
         ).map((r) => [r.id, r.entry_id]),
   );
-  const parties = [...new Set(payments.map((p) => p.partyId))];
+  const parties = [
+    ...new Set([...payments.map((p) => p.partyId), ...batch.openingItems.map((o) => o.partyId)]),
+  ];
   const remittanceMissing: string[] = [];
   for (const party of parties) {
     const r = await resolveRecipients(trx, companyId, party, 'remittance');
@@ -165,6 +216,12 @@ async function viewOf(
       billNo: p.billNo,
       partyId: p.partyId,
       amount: p.amount,
+    })),
+    openingItems: batch.openingItems.map((o) => ({
+      openingItemId: o.openingItemId,
+      documentNo: o.documentNo,
+      partyId: o.partyId,
+      amount: o.amount,
     })),
     refunds: batch.refunds.map((r) => ({
       refundId: r.refundId,
@@ -231,10 +288,24 @@ export async function confirmPaymentBatch(
     }
     billItems.push(item);
   }
+  const opening = await openingOf(trx, batch);
+  for (const o of opening) {
+    const item = (await subledgerEntriesOf(trx, o.openingEntryId)).find(
+      (i) => i.controlRole === 'AP_CONTROL' && i.lineNo === o.lineNo,
+    );
+    const owed = new Decimal(item?.openAmount ?? '0').negated();
+    if (!item || owed.lt(o.amount)) {
+      throw new PaymentBatchError(
+        'NOT_CONFIRMABLE',
+        `bill ${o.documentNo} now owes ${numeric(Decimal.max(owed, 0))}, less than its payment ${o.amount}`,
+      );
+    }
+    billItems.push(item);
+  }
 
-  const billsTotal = payments.reduce((s, p) => s.plus(p.amount), new Decimal(0));
+  const billsTotal = [...payments, ...opening].reduce((s, p) => s.plus(p.amount), new Decimal(0));
   const posted =
-    payments.length === 0
+    payments.length + opening.length === 0
       ? null
       : await post(
           trx,
@@ -253,13 +324,19 @@ export async function confirmPaymentBatch(
                 partyId: p.partyId,
                 memo: p.billNo,
               })),
+              ...opening.map((o) => ({
+                account: { role: 'AP_CONTROL' as const },
+                debit: o.amount,
+                partyId: o.partyId,
+                memo: o.documentNo,
+              })),
               { account: { id: batch.accountId }, credit: numeric(billsTotal) },
             ],
           },
           opts,
         );
   const paymentItems = posted ? await subledgerEntriesOf(trx, posted.entryId) : [];
-  for (const [i, p] of payments.entries()) {
+  for (const [i, p] of [...payments, ...opening].entries()) {
     const from = paymentItems.find((x) => x.lineNo === i + 1);
     const to = billItems[i];
     if (!from || !to) throw new PaymentBatchError('NOT_CONFIRMABLE', 'payment has no open item');

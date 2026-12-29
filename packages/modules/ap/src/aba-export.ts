@@ -93,6 +93,21 @@ export async function exportPaymentBatchAba(
     .orderBy('i.line_no')
     .execute();
 
+  // Bills brought over at conversion (DL-1862): the old bill number is the lodgement reference.
+  const opening = await trx
+    .selectFrom('app.payment_batch_opening_item as i')
+    .innerJoin('app.opening_balance_item as o', (j) =>
+      j.onRef('o.tenant_id', '=', 'i.tenant_id').onRef('o.id', '=', 'i.opening_item_id'),
+    )
+    .innerJoin('app.party_bank_account as a', (j) =>
+      j.onRef('a.tenant_id', '=', 'i.tenant_id').onRef('a.id', '=', 'i.bank_account_id'),
+    )
+    .select(['i.amount', 'i.bank_account_id', 'o.document_no', 'a.bsb', 'a.account_name'])
+    .where('i.batch_id', '=', batch.batchId)
+    .where('i.excluded_reason', 'is', null)
+    .orderBy('i.line_no')
+    .execute();
+
   const refunds = await trx
     .selectFrom('app.payment_batch_refund as i')
     .innerJoin('app.customer_refund as r', (j) =>
@@ -108,7 +123,11 @@ export async function exportPaymentBatchAba(
     .execute();
 
   const lines = [];
-  for (const i of [...items, ...refunds.map((r) => ({ ...r, supplier_ref: r.refund_no }))]) {
+  for (const i of [
+    ...items,
+    ...opening.map((o) => ({ ...o, supplier_ref: o.document_no })),
+    ...refunds.map((r) => ({ ...r, supplier_ref: r.refund_no })),
+  ]) {
     lines.push({
       bsb: i.bsb,
       accountNumber: await revealAccountNumber(trx, kms, i.bank_account_id ?? ''),

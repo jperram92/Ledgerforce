@@ -1619,6 +1619,8 @@ export interface PaymentBatchConfirmationTable {
   bank_reference: string | null;
   confirmed_by: string | null;
   confirmed_at: Timestamp;
+  /** Migration 0126: the worker emails the advices by itself (false for older confirmations). */
+  remittance_auto: ColumnType<boolean, boolean | undefined, never>;
 }
 
 /** Migration 0058 (T-0080): opening balance at conversion (GP-037). Insert-only. */
@@ -1691,6 +1693,35 @@ export interface PaymentBatchRefundTable {
   bank_account_id: string | null;
   excluded_reason: 'BANK_DETAILS_COOLING_OFF' | 'NO_VERIFIED_BANK_DETAILS' | null;
   payable_from: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+}
+
+/** Migration 0126 (T-0124 AC-2, DL-1862): an opening AP item paid in a batch. Append-only. */
+export interface PaymentBatchOpeningItemTable {
+  tenant_id: TenantId;
+  company_id: string;
+  batch_id: string;
+  line_no: number;
+  opening_item_id: string;
+  party_id: string;
+  amount: string;
+  bank_account_id: string | null;
+  excluded_reason: 'BANK_DETAILS_COOLING_OFF' | 'NO_VERIFIED_BANK_DETAILS' | null;
+  payable_from: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+}
+
+/** Migration 0126 (T-0531, ADR-0153): one remittance advice attempt. Append-only. */
+export interface PaymentBatchRemittanceTable {
+  id: Generated<string>;
+  tenant_id: TenantId;
+  company_id: string;
+  batch_id: string;
+  party_id: string;
+  attempt: number;
+  origin: 'auto' | 'resend';
+  status: 'sent' | 'already_sent' | 'no_recipient';
+  recipients: ColumnType<string[], string[] | undefined, never>;
+  sent_by: string | null;
+  created_at: Timestamp;
 }
 
 export interface SupplierBillLineTable {
@@ -2069,6 +2100,8 @@ export interface Database {
   'app.opening_balance': OpeningBalanceTable;
   'app.opening_balance_item': OpeningBalanceItemTable;
   'app.payment_batch_refund': PaymentBatchRefundTable;
+  'app.payment_batch_opening_item': PaymentBatchOpeningItemTable;
+  'app.payment_batch_remittance': PaymentBatchRemittanceTable;
   'app.supplier_bill_line': SupplierBillLineTable;
   'app.bill_inbox_item': BillInboxItemTable;
   'app.bill_inbox_mailbox': BillInboxMailboxTable;

@@ -92,6 +92,13 @@ Suppliers came only from Salesforce. In practice none arrive: Account Types are 
    as `evaluateSod` allows. The pages ask for the exception reason once per action, and only when
    the API says an exception is possible. The cooling-off has no exception.
 
+6. **Bills brought over at conversion are paid like bills** (T-0124 AC-2, DL-1862, added
+   2026-12-29). Due opening AP items (GP-037) join the proposal (`opening_items`, with the same
+   reasons), the create's `seen` list (`opening_items: [{opening_item_id, amount}]`), the batch
+   (new append-only table `app.payment_batch_opening_item`), the GP-009 confirmation (one
+   AP_CONTROL line each, memo the old bill number), the ABA file and the remittance advice, each
+   named by its old bill number.
+
 ## Consequences
 
 - Positive:

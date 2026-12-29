@@ -31,6 +31,8 @@ match, and locked periods. It has its own research record once part 1 is with th
   - What may an advice show?
   - What does the batch page show, and how is an advice sent again?
 - **Q7.** How do comparable systems do the same flow?
+- **Q8.** (Added 2026-12-29, T-0124 AC-2.) How are bills brought over at conversion paid, and is
+  GP-009 enough for them, or do they need a new golden posting?
 
 ## Findings
 
@@ -205,6 +207,39 @@ match, and locked periods. It has its own research record once part 1 is with th
   - remittance advice goes per supplier, by email, after payment;
   - neither shows a verified-change cooling-off. LedgerForce's is stricter (design §6.1).
 
+### Q8 — Bills brought over at conversion (T-0124 AC-2, added 2026-12-29)
+
+- **What exists.** The opening entry (GP-037, `postOpeningBalance` in @ledgerforce/setup) posts
+  one AP_CONTROL credit line per old bill. Each line is a subledger open item
+  (`app.subledger_entry`, the opening entry and its line number). `app.opening_balance_item`
+  keeps the old number, dates and GST content (migration 0058). Nothing in AP reads it:
+  `createPaymentBatch` reads only `app.supplier_bill`, and `app.payment_batch_item.bill_id`
+  references `app.supplier_bill`. So a converted company cannot pay its old bills through a batch.
+- **Which ones are payable.** An item of kind `ap` with a negative amount (a credit on
+  AP_CONTROL), due by the date, whose open item still has an open credit, whose opening entry is
+  posted (not reversed), and that no live batch pays. A positive AP item (a supplier debit
+  balance) is money owed to us and is never paid. The supplier's bank details decide as for bills
+  (verified, cooling-off).
+- **GP-009 covers the posting.** GP-009 fixes one entry per batch, one AP_CONTROL debit per bill
+  with its party, and one bank credit for the total. GP-037 says the opening items are settled
+  "like any open item". An old bill is a supplier document that is owed, exactly like an app bill,
+  so the payment is the same line: AP_CONTROL debit for the paid amount with the supplier, memo
+  the old bill number, allocated to the opening open item. No account, sign or tax code differs,
+  so no new golden posting is needed (decision under the DL-0263 delegation: DL-1862).
+  - Cash-basis GST in the old bill becomes attributable when it is paid (GST Act s 29-5); GP-037
+    already leaves reporting it to T-0125. The payment journal itself carries no tax code, as in
+    GP-009.
+- **Names.** The proposal, the batch, the bank file (lodgement reference) and the remittance
+  advice name the item by its old bill number, the only number the supplier and the person know.
+- **Comparable systems.** Xero ("Enter conversion balances" help) and MYOB ("Entering historical
+  purchases") both have the outstanding bills at conversion keyed as individual open bills, paid
+  later through their normal bill payment and batch payment screens, the same as new bills.
+  QuickBooks Online does the same with open bills entered before the start date. None has a
+  separate payment path for them.
+- **Where the test lives.** @ledgerforce/setup depends on @ledgerforce/ap, so an AP test cannot
+  post an opening balance without a package cycle. The AC-2 test lives in
+  `packages/modules/setup/src/opening-ap-payment.db.test.ts`, which uses both.
+
 ## Conclusion
 
 Part 1 builds:
@@ -217,6 +252,8 @@ Part 1 builds:
 4. The remittance handler registered with a cutoff, values stored at confirmation, last three
    digits only, status per supplier, a Sync issue for a missing contact, and resend.
 5. Small-team exception prompts on each action that needs one.
+6. Due opening AP items (GP-037) in the proposal, the batch, the GP-009 confirmation, the bank
+   file and the advices, named by the old bill number (Q8, DL-1862).
 
 Decisions: DL-1852 (suppliers in LedgerForce), DL-1853 (PAYMENT_RETURNED hold, for part 2),
 DL-1854 (part 1 choices). ADR-0153 covers the API.
