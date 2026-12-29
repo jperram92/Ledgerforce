@@ -955,7 +955,7 @@ Accounting re-review 4: `.agent/evidence/T-0464/accounting-review-4.md`. DL-1840
 ## Amendment A12 (2026-12-29, T-0465): changes to a lodged period after its record
 
 - **What a record included.** A lodged BAS's record stores its inputs with their counts
-  (migration 0126); a change of its period is an input today's preparation has that the record did
+  (migration 0127); a change of its period is an input today's preparation has that the record did
   not include. Older records fall back to the time of posting and say the list may show too much.
   A change with no label effect is not a change; a change and its own reversal need no answer.
 - **Shown, never applied.** The lodged page shows what was lodged and each change with the GST it

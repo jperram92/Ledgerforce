@@ -1,0 +1,33 @@
+     × SS-PLAT-526 the view names the masked recipient and the amount owed; paid in full, the PDF is issued again and the held email still goes out once, saying nothing is owed and giving no way to pay; the email is then no longer held [re-review 1 K-1, L-5] 313ms
+     × SS-PLAT-571 the Billing To contact changed after the page was shown: the decision is refused, nothing recorded, and the page then shows the new recipient 347ms
+     × SS-PLAT-571 the contact changes after the decision, before the send: nothing is sent, the email stays held and the issue names the new recipient (masked); a retry only checks again; the person confirms the recipient they see in full on the PDF page, and a further change asks again [security review 1 L-2, L-4, DL-1835] 384ms
+     × SS-PLAT-571 (a) the payment link request and the event after it carry the approved recipients; a change in between asks again and sends nothing 421ms
+     × SS-PLAT-571 (b) a bank account changed after the PDF was stored: the new PDF request carries the approved recipients; a change in between asks again 320ms
+     × SS-PLAT-571 (c) no Billing To contact at the decision: the request carries the digest of no recipients, so a contact added later is asked about, not sent to 299ms
+     × SS-PLAT-571 (d) recipients confirmed on the PDF page, then the payment link: the follow-up events carry the confirmed recipients and the email goes there, once 510ms
+     × SS-PLAT-571 (L-1) after a review, the older held request is refused with where to go, even when retried; a reviewed request without recipients is refused too 363ms
+     × SS-PLAT-571 (L-3) a changed-recipient issue that was ignored still leaves the email held and the PDF page offering the confirmation; an unrelated invoice offers none 493ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-526 before the decision the person sees whether an email goes out, to whom and what is owed [T-0487] > SS-PLAT-526 the view names the masked recipient and the amount owed; paid in full, the PDF is issued again and the held email still goes out once, saying nothing is owed and giving no way to pay; the email is then no longer held [re-review 1 K-1, L-5]
+AssertionError: expected { sends: true, reason: 'held', …(3) } to deeply equal { sends: true, reason: 'held', …(3) }
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 the decision is bound to the recipient shown; a change before the send asks again [T-0508 R-3] > SS-PLAT-571 the Billing To contact changed after the page was shown: the decision is refused, nothing recorded, and the page then shows the new recipient
+AssertionError: expected { sends: true, reason: 'held', …(3) } to match object { sends: true, …(1) }
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 the decision is bound to the recipient shown; a change before the send asks again [T-0508 R-3] > SS-PLAT-571 the contact changes after the decision, before the send: nothing is sent, the email stays held and the issue names the new recipient (masked); a retry only checks again; the person confirms the recipient they see in full on the PDF page, and a further change asks again [security review 1 L-2, L-4, DL-1835]
+AssertionError: expected 'invoice 01a2b773-c2f3-747e-ac28-7f80a…' to match /^check [0-9a-f]{16}: /
+    1215|     const message = (error as Error).message;
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 every way to the send keeps the recipients the person approved [T-0508 security review 1 M-1, L-1, L-3, L-6, DL-1835] > SS-PLAT-571 (a) the payment link request and the event after it carry the approved recipients; a change in between asks again and sends nothing
+AssertionError: expected { …(2) } to match object { purpose: 'invoice_email', …(2) }
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 every way to the send keeps the recipients the person approved [T-0508 security review 1 M-1, L-1, L-3, L-6, DL-1835] > SS-PLAT-571 (b) a bank account changed after the PDF was stored: the new PDF request carries the approved recipients; a change in between asks again
+AssertionError: expected { …(2) } to match object { purpose: 'invoice_email', …(2) }
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 every way to the send keeps the recipients the person approved [T-0508 security review 1 M-1, L-1, L-3, L-6, DL-1835] > SS-PLAT-571 (c) no Billing To contact at the decision: the request carries the digest of no recipients, so a contact added later is asked about, not sent to
+AssertionError: expected undefined to be '6964361f33fce2b436b687bd227159b8d8945…' // Object.is equality
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 every way to the send keeps the recipients the person approved [T-0508 security review 1 M-1, L-1, L-3, L-6, DL-1835] > SS-PLAT-571 (d) recipients confirmed on the PDF page, then the payment link: the follow-up events carry the confirmed recipients and the email goes there, once
+TypeError: heldRecipientChange is not a function
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 every way to the send keeps the recipients the person approved [T-0508 security review 1 M-1, L-1, L-3, L-6, DL-1835] > SS-PLAT-571 (L-1) after a review, the older held request is refused with where to go, even when retried; a reviewed request without recipients is refused too
+AssertionError: expected null to match object { …(2) }
+    1444|     expect((old as Error).message).toContain('PDF page');
+    1445|     expect((old as Error).message).not.toContain('mallory');
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 every way to the send keeps the recipients the person approved [T-0508 security review 1 M-1, L-1, L-3, L-6, DL-1835] > SS-PLAT-571 (L-3) a changed-recipient issue that was ignored still leaves the email held and the PDF page offering the confirmation; an unrelated invoice offers none
+TypeError: heldRecipientChange is not a function
+ Test Files  1 failed | 1 passed (2)
+      Tests  9 failed | 26 passed (35)

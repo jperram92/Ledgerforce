@@ -1,0 +1,10 @@
+  ✘  1 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:825:3 › T-0508 security review 1 › SS-PLAT-571: without the review permission the page says who can confirm and offers nothing to press [T-0508 security review 1 L-4] (8.4s)
+  ✘  2 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:781:5 › T-0508 security review 1 › SS-PLAT-571: the held email's new recipients are shown in full to the Approver and confirmed on the invoice page; a change in between shows the newer ones @ 1440 [T-0508 security review 1 L-3] (8.2s)
+  ✘  3 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:781:5 › T-0508 security review 1 › SS-PLAT-571: the held email's new recipients are shown in full to the Approver and confirmed on the invoice page; a change in between shows the newer ones @ 390 [T-0508 security review 1 L-3] (6.8s)
+    Error: expect(locator).toContainText(expected) failed
+    Error: element(s) not found
+    Error: expect(locator).toContainText(expected) failed
+    Error: element(s) not found
+    Error: expect(locator).toContainText(expected) failed
+    Error: element(s) not found
+  3 failed

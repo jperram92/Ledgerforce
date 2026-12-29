@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import playwright from '../../../../playwright.config.ts';
 import { leftoverTempEntries } from './guard.ts';
 
 let dir = '';
@@ -27,6 +28,13 @@ describe('SS-PLAT-321 the temp guard and Testcontainers [T-0358]', () => {
       'lf-something',
       'testcontainers-node-1001.lock.lock',
       'testcontainers-node-data',
+    ]);
+  });
+
+  it('is the first global setup of Playwright, so what later setups leave is seen (DL-1863)', () => {
+    expect([playwright.globalSetup ?? []].flat()).toEqual([
+      './packages/testing/src/temp-guard/playwright-global-setup.ts',
+      './packages/db/src/testing/playwright-global-setup.ts',
     ]);
   });
 });

@@ -1,0 +1,149 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41505
+(node:30444) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-pdf-review.db.test.ts (48 tests | 7 failed | 41 skipped) 3506ms
+     × SS-PLAT-571 (M-3) confirmed before the new PDF exists: a retryable "new PDF not ready yet", never "needs review"; once the PDF is stored the outbox’s retry sends it without a person 429ms
+     × SS-PLAT-571 (M-3) the attempts ran out before the PDF was stored: the issue and the page name the retry, and the retry sends it once 285ms
+     × SS-PLAT-571 (L-f a) a reviewed email failed at the mail server and its issue was ignored: still held, the page offers the retry, which sends it once 311ms
+     × SS-PLAT-571 (L-f b) the bank account changed, the new PDF request failed and its issue was ignored: still held, the page offers the retry of the PDF, after which the email goes out 293ms
+     × SS-PLAT-571 (L-f) every reason has one action: no contact (add one), the PDF needs review (review it), recipients not approved (confirm them); a delivered or never-failed email is not listed 204ms
+     × SS-PLAT-571 (L-g) a failure recorded before failures carried an error code counts as held by its event’s state and is listed with its retry 176ms
+     × SS-PLAT-571 (L-h) never after delivery: once the invoice email was delivered, a changed-recipient issue without a confirmation is neither shown nor confirmable 227ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 security review 3: a confirmed email waits for the new PDF, and the invoice page always shows an undelivered invoice email [T-0508, DL-1850] > SS-PLAT-571 (M-3) confirmed before the new PDF exists: a retryable "new PDF not ready yet", never "needs review"; once the PDF is stored the outbox’s retry sends it without a person
+AssertionError: expected { errorName: 'RenditionError', …(5) } to match object { errorCode: 'NEW_PDF_PENDING', …(1) }
+(4 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "errorCode": "NEW_PDF_PENDING",
+-   "retryable": true,
++   "errorCode": "REISSUE_NEEDS_REVIEW",
++   "retryable": false,
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1889:21
+    1887|     );
+    1888|     const failure = describeFailure(error);
+    1889|     expect(failure).toMatchObject({ errorCode: 'NEW_PDF_PENDING', retr…
+       |                     ^
+    1890|     expect(failure.message).toContain('not ready yet');
+    1891|     expect(failure.message).not.toContain('by hand');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 security review 3: a confirmed email waits for the new PDF, and the invoice page always shows an undelivered invoice email [T-0508, DL-1850] > SS-PLAT-571 (M-3) the attempts ran out before the PDF was stored: the issue and the page name the retry, and the retry sends it once
+AssertionError: expected 'invoice 01a2bc4e-8e43-7ef1-b3a3-a5b41…' to match /retry this issue/i
+
+- Expected:
+/retry this issue/i
+
++ Received:
+"invoice 01a2bc4e-8e43-7ef1-b3a3-a5b41ff35197: the stored PDF was stored before LedgerForce recorded what it prints and may show a replaced bank account; it is not sent. Check the invoice and issue it again by hand (T-0487)."
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1915:44
+    1913|     const s = await confirmedBeforeNewPdf();
+    1914|     const { error, issueId } = await failAsWorker(s.x, s.email, s.conf…
+    1915|     expect(describeFailure(error).message).toMatch(/retry this issue/i…
+       |                                            ^
+    1916|     expect(await undelivered(s.x)).toMatchObject({
+    1917|       reason: 'new_pdf_not_ready',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 security review 3: a confirmed email waits for the new PDF, and the invoice page always shows an undelivered invoice email [T-0508, DL-1850] > SS-PLAT-571 (L-f a) a reviewed email failed at the mail server and its issue was ignored: still held, the page offers the retry, which sends it once
+TypeError: undeliveredInvoiceEmail is not a function
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1808:21
+    1806| /** The invoice page's entry for an invoice email that was not deliver…
+    1807| const undelivered = (x: PostedInvoiceFixture) =>
+    1808|   inApp(x, (trx) => undeliveredInvoiceEmail(trx, x.f.companyId, x.invo…
+       |                     ^
+    1809|
+    1810| /** A sender whose next `failures` sends fail as an unreachable mail s…
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1950:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 security review 3: a confirmed email waits for the new PDF, and the invoice page always shows an undelivered invoice email [T-0508, DL-1850] > SS-PLAT-571 (L-f b) the bank account changed, the new PDF request failed and its issue was ignored: still held, the page offers the retry of the PDF, after which the email goes out
+TypeError: undeliveredInvoiceEmail is not a function
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1808:21
+    1806| /** The invoice page's entry for an invoice email that was not deliver…
+    1807| const undelivered = (x: PostedInvoiceFixture) =>
+    1808|   inApp(x, (trx) => undeliveredInvoiceEmail(trx, x.f.companyId, x.invo…
+       |                     ^
+    1809|
+    1810| /** A sender whose next `failures` sends fail as an unreachable mail s…
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1980:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 security review 3: a confirmed email waits for the new PDF, and the invoice page always shows an undelivered invoice email [T-0508, DL-1850] > SS-PLAT-571 (L-f) every reason has one action: no contact (add one), the PDF needs review (review it), recipients not approved (confirm them); a delivered or never-failed email is not listed
+TypeError: undeliveredInvoiceEmail is not a function
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1808:21
+    1806| /** The invoice page's entry for an invoice email that was not deliver…
+    1807| const undelivered = (x: PostedInvoiceFixture) =>
+    1808|   inApp(x, (trx) => undeliveredInvoiceEmail(trx, x.f.companyId, x.invo…
+       |                     ^
+    1809|
+    1810| /** A sender whose next `failures` sends fail as an unreachable mail s…
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1996:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 security review 3: a confirmed email waits for the new PDF, and the invoice page always shows an undelivered invoice email [T-0508, DL-1850] > SS-PLAT-571 (L-g) a failure recorded before failures carried an error code counts as held by its event’s state and is listed with its retry
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:2069:30
+    2067|       message: `invoice ${x.invoiceId}: the customer has no Billing To…
+    2068|     });
+    2069|     expect(await heldNow(x)).toBe(true);
+       |                              ^
+    2070|     expect(await undelivered(x)).toMatchObject({ action: 'retry_issue'…
+    2071|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 security review 3: a confirmed email waits for the new PDF, and the invoice page always shows an undelivered invoice email [T-0508, DL-1850] > SS-PLAT-571 (L-h) never after delivery: once the invoice email was delivered, a changed-recipient issue without a confirmation is neither shown nor confirmable
+TypeError: undeliveredInvoiceEmail is not a function
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1808:21
+    1806| /** The invoice page's entry for an invoice email that was not deliver…
+    1807| const undelivered = (x: PostedInvoiceFixture) =>
+    1808|   inApp(x, (trx) => undeliveredInvoiceEmail(trx, x.f.companyId, x.invo…
+       |                     ^
+    1809|
+    1810| /** A sender whose next `failures` sends fail as an unreachable mail s…
+ ❯ packages/db/src/tenant.ts:29:12
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:2097:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 41 skipped (48)
+   Start at  10:59:47
+   Duration  8.93s (transform 2.22s, setup 0ms, import 4.01s, tests 3.51s, environment 0ms)
+

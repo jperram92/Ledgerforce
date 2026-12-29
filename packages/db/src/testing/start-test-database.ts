@@ -313,9 +313,14 @@ function external(env: Env): TestDatabaseServer {
   };
 }
 
-export async function startTestDatabase(env: Env = process.env): Promise<TestDatabaseServer> {
+/** The mode startTestDatabase() uses for `env`. */
+export async function testDatabaseMode(env: Env = process.env): Promise<TestDbMode> {
   const needDockerProbe = !env['LF_TEST_DATABASE_URL'] && env['LF_TEST_DB_MODE'] !== 'local';
-  const mode = chooseMode(env, needDockerProbe ? await dockerAvailable(env) : false);
+  return chooseMode(env, needDockerProbe ? await dockerAvailable(env) : false);
+}
+
+export async function startTestDatabase(env: Env = process.env): Promise<TestDatabaseServer> {
+  const mode = await testDatabaseMode(env);
   if (mode === 'external') return external(env);
   if (mode === 'docker') return startDocker();
   return startLocal(env);

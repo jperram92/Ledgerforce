@@ -1,0 +1,9 @@
+T-0508 security re-review 3 mutations (each reverted after its run), file apps/worker/src/invoice-pdf-review.db.test.ts -t 'security review 3'
+M1 no wait for the new PDF (REISSUE_NEEDS_REVIEW again): CAUGHT (Tests  3 failed | 5 passed | 41 skipped (49))
+M2 held only when the failure has an error code (L-g): CAUGHT (Tests  1 failed | 7 passed | 41 skipped (49))
+M3 a later confirmation does not carry an issue on: CAUGHT (Tests  1 failed | 7 passed | 41 skipped (49))
+M4 an ignored issue is not listed (L-f): CAUGHT (Tests  2 failed | 6 passed | 41 skipped (49))
+M5 the email issue is listed before the failed PDF: CAUGHT (Tests  1 failed | 7 passed | 41 skipped (49))
+M6 held ends when the issue is ignored (inbox check dropped -> any handled event): CAUGHT (Tests  1 failed | 7 passed | 41 skipped (49))
+M7 no-contact always says add a contact: CAUGHT (Tests  1 failed | 7 passed | 41 skipped (49))
+M8 not after delivery dropped from the hold (L-h): CAUGHT (Tests  7 failed | 1 passed | 41 skipped (49))

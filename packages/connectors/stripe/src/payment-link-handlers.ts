@@ -30,6 +30,8 @@ import type { Database } from '@ledgerforce/db';
 import {
   INVOICE_PAYMENT_LINK_REQUESTED,
   INVOICE_PDF_STORED,
+  invoiceEmailPayload,
+  invoiceEmailRouteOf,
   type InvoicePaymentLinkStore,
 } from '@ledgerforce/documents';
 import { Decimal } from 'decimal.js';
@@ -178,17 +180,16 @@ export function stripePaymentLinkPrepareHandler(deps: {
         }
       }
       log({ event: 'stripe.payment_link.prepared', invoiceId, outcome });
-      const purpose = event.payload['purpose'];
+      // Carries the route, the recipients a person approved included (T-0508 security review 1
+      // M-1 route a, DL-1835): the email checks them again before it sends.
+      const route = invoiceEmailRouteOf(event.payload);
+      if (!route) return;
       await deps.outbox.publish(trx, {
         companyId,
         topic: INVOICE_PDF_STORED,
         aggregateType: event.aggregateType,
         aggregateId: invoiceId,
-        payload: {
-          partyId,
-          ...(typeof purpose === 'string' ? { purpose } : {}),
-          paymentLink: outcome,
-        },
+        payload: invoiceEmailPayload(route, { paymentLink: outcome }),
       });
       // Review I3: a receipt committed while the link was being made is seen by this check, which
       // runs after this transaction commits.

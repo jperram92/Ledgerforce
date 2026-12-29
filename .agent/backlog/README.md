@@ -17,9 +17,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 166 |
-| todo | 75 |
-| verifying | 122 |
-| **total** | **375** |
+| todo | 74 |
+| verifying | 124 |
+| **total** | 376 |
 
 | Phase | Cards |
 |---|---:|
@@ -179,10 +179,10 @@ graph LR
 | [T-0123](T-0123.md) | Setup wizard state machine and step validators (steps 1–10) | MVP | review | T-0080, T-0018, T-0034, T-0058, T-0063, T-0039 | — | 0 |
 | [T-0157](T-0157.md) | Setup wizard over HTTP: GET /setup/wizard and POST /setup/wizard/steps/:n/complete | MVP | review | T-0123 | — | 0 |
 | [T-0158](T-0158.md) | Module-owned settings for wizard steps 3, 8 and 10 (GST basis, BAS frequency, branding, payment terms and methods) and their validators | MVP | review | T-0123, T-0034 | — | 1 |
-| [T-0164](T-0164.md) | AR - new invoices take their due date from the company's default payment terms | MVP | verifying | T-0158 | UC-01 | 0 |
-| [T-0165](T-0165.md) | Documents - invoice HTML/PDF shows the company's branding and accepted payment methods | MVP | verifying | T-0158, T-0041 | UC-01 | 0 |
-| [T-0180](T-0180.md) | AR/Documents - print the company's chosen remittance bank account on invoices (ADR-0079) | MVP | verifying | T-0165 | UC-01 | 1 |
-| [T-0183](T-0183.md) | Setup/Web - wizard step 8 asks for a remittance account; screen to request and approve it (T-0180 AC-3) | MVP | verifying | T-0180, T-0176 | UC-01, UC-SETUP | 0 |
+| [T-0164](T-0164.md) | AR - new invoices take their due date from the company's default payment terms | MVP | review | T-0158 | UC-01 | 0 |
+| [T-0165](T-0165.md) | Documents - invoice HTML/PDF shows the company's branding and accepted payment methods | MVP | review | T-0158, T-0041 | UC-01 | 0 |
+| [T-0180](T-0180.md) | AR/Documents - print the company's chosen remittance bank account on invoices (ADR-0079) | MVP | review | T-0165 | UC-01 | 1 |
+| [T-0183](T-0183.md) | Setup/Web - wizard step 8 asks for a remittance account; screen to request and approve it (T-0180 AC-3) | MVP | review | T-0180, T-0176 | UC-01, UC-SETUP | 0 |
 | [T-0124](T-0124.md) | Receipts, refunds and payment batches settle opening AR/AP items | MVP | todo | T-0080, T-0046, T-0054, T-0057 | UC-03, UC-06 | 0 |
 | [T-0125](T-0125.md) | Cash-basis BAS: GST on opening AR/AP items when they are paid | MVP | todo | T-0080, T-0035, T-0124 | — | 0 |
 | [T-0126](T-0126.md) | Opening balances: foreign-currency open items and Xero import | MVP | verifying | T-0080 | — | 0 |
@@ -196,10 +196,10 @@ graph LR
 | [T-0084](T-0084.md) | UI: batch billing preview, approval and exception list | MVP | review | T-0081, T-0044 | UC-02 | 1 |
 | [T-0151](T-0151.md) | AR cash API for the T-0085 screens: receipts list, idempotent allocation, credit-note journal preview | MVP | review | T-0046, T-0045 | UC-03, UC-11 | 2 |
 | [T-0152](T-0152.md) | Customer refund over HTTP and the refund screen: permission decision, routes, UI (split from T-0085) | MVP | review | T-0055, T-0151 | UC-11 | 1 |
-| [T-0172](T-0172.md) | AR - Stripe refund of customer credit through the refund document, sent only on approval (ADR-0074) | MVP | verifying | T-0152, T-0074 | UC-11 | 0 |
+| [T-0172](T-0172.md) | AR - Stripe refund of customer credit through the refund document, sent only on approval (ADR-0074) | MVP | review | T-0152, T-0074 | UC-11 | 0 |
 | [T-0189](T-0189.md) | Stripe: reconcile a Stripe refund whose send is older than 23 hours (KEY_EXPIRED) before any resend | MVP | verifying | T-0172 | UC-11 | 0 |
 | [T-0190](T-0190.md) | AR: cancel an approved Stripe refund that Stripe refused permanently, so its amount stops counting as requested | MVP | verifying | T-0172 | UC-11 | 0 |
-| [T-0197](T-0197.md) | Platform: send security notices (bank-detail and remittance account changes) by email | MVP | verifying | T-0191 | UC-01, UC-06 | 0 |
+| [T-0197](T-0197.md) | Platform: send security notices (bank-detail and remittance account changes) by email | MVP | review | T-0191 | UC-01, UC-06 | 0 |
 | [T-0209](T-0209.md) | Platform: surface failed security notices to administrators with a retry-now action | MVP | verifying | T-0197 | UC-01, UC-06 | 0 |
 | [T-0219](T-0219.md) | Platform: show undeliverable (no-recipient) security notices to administrators with a way to add the contact | MVP | verifying | T-0209 | UC-06 | 0 |
 | [T-0220](T-0220.md) | Platform: alert administrators to failed security notices outside the Settings list (count badge or home alert) | MVP | verifying | T-0209 | UC-01, UC-06 | 0 |
@@ -217,20 +217,20 @@ graph LR
 | [T-0149](T-0149.md) | Bank reconciliation over HTTP (for the reconciliation screens) | MVP | review | T-0058, T-0059, T-0060, T-0061 | UC-08 | 3 |
 | [T-0088](T-0088.md) | UI: statement import and bank reconciliation | MVP | review | T-0081, T-0061, T-0059, T-0149 | UC-08 | 1 |
 | [T-0150](T-0150.md) | Bank: journal preview for a transaction from a line (suggestions → T-0160, large files → T-0161) | MVP | review | T-0149, T-0088 | UC-08 | 1 |
-| [T-0160](T-0160.md) | Bank: accept a candidate suggestion (module, route, Accept button) — split from T-0150 | MVP | verifying | T-0149, T-0088 | UC-08 | 1 |
-| [T-0161](T-0161.md) | Bank: accept large statement files over HTTP (route-scoped body limit) — split from T-0150 | MVP | verifying | T-0149 | UC-08 | 1 |
+| [T-0160](T-0160.md) | Bank: accept a candidate suggestion (module, route, Accept button) — split from T-0150 | MVP | review | T-0149, T-0088 | UC-08 | 1 |
+| [T-0161](T-0161.md) | Bank: accept large statement files over HTTP (route-scoped body limit) — split from T-0150 | MVP | review | T-0149 | UC-08 | 1 |
 | [T-0089](T-0089.md) | UI: TB, P&L, balance sheet, GL detail, aged AR/AP | MVP | review | T-0081, T-0077 | — | 4 |
 | [T-0090](T-0090.md) | UI: close checklist and period status | MVP | review | T-0081, T-0078, T-0079, T-0148 | UC-10 | 1 |
-| [T-0091](T-0091.md) | UI: setup wizard | MVP | verifying | T-0081, T-0080, T-0123, T-0157 | — | 0 |
-| [T-0193](T-0193.md) | Bank: change ABA details or archive a company bank account over HTTP — found in T-0185 | MVP | verifying | T-0185 | — | 0 |
+| [T-0091](T-0091.md) | UI: setup wizard | MVP | review | T-0081, T-0080, T-0123, T-0157 | — | 0 |
+| [T-0193](T-0193.md) | Bank: change ABA details or archive a company bank account over HTTP — found in T-0185 | MVP | review | T-0185 | — | 0 |
 | [T-0185](T-0185.md) | UI: bank accounts settings screen (wizard step 4) — split from T-0176 | MVP | review | T-0176 | — | 0 |
 | [T-0186](T-0186.md) | UI: numbering and billing (step 8) and approval amounts (step 10) settings screens — split from T-0176 | MVP | review | T-0176 | — | 0 |
 | [T-0195](T-0195.md) | UI: invoice logo, accent colour and Stripe payout accounts on the Numbering and billing screen — split from T-0186 | MVP | verifying | T-0186 | claude | 0 |
-| [T-0196](T-0196.md) | API: require an Idempotency-Key on POST /sod/exceptions/weekly/acknowledge — from T-0186 | MVP | verifying | T-0186 | — | 0 |
+| [T-0196](T-0196.md) | API: require an Idempotency-Key on POST /sod/exceptions/weekly/acknowledge — from T-0186 | MVP | review | T-0186 | — | 0 |
 | [T-0176](T-0176.md) | UI: settings forms for setup wizard steps 1, 3, 4, 8 and 10 — split from T-0091 | MVP | review | T-0091 | — | 0 |
 | [T-0177](T-0177.md) | UI: opening balances import screen (wizard step 9) — split from T-0091; matrix moved to T-0187/T-0188 (DL-0650) | MVP | review | T-0091 | — | 0 |
-| [T-0187](T-0187.md) | API: posting-profile matrix read and override routes (ADR-0082) — split from T-0177 | MVP | verifying | T-0039 | — | 0 |
-| [T-0188](T-0188.md) | UI: posting-profile matrix screen (wizard step 7) — split from T-0177 | MVP | verifying | T-0187, T-0091 | — | 0 |
+| [T-0187](T-0187.md) | API: posting-profile matrix read and override routes (ADR-0082) — split from T-0177 | MVP | review | T-0039 | — | 0 |
+| [T-0188](T-0188.md) | UI: posting-profile matrix screen (wizard step 7) — split from T-0177 | MVP | review | T-0187, T-0091 | — | 0 |
 | [T-0092](T-0092.md) | UI: Salesforce sync issues inbox | MVP | review | T-0081, T-0071 | — | 0 |
 | [T-0093](T-0093.md) | UI: users, roles, SoD exceptions report and audit log viewer | MVP | review | T-0081, T-0016, T-0015 | — | 0 |
 | [T-0094](T-0094.md) | Self-hosted Docker Compose install (api, worker, web, postgres, keycloak) | MVP | review | T-0081, T-0030, T-0011 | — | 1 |
@@ -267,10 +267,10 @@ graph LR
 | [T-0119](T-0119.md) | Chromium in the worker image and PDF rendering as a worker job | MVP | verifying | T-0041 |
 | [T-0120](T-0120.md) | Worker: run approved billing batches and deliver document email as jobs | MVP | review | T-0044, T-0042 |
 | [T-0121](T-0121.md) | Reconcile verification coverage and golden approval evidence | MVP | review | — | — | 0 |
-| [T-0127](T-0127.md) | Bills inbox transports: IMAP polling (self-host) and provider inbound webhooks (SaaS) | MVP | verifying | T-0051 |
+| [T-0127](T-0127.md) | Bills inbox transports: IMAP polling (self-host) and provider inbound webhooks (SaaS) | MVP | review | T-0051 |
 | [T-0215](T-0215.md) | Bills inbox transport: signed provider inbound webhooks (SaaS) | MVP | verifying | T-0127 |
 | [T-0216](T-0216.md) | Bills mailbox: OAuth2 sign-in (authorization code + PKCE) and IMAP XOAUTH2 for Microsoft 365 and Google Workspace | MVP | verifying | T-0127 |
-| [T-0227](T-0227.md) | Ops - least-privilege lf_backup role for the nightly backup (replace the superuser) | MVP | todo | T-0143 |
+| [T-0227](T-0227.md) | Ops - least-privilege lf_backup role for the nightly backup (replace the superuser) | MVP | verifying | T-0143 |
 | [T-0228](T-0228.md) | Ops - point-in-time recovery (WAL archiving) for the hosted RPO 15 min and optional self-host PITR | Phase 1 | todo | T-0143 |
 | [T-0223](T-0223.md) | Bills inbox transport: SendGrid Inbound Parse (signed security policy, send_raw) | MVP | verifying | T-0215 |
 | [T-0224](T-0224.md) | Bills inbox transport: Postmark inbound (Basic credentials) and AWS SES via S3 + SNS | MVP | verifying | T-0215 |
@@ -298,9 +298,9 @@ graph LR
 | [T-0230](T-0230.md) | Bills inbox webhook: slow-upload protection (per-client in-flight cap, minimum transfer rate, first-byte timeout) | MVP | verifying | T-0215 | UC-05 | 0 |
 | [T-0243](T-0243.md) | Bills mailbox OAuth2 hardening: code exchange outside the DB transaction, rotation failure handling, verifier cleanup, rotation-function tests | MVP | verifying | T-0216 | UC-05 | 0 |
 | [T-0255](T-0255.md) | Refunds: close the post-withdrawal Stripe window (re-check at Stripe after a withdrawal; hold bank refunds of freed credit until it clears) | MVP | verifying | T-0207, T-0208 | UC-11 | 0 |
-| [T-0256](T-0256.md) | Own-transaction routes: startup guard and tests for misuse; refresh step-up/permissions per run; role-removed test; flagged-mailbox backoff | MVP | todo | T-0243 | UC-05 | 0 |
-| [T-0257](T-0257.md) | Stripe: a worker without a Stripe key turns approval send retries into Sync issues instead of completing them silently | MVP | todo | T-0255 | UC-11 | 0 |
-| [T-0265](T-0265.md) | Mailbox Test connection follow-ups: tenant-scoped rate-limit key, commit a re-sealed token before IMAP, per-tenant concurrency cap | MVP | todo | T-0237 | UC-05 | 0 |
+| [T-0256](T-0256.md) | Own-transaction routes: startup guard and tests for misuse; refresh step-up/permissions per run; role-removed test; flagged-mailbox backoff | MVP | in_progress | T-0243 | UC-05 | 0 |
+| [T-0257](T-0257.md) | Stripe: a worker without a Stripe key turns approval send retries into Sync issues instead of completing them silently | MVP | verifying | T-0255 | UC-11 | 0 |
+| [T-0265](T-0265.md) | Mailbox Test connection follow-ups: tenant-scoped rate-limit key, commit a re-sealed token before IMAP, per-tenant concurrency cap | MVP | verifying | T-0237 | UC-05 | 0 |
 | [T-0266](T-0266.md) | Payment batches: database requires a cancelled status once a cancellation row exists; inserts start as draft only | MVP | verifying | T-0241 | UC-06 | 0 |
 | [T-0277](T-0277.md) | Keyless send and batch guard follow-ups: re-throw transient read errors, NOT_PAYABLE parity, release-vs-cancel race test, runbook note | MVP | verifying | T-0257, T-0266 | UC-11, UC-06 | 0 |
 | [T-0278](T-0278.md) | createPool end(): bounded wait, then destroy remaining sockets; narrow and log shutdown errors | MVP | verifying | T-0247 | — | 0 |
@@ -311,11 +311,11 @@ graph LR
 | [T-0350](T-0350.md) | Research: read GST Act s 19-50, s 19-55 and s 29-20 and confirm the single-supply variation measure and ordering (RQ-0222, DL-1360, DL-1361) | MVP | review | T-0292 | UC-04, UC-11 | 0 |
 | [T-0351](T-0351.md) | AR: post a variation agreed before the GST attribution as a correction dated at the attribution (research + golden) | MVP | todo | T-0292, T-0350 | UC-04, UC-11 | 0 |
 | [T-0293](T-0293.md) | AR/tax: issue adjustment notes as numbered documents and flag decreases over $75 without a note in BAS preparation | MVP | verifying | T-0232, T-0218 | UC-04, UC-11 | 0 |
-| [T-0300](T-0300.md) | Security follow-ups from the round-16 review: link-once receipt trigger, one inbound limits source, token test for the attention count, Salesforce link host allowlist | MVP | todo | T-0223, T-0219, T-0220 | UC-05, UC-06 | 0 |
+| [T-0300](T-0300.md) | Security follow-ups from the round-16 review: link-once receipt trigger, one inbound limits source, token test for the attention count, Salesforce link host allowlist | MVP | verifying | T-0223, T-0219, T-0220 | UC-05, UC-06 | 0 |
 | [T-0301](T-0301.md) | Tax/AR: T-0283 accounting-review fixes — credit note on a single-supply final invoice dated by contract attribution (GP-058e), zero-GST guard on cancellation, mixed-month BAS test | MVP | todo | verifying | UC-04, UC-11 | 0 |
-| [T-0304](T-0304.md) | Security notices: acknowledgement follow-ups from re-review 2 — no second SoD exception on a replay, note-filter separators and Unicode digits, case-insensitive notice id | MVP | todo | T-0289 | UC-06 | 0 |
+| [T-0304](T-0304.md) | Security notices: acknowledgement follow-ups from re-review 2 — no second SoD exception on a replay, note-filter separators and Unicode digits, case-insensitive notice id | MVP | verifying | T-0289 | UC-06 | 0 |
 | [T-0305](T-0305.md) | Backup: explain the intermittent PGDMP needle found in an encrypted backup (restore-drill SS-PLAT-176, CI job 142516377038) | MVP | verifying | — | — | 0 |
-| [T-0306](T-0306.md) | Images: web image OpenSSL High CVEs with no Alpine fix (nginx links libssl3) | MVP | todo | — | — | 0 |
+| [T-0306](T-0306.md) | Images: web image OpenSSL High CVEs with no Alpine fix (nginx links libssl3) | MVP | done | — | — | 0 |
 | [T-0314](T-0314.md) | Salesforce connector: validate instance_url from the token response before sending the access token (https, Salesforce domains only) | MVP | verifying | T-0300 | UC-01, UC-12 | 0 |
 | [T-0320](T-0320.md) | Sync issues: explain Salesforce sign-in failures (SalesforceAuthError codes, incl. untrusted_instance_url) in plain words | MVP | verifying | T-0314 | UC-12 | 0 |
 | [T-0312](T-0312.md) | AR: T-0301 accounting-review minors — GP-022a and cash-basis credit-note regression cases; GP-059 document reference | MVP | verifying | T-0301 | UC-04, UC-11 | 0 |
@@ -323,11 +323,11 @@ graph LR
 | [T-0316](T-0316.md) | Dependencies: resolve the 5 moderate pnpm audit advisories (nodemailer x3, seroval x2 via @tanstack/react-router) | MVP | verifying | — |  | 0 |
 | [T-0322](T-0322.md) | Security notices: note filter also catches combining marks, : and | separators, spaced commas and non-decimal numerals (or document the limit) | MVP | verifying | T-0315 | UC-06 | 0 |
 | [T-0321](T-0321.md) | Salesforce connector: request functions accept only a checked instance origin; Pub/Sub endpoint allowlist | MVP | verifying | T-0314 | UC-01, UC-12 | 0 |
-| [T-0330](T-0330.md) | Database: search_path test allows only app and audit between pg_catalog and pg_temp; decide pg-boss functions | MVP | todo | T-0323 |  | 0 |
-| [T-0331](T-0331.md) | pg-boss pins: detect lost search_path pins at runtime; one transaction for the pin loop; schema-qualified names; non-partitioned queue test | MVP | todo | T-0330 | — | 0 |
-| [T-0354](T-0354.md) | Backup leak check: also search the whole file for the dump's first 11 bytes (signature + binary version) | MVP | todo | T-0305 | — | 0 |
-| [T-0355](T-0355.md) | API start-up warns when inbound upload limits are weaker than the defaults | MVP | todo | T-0235 | — | 0 |
-| [T-0357](T-0357.md) | Tax settings: serialise PUT /setup/tax per company so the credit_note_bas period-start rule cannot race | MVP | todo | T-0298 | — | 0 |
+| [T-0330](T-0330.md) | Database: search_path test allows only app and audit between pg_catalog and pg_temp; decide pg-boss functions | MVP | verifying | T-0323 |  | 0 |
+| [T-0331](T-0331.md) | pg-boss pins: detect lost search_path pins at runtime; one transaction for the pin loop; schema-qualified names; non-partitioned queue test | MVP | verifying | T-0330 | — | 0 |
+| [T-0354](T-0354.md) | Backup leak check: also search the whole file for the dump's first 11 bytes (signature + binary version) | MVP | verifying | T-0305 | — | 0 |
+| [T-0355](T-0355.md) | API start-up warns when inbound upload limits are weaker than the defaults | MVP | verifying | T-0235 | — | 0 |
+| [T-0357](T-0357.md) | Tax settings: serialise PUT /setup/tax per company so the credit_note_bas period-start rule cannot race | MVP | verifying | T-0298 | — | 0 |
 | [T-0358](T-0358.md) | Tests: remove the temp folders they create (lf-conductor, lf-evidence, lf-mig, lf-kmscfg, lf-fakelog, lf-backlog) so runs do not fill the disk | MVP | verifying | — | — | 0 |
 | [T-0370](T-0370.md) | Security contract tests: remove their lf-dast-* and lf-security-fixture-* temp folders | MVP | review | T-0358 | — | 0 |
 | [T-0359](T-0359.md) | Worker: bound the start-up pg-boss pin check with connect and statement timeouts; test names that need quoting | MVP | verifying | T-0331 | — | 0 |
@@ -358,7 +358,7 @@ graph LR
 | [T-0434](T-0434.md) | BAS preparation screen shows every single-supply review list | MVP | todo | T-0420 | UC-04, UC-11 | 0 |
 | [T-0435](T-0435.md) | Decide whether the as-at preview of an unlodged BAS period counts a note only from the day it was recorded | MVP | todo | T-0419 | UC-04, UC-11 | 0 |
 | [T-0429](T-0429.md) | SES certificate budget: deterministic operation-count test replaces the timing ratio gate (SS-PLAT-399); amendment 4 note on evicting SNS's URL entry | MVP | review | T-0422 | UC-02 | 1 |
-| [T-0438](T-0438.md) | Invoice PDF render outside the delivery transaction (connection held only to load and store) | MVP | todo | T-0390 | UC-01, UC-02 | 0 |
+| [T-0438](T-0438.md) | Invoice PDF render outside the delivery transaction (connection held only to load and store) | MVP | verifying | T-0390 | UC-01, UC-02 | 0 |
 | [T-0439](T-0439.md) | Independent security review of T-0390 (SMTP URL compose secret, render queue, size cap, stored-PDF email) | MVP | todo | T-0390 | UC-01, UC-02 | 0 |
 | [T-0400](T-0400.md) | Setup journey against the real stack: Playwright drives the web app on createApi and a migrated PostgreSQL (follow-up of T-0182, DL-1480) | MVP | todo | T-0182 | UC-SETUP | 0 |
 | [T-0402](T-0402.md) | Stripe payouts: catch-up sweep of paid payouts (List Payouts) and reversal of a payout that fails after paid | MVP | review | T-0130 | UC-03, UC-08 | 1 |
@@ -375,19 +375,19 @@ graph LR
 | [T-0299](T-0299.md) | credit_note_bas follow-ups: a GP-019 void in a later BAS period follows the setting; worksheet G7/G18 amounts for code-driven adjustments | MVP | todo | T-0283 | UC-10, UC-11 | 0 |
 | [T-0275](T-0275.md) | API and scheduler pg pools: drain on shutdown and decide what an idle connection terminated by the server does | MVP | verifying | T-0247 | — | 0 |
 | [T-0244](T-0244.md) | Backup role hardening: detect missing lf_backup on upgrade, large-object refusal, pg_hba script robustness, /32 rule | MVP | verifying | T-0227 | — | 3 |
-| [T-0247](T-0247.md) | Restore-drill db test: intermittent unhandled 57P01 (terminating connection due to administrator command) after the run | MVP | todo | T-0143 | — | 1 |
+| [T-0247](T-0247.md) | Restore-drill db test: intermittent unhandled 57P01 (terminating connection due to administrator command) after the run | MVP | verifying | T-0143 | — | 1 |
 | [T-0235](T-0235.md) | Bills inbox webhook: upload limits configurable from the environment (compose + config.ts) | MVP | verifying | T-0230 | UC-05 | 0 |
 | [T-0356](T-0356.md) | Compose install: pass the bills-inbox webhook keys (as secrets) and inbound domain to the api | MVP | verifying | T-0235 | UC-05 | 0 |
 | [T-0241](T-0241.md) | AP: cancel an unreleased payment batch so its bills and refunds can be re-batched or cancelled | MVP | verifying | T-0207 | UC-06, UC-11 | 1 |
 | [T-0231](T-0231.md) | Single-supply receipt reversal and its BAS label, cash-basis final invoice (GP-022), nothing-attributed final invoice decision and final-invoice delivery event | MVP | verifying | T-0217 | UC-04 | 0 |
-| [T-0232](T-0232.md) | Single-supply contract-variation document dated at agreement (candidate goldens GP-047+, review finding 7) | MVP | todo | T-0217 | UC-04 | 0 |
-| [T-0249](T-0249.md) | Single-supply cash-basis final invoice (GP-022), nothing-attributed final invoice (GP-022a) and the final invoice's ar.invoice.posted delivery event | MVP | todo | T-0231 | UC-04 | 0 |
+| [T-0232](T-0232.md) | Single-supply contract-variation document dated at agreement (candidate goldens GP-047+, review finding 7) | MVP | verifying | T-0217 | UC-04 | 0 |
+| [T-0249](T-0249.md) | Single-supply cash-basis final invoice (GP-022), nothing-attributed final invoice (GP-022a) and the final invoice's ar.invoice.posted delivery event | MVP | verifying | T-0231 | UC-04 | 0 |
 | [T-0237](T-0237.md) | Bills mailbox settings: password mailbox API, test connection, inbound address show/rotate and the Settings screen | MVP | verifying | T-0216, T-0215 | UC-05 | 0 |
-| [T-0251](T-0251.md) | Bills mailbox poller uses the IMAP destination guard (port 993, public addresses, pinned; stored class host_not_allowed) | MVP | todo | T-0237 | UC-05 | 0 |
+| [T-0251](T-0251.md) | Bills mailbox poller uses the IMAP destination guard (port 993, public addresses, pinned; stored class host_not_allowed) | MVP | verifying | T-0237 | UC-05 | 0 |
 | [T-0238](T-0238.md) | Bills mailbox: unattended OAuth grants (Microsoft 365 app-only client credentials, Google service-account delegation) | Phase 1 | todo | T-0216 | UC-05 | 0 |
 | [T-0122](T-0122.md) | Customer refund via Stripe refund API — superseded by T-0074 | MVP | blocked | T-0055, T-0073, T-0074 | UC-11 | 0 |
 | [T-0145](T-0145.md) | AR write-off: resolve the ECL allowance by the AR_ECL_ALLOWANCE role | Phase 1 | review | T-0117 | UC-11 | 0 |
-| [T-0146](T-0146.md) | GL: re-bind a system role (core or period-end) through the API | Phase 1 | todo | T-0117, T-0082 | — | 0 |
+| [T-0146](T-0146.md) | GL: re-bind a system role (core or period-end) through the API | Phase 1 | review | T-0117, T-0082 | — | 0 |
 | [T-0147](T-0147.md) | Worker: daily overdue-reminder run for every company (cross-tenant scheduling) | MVP | review | T-0129 | — | 0 |
 | [T-0148](T-0148.md) | Close checklist and period list over HTTP (for the close screen) | MVP | review | T-0078, T-0079 | UC-10 | 0 |
 | [T-0159](T-0159.md) | Mark ar_settings.ecl_allowance_account_id deprecated (column comment) and drop the template suggestion | MVP | review | T-0145 | UC-03 | 0 |
@@ -397,7 +397,7 @@ graph LR
 | [T-0404](T-0404.md) | Bills inbox SES: durable worker fetch from S3 and AWS role credentials | MVP | todo | T-0224 | UC-05 | 0 |
 | [T-0405](T-0405.md) | Bills inbox: live confirmation of the Postmark and SES transports | MVP | todo | T-0224 | UC-05 | 0 |
 | [T-0440](T-0440.md) | Adjustment-note renditions: store the issued adjustment note PDF and download it like the invoice PDF | MVP | todo | T-0391 | UC-11 | 0 |
-| [T-0441](T-0441.md) | Salesforce PDF link end to end: worker registers the write-back handler with LF_PUBLIC_URL; signed-out link opens sign-in and returns; Download PDF on the invoice page | MVP | todo | T-0391, T-0067 | UC-01, UC-02 | 0 |
+| [T-0441](T-0441.md) | Salesforce PDF link end to end: worker registers the write-back handler with LF_PUBLIC_URL; signed-out link opens sign-in and returns; Download PDF on the invoice page | MVP | verifying | T-0391, T-0067 | UC-01, UC-02 | 0 |
 | [T-0448](T-0448.md) | Stripe payout failure hardening from the T-0402 security review (null source, guard lines, stuck payouts raise a Sync issue, log redaction) | MVP | verifying | T-0402 | UC-08 | 0 |
 | [T-0458](T-0458.md) | Stripe webhook: ignore payout and refund events of a Connect account (`event.account`) before any Stripe call | MVP | verifying | T-0448 | UC-03, UC-08 | 0 |
 | [T-0459](T-0459.md) | Stripe refund sweep: consume the nightly fan-out as a logged no-op when the worker has no Stripe key | MVP | verifying | T-0448 | UC-08 | 0 |
@@ -427,7 +427,7 @@ Existing T-0095 work saved as WIP at user request:
 - ADR-0043 was accepted in DL-0241; historical approval blockers below are superseded.
 | [T-0456](T-0456.md) | R6 BAS labels under credit_note_bas = ato_adjustment and on the cash basis: prove the moved labels and the GST reconciliation | MVP | verifying | T-0427 | UC-04, UC-11 | 0 |
 | [T-0457](T-0457.md) | BAS lodgement recorded late for an earlier period: warn when it changes which lodged BAS took a carried decrease | MVP | verifying | T-0427 | UC-04, UC-11 | 0 |
-| [T-0460](T-0460.md) | BAS preparation lists decreases still waiting for an adjustment note from earlier periods; time-limit research | MVP | todo | T-0427 | UC-01 | 0 |
+| [T-0460](T-0460.md) | BAS preparation lists decreases still waiting for an adjustment note from earlier periods; time-limit research | MVP | verifying | T-0427 | UC-01 | 0 |
 | [T-0462](T-0462.md) | Sign-in return path hardening from the T-0441 security review (planted lf_return_to cookie, dot segments, failed-callback cleanup, router search keys) | MVP | verifying | T-0441 | UC-01, UC-02 | 0 |
 | [T-0468](T-0468.md) | __Host- cookie names for lf_session, lf_oidc and lf_return_to on https deployments (sibling-subdomain cookie tossing) | MVP | todo | T-0462 | UC-01, UC-02 | 0 |
 | [T-0469](T-0469.md) | Invoice page Download PDF with an expired session saves the 401 JSON as the file (T-0441 security review I-6) | MVP | verifying | T-0462 | UC-01, UC-02 | 0 |
@@ -444,29 +444,30 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0472](T-0472.md) | API: errors from plain Express middleware (outside Nest's filters) are logged without raw text or stack | MVP | verifying | T-0463 | UC-03, UC-08 | 0 |
 | [T-0475](T-0475.md) | Lodged BAS snapshot: store the labels in lodged form (whole dollars, no negatives); G labels on error corrections; cash-basis notice | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
 | [T-0476](T-0476.md) | BAS preparation: batch the per-contract GST drift query loop | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
-| [T-0481](T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | MVP | todo | T-0457 | UC-04, UC-11 | 0 |
+| [T-0481](T-0481.md) | BAS screen: open on the last full BAS period of the frequency in force, not always last month | MVP | verifying | T-0457 | UC-04, UC-11 | 0 |
 | [T-0482](T-0482.md) | BAS recording fence: fence changes to account_system_role (GST account roles) | MVP | verifying | T-0457 | UC-04, UC-11 | 0 |
 | [T-0492](T-0492.md) | Bank reconciliation screen marks a match that a later Stripe payout failure made impossible | MVP | todo | T-0466 | UC-08 | 0 |
 | [T-0496](T-0496.md) | Stripe payout failure date in the bank's time zone for the late-match check and the 0112 guard | MVP | verifying | T-0466 | UC-03, UC-08 | 0 |
 | [T-0499](T-0499.md) | A change of GST basis is refused once it could make a BAS wrong (LedgerForce cannot yet move documents between the methods; T-0509) | MVP | verifying | T-0456, T-0510 | UC-04, UC-11 | 0 |
 | [T-0505](T-0505.md) | R6 on the cash basis by settled share, for the day a split settlement can be recorded | MVP | todo | T-0456 | UC-04, UC-11 | 0 |
-| [T-0503](T-0503.md) | BAS screen: a link to the oldest period not recorded as lodged | MVP | todo | T-0481 | UC-04, UC-11 | 0 |
+| [T-0503](T-0503.md) | BAS screen: a link to the oldest period not recorded as lodged | MVP | verifying | T-0481 | UC-04, UC-11 | 0 |
 | [T-0506](T-0506.md) | BAS coverage warnings: name the periods with the same rule as the default period after a settings change | MVP | todo | T-0481, T-0464 | UC-04, UC-11 | 0 |
-| [T-0508](T-0508.md) | Invoice PDF review: an ignored PDF issue must not leave the review stuck; bind the decision to the recipient shown | MVP | todo | T-0487 | UC-03, UC-11 | 0 |
+| [T-0508](T-0508.md) | Invoice PDF review: an ignored PDF issue must not leave the review stuck; bind the decision to the recipient shown | MVP | verifying | T-0487 | UC-03, UC-11 | 1 |
 | [T-0502](T-0502.md) | Worker clock tests: pass 20 to 44 h without ticking a polling worker; a timed-out test cannot break the next | MVP | verifying | T-0486 | UC-03, UC-08 | 0 |
 | [T-0491](T-0491.md) | Earlier invoice PDF versions: a visible 'replaced' stamp inside the file, and a guided credit-and-reissue after a review finds a mismatch (T-0487 follow-up) | MVP | todo | T-0487 | UC-01, UC-02 | 0 |
 | [T-0497](T-0497.md) | Customer statement and adjustment-note emails: built from the document's snapshot or as-at data, never live company details (T-0489 rule, DL-1733) | MVP | todo | T-0489 | UC-01, UC-04 | 0 |
 | [T-0501](T-0501.md) | Wire the Stripe payment-link provider into the worker's invoice email (T-0489 security review I6) | MVP | verifying | T-0489 | UC-01, UC-04 | 0 |
-| [T-0500](T-0500.md) | Bank account statement time zone: a setting on the bank account screen once a bank outside Sydney time can be added (T-0496 follow-up) | MVP | todo | T-0496 | UC-03, UC-08 | 0 |
+| [T-0500](T-0500.md) | Bank account statement time zone: a setting on the bank account screen once a bank outside Sydney time can be added (T-0496 follow-up) | MVP | verifying | T-0496 | UC-03, UC-08 | 0 |
 | [T-0512](T-0512.md) | Postings that raise no ledger.entry.posted: bill approval, opening balances, the batch run; future write-off, prepayment and single-supply callers (T-0501 review M1 audit) | MVP | todo | T-0501 | UC-01, UC-05 | 0 |
 | [T-0507](T-0507.md) | Settings change waiting for a BAS recording holds the session row when last_seen_at is due | MVP | todo | T-0482 | UC-11 | 0 |
 | [T-0510](T-0510.md) | Cash-basis BAS: a reversed allocation of cash was counted as more cash moved (abs() of the base releases) | MVP | verifying | — | UC-04, UC-11 | 1 |
 | [T-0511](T-0511.md) | Cash-basis BAS: reversing a GST-free receipt in a later month makes G3 negative and the whole BAS is refused | MVP | todo | T-0510 | UC-04, UC-11 | 0 |
 | [T-0509](T-0509.md) | Change of GST basis: report each document crossing the change once (transition rule), from the T-0499 B1 code | MVP | todo | T-0499 | UC-04, UC-11 | 0 |
 | [T-0516](T-0516.md) | First company: a fresh install can create its first company and reach a first invoice, payment and BAS through the product only (release condition) | MVP | verifying | — | UC-01, UC-11 | 0 |
+| [T-0513](T-0513.md) | PostgreSQL minor upgrade to the release that fixes the pgstats segfault (17.13, due 2027-02-11): images, compose, CI (owner's OK) and install guide | MVP | todo | T-0495 | UC-11 | 0 |
 | [T-0517](T-0517.md) | No internal reference numbers (ADR, RQ, DL, T) in texts shown to users | MVP | todo | T-0464 | UC-04 | 0 |
 | [T-0514](T-0514.md) | Reopen a completed bank reconciliation, with a reason, a second approver and an audit trail (T-0500 bank review F3) | MVP | todo | T-0500 | UC-08 | 0 |
-| [T-0518](T-0518.md) | Connect Salesforce from the product: connection API with a sealed key, test and disconnect | MVP | todo | T-0516 | UC-01, UC-12 | 0 |
+| [T-0518](T-0518.md) | Connect Salesforce from the product: connection API with a sealed key, test and disconnect | MVP | verifying | T-0516 | UC-01, UC-12 | 0 |
 | [T-0519](T-0519.md) | Worker runs the Salesforce inbound path: first import, changes, polling, nightly reconciliation, won deals to draft invoices | MVP | todo | T-0518 | UC-01, UC-12 | 0 |
 | [T-0520](T-0520.md) | Salesforce setup screens and the whole first-customer journey, tested from an empty install | MVP | todo | T-0519 | UC-01, UC-11, UC-12 | 0 |
 | [T-0521](T-0521.md) | Businesses not registered for GST | MVP | todo | — | UC-11 | 0 |
@@ -474,7 +475,7 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0523](T-0523.md) | verify.sh finishes well inside the 45-minute CI limit without running fewer checks | MVP | verifying | — | — | 0 |
 | [T-0526](T-0526.md) | Match a bank statement line to a journal that is already posted | MVP | todo | T-0516 | UC-08 | 0 |
 | [T-0527](T-0527.md) | Choose the next invoice number when moving from another system | MVP | todo | T-0516 | UC-01 | 0 |
-| [T-0528](T-0528.md) | BAS warns when its period starts on or before the opening balance date (without one, before the first posted entry); release condition | MVP | todo | T-0516 | UC-04, UC-11 | 0 |
+| [T-0528](T-0528.md) | BAS warns when its period starts on or before the opening balance date (without one, before the first posted entry); release condition | MVP | verifying | T-0516 | UC-04, UC-11 | 0 |
 | [T-0536](T-0536.md) | The next financial year is made or announced before the current one ends | MVP | todo | T-0516 | UC-11 | 0 |
 | [T-0529](T-0529.md) | Undo a posted mistake from the app: journal, customer receipt, supplier bill | MVP | todo | — | UC-10 | 0 |
 | [T-0530](T-0530.md) | Finished functions that nothing in the app uses: wire, card or record each as a known limit | MVP | todo | — | UC-01 | 0 |

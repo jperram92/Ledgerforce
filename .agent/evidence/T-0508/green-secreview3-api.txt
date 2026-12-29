@@ -1,0 +1,10 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:43309
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  11:05:20
+   Duration  7.34s (transform 2.44s, setup 0ms, import 3.65s, tests 2.82s, environment 0ms)
+

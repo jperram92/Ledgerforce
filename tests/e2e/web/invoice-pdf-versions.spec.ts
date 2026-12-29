@@ -40,6 +40,12 @@ const CO = id(0x487c1);
 const ACME = id(0x487a1);
 const HIST = id(0x48701);
 const LEG = id(0x48702);
+/** T-0508 security review 1 L-3: an invoice whose reviewed email waits for its recipients. */
+const HELD = id(0x48703);
+/** T-0508 security re-review 3 L-f: invoices whose email was not delivered for another reason. */
+const UND = id(0x48704);
+const NOPDF = id(0x48705);
+const UND_ISSUE = id(0x508c1);
 const OLD_PDF = Buffer.from(
   '%PDF-1.7\n% T-0487 version 1, replaced\n1 0 obj << >> endobj\n%%EOF\n',
 );
@@ -155,7 +161,41 @@ const legVersions = {
     },
   ],
 };
+/** Version 2 is in use; the reviewed email waits because its recipients changed (L-3). */
+const heldVersions = {
+  versions: [
+    {
+      version: 2,
+      file_name: 'INV-000313.pdf',
+      size_bytes: 41002,
+      stored_at: '2026-12-23T05:10:00.000Z',
+      reason: 'remittance_unknown',
+      state: 'current',
+      printed: 'in_force',
+    },
+  ],
+  email_recipients_changed: true,
+};
+const RECIPIENTS_X = 'c3'.repeat(32);
+const RECIPIENTS_Y = 'd4'.repeat(32);
+const NEW_TO = ['new.accounts', 'acme.example'].join('@');
+const NEW_CC = ['boss', 'acme.example'].join('@');
+const THIRD_TO = ['third.accounts', 'acme.example'].join('@');
+const heldView = {
+  held: true,
+  issue_id: id(0x508b1),
+  issue_status: 'ignored',
+  failed_at: '2026-12-23T05:12:00.000Z',
+  to: [NEW_TO],
+  cc: [NEW_CC],
+  recipients_digest: RECIPIENTS_X,
+  reference: RECIPIENTS_X.slice(0, 16),
+};
 const DIGEST = 'a1'.repeat(32);
+/** T-0508 R-3: digests of the recipients shown (64 hex). */
+const RECIPIENTS_A = 'a1'.repeat(32);
+const RECIPIENTS_N = 'b2'.repeat(32);
+
 const review = {
   version: 1,
   file_name: 'INV-000312.pdf',
@@ -177,9 +217,16 @@ const review = {
   },
   remittance: { account_name: 'Harbour & Co Pty Ltd', bsb: '063-000', last3: '080' },
   email_held: true,
-  email: { sends: true, reason: 'held', to: ['a•••@acme.example'], cc: ['b•••@acme.example'] },
+  email: {
+    sends: true,
+    reason: 'held',
+    to: ['a•••@acme.example'],
+    cc: ['b•••@acme.example'],
+    recipients_digest: RECIPIENTS_A,
+  },
   amounts: { total: '440.0000', owed: '440.0000' },
   pending: false,
+  pending_issue_id: null,
   mismatch_by_you: false,
   reissue_allowed: true,
   latest_review: null,
@@ -195,10 +242,29 @@ interface Fake {
   views: { status: number; body: unknown }[];
   /** How many times the review GET was called. */
   viewed: number;
+  /** T-0508 security review 1 L-3: what the held-recipients GET answers next (then `heldView`). */
+  heldViews: { status: number; body: unknown }[];
+  /** The confirmations posted, and what the POST answers next. */
+  confirms: { body: unknown; key: string | undefined }[];
+  confirmAnswers: { status: number; body: unknown }[];
+  /** What `GET /ar/invoices/:id/email/undelivered` answers per invoice (404 when absent). */
+  undelivered: Map<string, unknown>;
 }
 
 async function fakeApi(page: Page, role: 'approver' | 'ar_clerk'): Promise<Fake> {
-  const fake: Fake = { errors: [], posted: [], answers: [], views: [], viewed: 0 };
+  const fake: Fake = {
+    errors: [],
+    posted: [],
+    answers: [],
+    views: [],
+    viewed: 0,
+    heldViews: [],
+    confirms: [],
+    confirmAnswers: [],
+    undelivered: new Map<string, unknown>([
+      [HELD, { reason: 'recipients_not_approved', action: 'confirm_recipients' }],
+    ]),
+  };
   page.on('console', (m) => {
     if (m.type() === 'error' && !/status of (401|403|404|409)/.test(m.text()))
       fake.errors.push(m.text());
@@ -229,6 +295,28 @@ async function fakeApi(page: Page, role: 'approver' | 'ar_clerk'): Promise<Fake>
       if (path === `/ar/invoices/${LEG}`) return send(route, 200, detail(LEG, 'INV-000312'));
       if (path === `/ar/invoices/${HIST}/pdf/versions`) return send(route, 200, histVersions);
       if (path === `/ar/invoices/${LEG}/pdf/versions`) return send(route, 200, legVersions);
+      if (path === `/ar/invoices/${HELD}`) return send(route, 200, detail(HELD, 'INV-000313'));
+      if (path === `/ar/invoices/${HELD}/pdf/versions`) return send(route, 200, heldVersions);
+      if (path === `/ar/invoices/${UND}`) return send(route, 200, detail(UND, 'INV-000314'));
+      if (path === `/ar/invoices/${UND}/pdf/versions`) return send(route, 200, histVersions);
+      if (path === `/ar/invoices/${NOPDF}`) return send(route, 200, detail(NOPDF, 'INV-000315'));
+      const und = /^\/ar\/invoices\/([^/]+)\/email\/undelivered$/.exec(path);
+      if (und) {
+        const u = fake.undelivered.get(und[1] ?? '');
+        if (u === undefined) return send(route, 404, { error: 'not_found' });
+        return send(route, 200, {
+          undelivered: { issue_id: null, issue_status: null, ...(u as object) },
+        });
+      }
+      if (path === `/ar/invoices/${HELD}/pdf/review/recipients` && req.method() === 'GET') {
+        const v = fake.heldViews.shift() ?? { status: 200, body: heldView };
+        return send(route, v.status, v.body);
+      }
+      if (path === `/ar/invoices/${HELD}/pdf/review/recipients` && req.method() === 'POST') {
+        fake.confirms.push({ body: req.postDataJSON(), key: req.headers()['idempotency-key'] });
+        const a = fake.confirmAnswers.shift() ?? { status: 500, body: { error: 'unexpected' } };
+        return send(route, a.status, a.body);
+      }
       if (path === `/ar/invoices/${LEG}/pdf/review` && req.method() === 'GET') {
         fake.viewed += 1;
         const v = fake.views.shift() ?? { status: 200, body: review };
@@ -395,6 +483,8 @@ for (const width of [1440, 390]) {
       buyer_matches: true,
       lines_match: true,
       email_sends: true,
+      // T-0508 R-3: whom the page said the held email goes to.
+      email_recipients_digest: RECIPIENTS_A,
     });
     expect(fake.posted[1]?.key).toBe(fake.posted[0]?.key);
     await axe(page, width);
@@ -622,3 +712,269 @@ for (const width of [1440, 390]) {
     expect(fake.errors).toEqual([]);
   });
 }
+
+// T-0508 (security re-review 2 of T-0487, R-1 and R-3; DL-1801, DL-1802).
+test.describe('T-0508', () => {
+  test.use({ evidenceTaskId: 'T-0508' });
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-571: the recipient changed since the page was shown — the decision is refused, the page shows the new recipient, and the next decision carries it @ ${String(width)} [T-0508]`, async ({
+      page,
+      evidence,
+    }) => {
+      const fake = await fakeApi(page, 'approver');
+      const changed = {
+        ...review,
+        email: { ...review.email, to: ['n•••@acme.example'], recipients_digest: RECIPIENTS_N },
+      };
+      // The first view shows a•••; after the refusal the page reloads and shows n•••.
+      fake.views.push({ status: 200, body: review }, { status: 200, body: changed });
+      await open(page, `/sales/invoices/${LEG}`, width);
+      const check = await startCheck(page);
+      await check.getByLabel('The seller’s name and ABN are the same').check();
+      await check.getByLabel('The customer is the same').check();
+      await check.getByLabel('The dates, lines and amounts are the same').check();
+      await check
+        .getByLabel('What you checked and found')
+        .fill('Compared the June PDF: all the same.');
+      fake.answers.push({
+        status: 409,
+        body: {
+          error: 'review_recipient_changed',
+          message: 'the held invoice email would now go to other recipients than the page showed',
+        },
+      });
+      await check.getByRole('button', { name: 'They match — issue it again' }).click();
+      await expect(check.getByRole('alert')).toContainText(
+        'Who the invoice email goes to changed since this page was loaded. Check the new recipient, shown above, before you decide.',
+      );
+      expect(fake.posted[0]?.body).toMatchObject({
+        email_sends: true,
+        email_recipients_digest: RECIPIENTS_A,
+      });
+      await expect(check).toContainText('n•••@acme.example');
+      await axe(page, width);
+      await evidence('SS-PLAT-571', `invoice-pdf-review-recipient-changed-${String(width)}`);
+      fake.answers.push(recorded('reissue', 'invoice_email'));
+      await check.getByRole('button', { name: 'They match — issue it again' }).click();
+      await expect(check.getByRole('status')).toContainText('Recorded');
+      expect(fake.posted[1]?.body).toMatchObject({
+        email_sends: true,
+        email_recipients_digest: RECIPIENTS_N,
+      });
+      expect(fake.posted[1]?.key).not.toBe(fake.posted[0]?.key);
+      expect(fake.errors).toEqual([]);
+    });
+
+    test(`SS-PLAT-571: a decision whose PDF request failed names the Sync issue to retry or ignore @ ${String(width)} [T-0508]`, async ({
+      page,
+      evidence,
+    }) => {
+      const issue = id(0x508a1);
+      const fake = await fakeApi(page, 'approver');
+      fake.views.push({
+        status: 200,
+        body: { ...review, pending: true, pending_issue_id: issue, reissue_allowed: false },
+      });
+      await open(page, `/sales/invoices/${LEG}`, width);
+      const check = await startCheck(page);
+      await expect(check).toContainText('preparing the PDF again failed');
+      await expect(check.getByRole('link', { name: 'Open the Sync issue' })).toHaveAttribute(
+        'href',
+        `/settings/sync-issues/${issue}`,
+      );
+      await expect(check).toContainText('retry it there');
+      await expect(check).toContainText('ignore it');
+      await expect(check.getByRole('button', { name: /They (do not )?match/ })).toHaveCount(0);
+      await axe(page, width);
+      await evidence('SS-PLAT-571', `invoice-pdf-review-pending-issue-${String(width)}`);
+      expect(fake.errors).toEqual([]);
+    });
+  }
+});
+
+// T-0508 security review 1 L-3, L-4 (DL-1835): an email held because its recipients changed after
+// the review is shown on the invoice page, also when its Sync issue was ignored, and a person with
+// the review permission confirms the recipients there after a fresh sign-in.
+test.describe('T-0508 security review 1', () => {
+  test.use({ evidenceTaskId: 'T-0508' });
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-571: the held email's new recipients are shown in full to the Approver and confirmed on the invoice page; a change in between shows the newer ones @ ${String(width)} [T-0508 security review 1 L-3]`, async ({
+      page,
+      evidence,
+    }) => {
+      const fake = await fakeApi(page, 'approver');
+      await open(page, `/sales/invoices/${HELD}`, width);
+      const held = page.getByRole('region', { name: 'Held invoice email' });
+      await expect(held).toContainText(
+        // Security review 2 (DL-1843): it also waits when nobody approved its recipients yet.
+        'The invoice email was not sent: since the PDF was checked, a person must confirm whom it goes to, because the customer’s Billing contacts changed or nobody has approved them yet.',
+      );
+      await held.getByRole('button', { name: 'Check whom it goes to' }).click();
+      await expect(held).toContainText(NEW_TO);
+      await expect(held).toContainText(`with a copy to ${NEW_CC}`);
+      await expect(held).toContainText(`check ${RECIPIENTS_X.slice(0, 16)}`);
+      await expect(held).toContainText('Its Sync issue was ignored');
+      await axe(page, width);
+      await evidence('SS-PLAT-571', `invoice-held-email-recipients-${String(width)}`);
+      fake.confirmAnswers.push({
+        status: 409,
+        body: { error: 'review_recipient_changed', message: 'changed' },
+      });
+      fake.heldViews.push({
+        status: 200,
+        body: { ...heldView, to: [THIRD_TO], cc: [], recipients_digest: RECIPIENTS_Y },
+      });
+      await held.getByRole('button', { name: 'Send it to these recipients' }).click();
+      await expect(held.getByRole('alert')).toContainText(
+        'Who the invoice email goes to changed since this page was loaded. Check the new recipients, shown above, before you send.',
+      );
+      await expect(held).toContainText(THIRD_TO);
+      expect(fake.confirms[0]?.body).toEqual({ email_recipients_digest: RECIPIENTS_X });
+      fake.confirmAnswers.push({ status: 201, body: { confirmed: true, replayed: false } });
+      await held.getByRole('button', { name: 'Send it to these recipients' }).click();
+      await expect(held.getByRole('status')).toContainText(
+        `The invoice email is being sent to ${THIRD_TO}.`,
+      );
+      expect(fake.confirms[1]?.body).toEqual({ email_recipients_digest: RECIPIENTS_Y });
+      expect(fake.confirms[1]?.key).toBeTruthy();
+      expect(fake.confirms[1]?.key).not.toBe(fake.confirms[0]?.key);
+      await evidence('SS-PLAT-571', `invoice-held-email-confirmed-${String(width)}`);
+      expect(fake.errors).toEqual([]);
+    });
+  }
+
+  test('SS-PLAT-571: without the review permission the page says who can confirm and offers nothing to press [T-0508 security review 1 L-4]', async ({
+    page,
+    evidence,
+  }) => {
+    const fake = await fakeApi(page, 'ar_clerk');
+    await open(page, `/sales/invoices/${HELD}`, 1440);
+    const held = page.getByRole('region', { name: 'Held invoice email' });
+    await expect(held).toContainText('An Owner, Finance Admin or Approver');
+    await expect(held.getByRole('button')).toHaveCount(0);
+    await axe(page, 1440);
+    await evidence('SS-PLAT-571', 'invoice-held-email-no-permission-1440');
+    expect(fake.errors).toEqual([]);
+  });
+});
+
+/** T-0508 security re-review 3 L-f (DL-1850): one rule for every undelivered invoice email. */
+const undeliveredRegion = (page: Page) =>
+  page.getByRole('region', { name: 'Invoice email not sent' });
+
+test.describe('T-0508 security re-review 3', () => {
+  test.use({ evidenceTaskId: 'T-0508' });
+  for (const width of [1440, 390]) {
+    test(`SS-PLAT-571: an invoice email the mail server refused, its Sync issue ignored, is shown with the reason and the retry @ ${String(width)} [T-0508 security re-review 3 L-f]`, async ({
+      page,
+      evidence,
+    }) => {
+      const fake = await fakeApi(page, 'ar_clerk');
+      fake.undelivered.set(UND, {
+        reason: 'send_failed',
+        action: 'retry_issue',
+        issue_id: UND_ISSUE,
+        issue_status: 'ignored',
+      });
+      await open(page, `/sales/invoices/${UND}`, width);
+      const region = undeliveredRegion(page);
+      await expect(region).toContainText(
+        'The invoice email could not be sent: the mail server did not accept it.',
+      );
+      await expect(region).toContainText('Its Sync issue was ignored; retrying it still sends it.');
+      const link = region.getByRole('link', { name: 'Open the Sync issue' });
+      await expect(link).toHaveAttribute('href', `/settings/sync-issues/${UND_ISSUE}`);
+      await axe(page, width);
+      await evidence('SS-PLAT-571', `invoice-email-undelivered-send-failed-${String(width)}`);
+      expect(fake.errors).toEqual([]);
+    });
+  }
+
+  test('SS-PLAT-571: no PDF stored yet and preparing it failed: the page still shows the undelivered email and the retry [T-0508 security re-review 3 L-f]', async ({
+    page,
+    evidence,
+  }) => {
+    const fake = await fakeApi(page, 'ar_clerk');
+    fake.undelivered.set(NOPDF, {
+      reason: 'pdf_failed',
+      action: 'retry_issue',
+      issue_id: UND_ISSUE,
+      issue_status: 'open',
+    });
+    await open(page, `/sales/invoices/${NOPDF}`, 1440);
+    await expect(page.getByText('No PDF of this invoice has been stored yet.')).toBeVisible();
+    const region = undeliveredRegion(page);
+    await expect(region).toContainText(
+      'The invoice email was not sent: preparing its PDF failed. Retry the Sync issue to prepare the PDF again; the email then goes out.',
+    );
+    await expect(region.getByRole('link', { name: 'Open the Sync issue' })).toBeVisible();
+    await axe(page, 1440);
+    await evidence('SS-PLAT-571', 'invoice-email-undelivered-pdf-failed-1440');
+    expect(fake.errors).toEqual([]);
+  });
+
+  test('SS-PLAT-571: each reason in plain words with its one action: no contact, the new PDF not ready, still trying [T-0508 security re-review 3 L-f, M-3]', async ({
+    page,
+    evidence,
+  }) => {
+    const fake = await fakeApi(page, 'ar_clerk');
+    fake.undelivered.set(UND, {
+      reason: 'no_contact',
+      action: 'add_contact',
+      issue_id: UND_ISSUE,
+      issue_status: 'open',
+    });
+    await open(page, `/sales/invoices/${UND}`, 1440);
+    const region = undeliveredRegion(page);
+    await expect(region).toContainText(
+      'The invoice email was not sent: the customer has no Billing To contact. Add one on the customer’s page, then retry the Sync issue.',
+    );
+    await evidence('SS-PLAT-571', 'invoice-email-undelivered-no-contact-1440');
+
+    fake.undelivered.set(UND, {
+      reason: 'new_pdf_not_ready',
+      action: 'retry_issue',
+      issue_id: UND_ISSUE,
+      issue_status: 'open',
+    });
+    await page.reload();
+    await expect(region).toContainText(
+      'The invoice email was not sent because the new PDF was not ready in time. Once the new PDF shows above, retry the Sync issue to send it.',
+    );
+    await evidence('SS-PLAT-571', 'invoice-email-undelivered-new-pdf-retry-1440');
+
+    fake.undelivered.set(UND, { reason: 'new_pdf_not_ready', action: 'none' });
+    await page.reload();
+    await expect(region).toContainText(
+      'The invoice email waits for the new PDF, which is being prepared. It is sent by itself when the PDF is ready.',
+    );
+    await expect(region.getByRole('link')).toHaveCount(0);
+    await axe(page, 1440);
+    await evidence('SS-PLAT-571', 'invoice-email-undelivered-new-pdf-waiting-1440');
+
+    // Security re-review 4 L-l: the payment-link job failed; never "trying again by itself".
+    fake.undelivered.set(UND, {
+      reason: 'payment_link_failed',
+      action: 'retry_issue',
+      issue_id: UND_ISSUE,
+      issue_status: 'open',
+    });
+    await page.reload();
+    await expect(region).toContainText(
+      'The invoice email was not sent: preparing its online payment link failed. Retry the Sync issue to prepare the link again; the email then goes out.',
+    );
+    await expect(region).not.toContainText('by itself');
+    await expect(region.getByRole('link', { name: 'Open the Sync issue' })).toHaveAttribute(
+      'href',
+      `/settings/sync-issues/${UND_ISSUE}`,
+    );
+    await axe(page, 1440);
+    await evidence('SS-PLAT-571', 'invoice-email-undelivered-payment-link-1440');
+
+    // Waiting for a confirmation: the held-email panel says so; no second panel.
+    await open(page, `/sales/invoices/${HELD}`, 1440);
+    await expect(page.getByRole('region', { name: 'Held invoice email' })).toBeVisible();
+    await expect(undeliveredRegion(page)).toHaveCount(0);
+    expect(fake.errors).toEqual([]);
+  });
+});

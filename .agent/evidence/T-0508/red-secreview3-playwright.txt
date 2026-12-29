@@ -1,0 +1,154 @@
+
+Running 4 tests using 2 workers
+
+  ✘  1 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:891:1 › SS-PLAT-571: no PDF stored yet and preparing it failed: the page still shows the undelivered email and the retry [T-0508 security re-review 3 L-f] (8.3s)
+  ✘  2 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:866:3 › SS-PLAT-571: an invoice email the mail server refused, its Sync issue ignored, is shown with the reason and the retry @ 1440 [T-0508 security re-review 3 L-f] (8.4s)
+  ✘  3 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:914:1 › SS-PLAT-571: each reason in plain words with its one action: no contact, the new PDF not ready, still trying [T-0508 security re-review 3 L-f, M-3] (8.6s)
+  ✘  4 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:866:3 › SS-PLAT-571: an invoice email the mail server refused, its Sync issue ignored, is shown with the reason and the retry @ 390 [T-0508 security re-review 3 L-f] (7.9s)
+
+
+  1) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:866:3 › SS-PLAT-571: an invoice email the mail server refused, its Sync issue ignored, is shown with the reason and the retry @ 1440 [T-0508 security re-review 3 L-f] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Invoice email not sent' })
+    Expected substring: "The invoice email could not be sent: the mail server did not accept it."
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Invoice email not sent' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Invoice email not sent' })
+
+
+      877 |     await open(page, `/sales/invoices/${UND}`, width);
+      878 |     const region = undeliveredRegion(page);
+    > 879 |     await expect(region).toContainText(
+          |                          ^
+      880 |       'The invoice email could not be sent: the mail server did not accept it.',
+      881 |     );
+      882 |     await expect(region).toContainText('Its Sync issue was ignored; retrying it still sends it.');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:879:26
+
+    Error Context: test-results/web-invoice-pdf-versions-S-0c492-8-security-re-review-3-L-f--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-0c492-8-security-re-review-3-L-f--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-0c492-8-security-re-review-3-L-f--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-0c492-8-security-re-review-3-L-f--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:866:3 › SS-PLAT-571: an invoice email the mail server refused, its Sync issue ignored, is shown with the reason and the retry @ 390 [T-0508 security re-review 3 L-f] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Invoice email not sent' })
+    Expected substring: "The invoice email could not be sent: the mail server did not accept it."
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Invoice email not sent' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Invoice email not sent' })
+
+
+      877 |     await open(page, `/sales/invoices/${UND}`, width);
+      878 |     const region = undeliveredRegion(page);
+    > 879 |     await expect(region).toContainText(
+          |                          ^
+      880 |       'The invoice email could not be sent: the mail server did not accept it.',
+      881 |     );
+      882 |     await expect(region).toContainText('Its Sync issue was ignored; retrying it still sends it.');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:879:26
+
+    Error Context: test-results/web-invoice-pdf-versions-S-bd8b7-8-security-re-review-3-L-f--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-bd8b7-8-security-re-review-3-L-f--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-bd8b7-8-security-re-review-3-L-f--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-bd8b7-8-security-re-review-3-L-f--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:891:1 › SS-PLAT-571: no PDF stored yet and preparing it failed: the page still shows the undelivered email and the retry [T-0508 security re-review 3 L-f] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Invoice email not sent' })
+    Expected substring: "The invoice email was not sent: preparing its PDF failed. Retry the Sync issue to prepare the PDF again; the email then goes out."
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Invoice email not sent' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Invoice email not sent' })
+
+
+      903 |   await expect(page.getByText('No PDF of this invoice has been stored yet.')).toBeVisible();
+      904 |   const region = undeliveredRegion(page);
+    > 905 |   await expect(region).toContainText(
+          |                        ^
+      906 |     'The invoice email was not sent: preparing its PDF failed. Retry the Sync issue to prepare the PDF again; the email then goes out.',
+      907 |   );
+      908 |   await expect(region.getByRole('link', { name: 'Open the Sync issue' })).toBeVisible();
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:905:24
+
+    Error Context: test-results/web-invoice-pdf-versions-S-17cf7-8-security-re-review-3-L-f--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-17cf7-8-security-re-review-3-L-f--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-17cf7-8-security-re-review-3-L-f--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-17cf7-8-security-re-review-3-L-f--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:914:1 › SS-PLAT-571: each reason in plain words with its one action: no contact, the new PDF not ready, still trying [T-0508 security re-review 3 L-f, M-3] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Invoice email not sent' })
+    Expected substring: "The invoice email was not sent: the customer has no Billing To contact. Add one on the customer’s page, then retry the Sync issue."
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Invoice email not sent' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Invoice email not sent' })
+
+
+      925 |   await open(page, `/sales/invoices/${UND}`, 1440);
+      926 |   const region = undeliveredRegion(page);
+    > 927 |   await expect(region).toContainText(
+          |                        ^
+      928 |     'The invoice email was not sent: the customer has no Billing To contact. Add one on the customer’s page, then retry the Sync issue.',
+      929 |   );
+      930 |   await evidence('SS-PLAT-571', 'invoice-email-undelivered-no-contact-1440');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:927:24
+
+    Error Context: test-results/web-invoice-pdf-versions-S-32863-curity-re-review-3-L-f-M-3--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-S-32863-curity-re-review-3-L-f-M-3--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-S-32863-curity-re-review-3-L-f-M-3--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-S-32863-curity-re-review-3-L-f-M-3--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4 failed
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:866:3 › SS-PLAT-571: an invoice email the mail server refused, its Sync issue ignored, is shown with the reason and the retry @ 1440 [T-0508 security re-review 3 L-f] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:866:3 › SS-PLAT-571: an invoice email the mail server refused, its Sync issue ignored, is shown with the reason and the retry @ 390 [T-0508 security re-review 3 L-f] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:891:1 › SS-PLAT-571: no PDF stored yet and preparing it failed: the page still shows the undelivered email and the retry [T-0508 security re-review 3 L-f] 
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:914:1 › SS-PLAT-571: each reason in plain words with its one action: no contact, the new PDF not ready, still trying [T-0508 security re-review 3 L-f, M-3] 

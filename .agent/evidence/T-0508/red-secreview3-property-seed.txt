@@ -1,0 +1,43 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:35537
+(node:5767) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-pdf-review.db.test.ts (41 tests | 1 failed | 40 skipped) 1594ms
+     × SS-PLAT-571 property over random orders of the steps (fast-check) 358ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 property: a held invoice email is never lost, never sent unapproved after a review, never sent twice [T-0508 security review 2, DL-1843] > SS-PLAT-571 property over random orders of the steps (fast-check)
+Error: Property failed after 1 tests
+{ seed: -1986900579, path: "88", endOnFailure: true }
+Counterexample: [[{"k":"contact","email":"new.accounts@acme.example"},{"k":"review"},{__proto__:null,"k":"deliver","i":0},{__proto__:null,"k":"contact","email":"mallory@other.example"},{"k":"confirm"},{"k":"deliver","i":3}],true]
+Shrunk 0 time(s)
+
+Hint: Enable verbose mode in order to have the list of all failing values encountered during the run
+ ❯ buildError node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2469:16
+ ❯ asyncThrowIfFailed node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2481:8
+
+Caused by: AssertionError: held email not offered: reviewed=true issues=[{"status":"ignored","note":"Recipients confirmed on the invoice's PDF page (check 2faaf2d3d38f256a)","status_changed_by":"01a2bc52-9156-728e-b2c7-d41b877784f6"},{"status":"open","note":null,"status_changed_by":null}]: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:2028:15
+ ❯ AsyncProperty.run node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:1217:19
+ ❯ asyncPropertyExecution node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2564:14
+ ❯ asyncRunIt node_modules/.pnpm/fast-check@4.10.2/node_modules/fast-check/lib/fast-check.js:2557:15
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1840:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 40 skipped (41)
+   Start at  11:04:12
+   Duration  4.74s (transform 1.33s, setup 0ms, import 2.33s, tests 1.59s, environment 0ms)
+

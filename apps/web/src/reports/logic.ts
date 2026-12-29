@@ -233,6 +233,89 @@ export function reportMessage(error: unknown): string {
 
 const BAS_PERIOD_WORDS = { monthly: 'month', quarterly: 'quarter', annual: 'financial year' };
 
+/** T-0528 (SS-PLAT-584): the API's `books_start` on a BAS preparation. */
+export interface BooksStart {
+  readonly kind: 'opening_balance' | 'first_entry';
+  readonly starts_on: string;
+  readonly missing_from: string;
+  readonly missing_to: string;
+}
+
+/** Where a BAS stands, for the words of its books-start warning. */
+export interface BooksStartContext {
+  /** gst basis of the period; 'cash' names payments. */
+  readonly basis?: string;
+  /** The period's last day: an opening balance before it leaves part of the period missing. */
+  readonly periodTo: string;
+  /** The BAS is recorded as lodged: no step that says to lodge it. */
+  readonly lodged: boolean;
+}
+
+/** m3 (accounting review 1): on the cash basis a BAS counts payments. */
+export const booksStartHeading = (basis?: string): string =>
+  basis === 'cash' ? 'Payments missing from this BAS' : 'Sales and purchases missing from this BAS';
+
+/**
+ * T-0528 (SS-PLAT-584, DL-1844, DL-1849; accounting review 1, DL-1859): the books start inside this
+ * BAS period. The fact (which days are not in this BAS) and the next step only.
+ * - With an opening balance the old days' sales and purchases are inside it, so entering them
+ *   again would count them twice (M1): the step is one BAS for the whole period with the old
+ *   system's figures added (M2), or the old system alone when the whole period is missing.
+ * - Without one, the documents may never have existed (a business with no sales yet): enter them
+ *   if there were any, or add the old figures.
+ * - On the cash basis the missing days are the payments received and made in them. Invoices and
+ *   bills open at the books start and paid later are another gap: their GST reaches no BAS until
+ *   T-0124 and T-0125 (release conditions); this warning does not cover them.
+ * - A BAS recorded as lodged is not told to lodge (m4).
+ */
+export function booksStartText(b: BooksStart, ctx: BooksStartContext): string {
+  const days = `${dayWords(b.missing_from)} to ${dayWords(b.missing_to)}`;
+  const cash = ctx.basis === 'cash';
+  const what = cash ? 'payments received and made' : 'sales and purchases';
+  const fact =
+    b.kind === 'opening_balance'
+      ? `Your books in LedgerForce start on ${dayWords(b.starts_on)}, so ${what} from ${days} are not in this BAS.`
+      : `The first entry in LedgerForce is dated ${dayWords(b.starts_on)}, so any ${what} from ${days} are not in this BAS.`;
+  let step: string;
+  if (ctx.lodged)
+    step =
+      'This BAS is recorded as lodged. If the BAS you lodged left out those days, ask your registered tax or BAS agent whether to correct it on a later BAS.';
+  else if (b.kind === 'first_entry')
+    step = `If you had any, enter them with ${cash ? 'their invoices and bills' : 'their tax codes'} before you lodge, or add their figures from your old system.`;
+  else if (b.missing_to < ctx.periodTo)
+    step =
+      'Lodge one BAS for the whole period: add the figures for those days from your old system to the figures here.';
+  else step = 'Lodge this BAS from your old system.';
+  return `${fact} ${step}`;
+}
+
+const sameWarning = (a: BooksStart, b: BooksStart) =>
+  a.kind === b.kind &&
+  a.starts_on === b.starts_on &&
+  a.missing_from === b.missing_from &&
+  a.missing_to === b.missing_to;
+
+/**
+ * T-0528 AC-3: the paragraphs for the warning now and the one kept with a recorded BAS. "Kept with
+ * the BAS" only when both say the same (M3); otherwise both, the kept one named.
+ */
+export function booksStartNotes(
+  now: BooksStart | null | undefined,
+  recorded: BooksStart | null | undefined,
+  ctx: BooksStartContext,
+): string[] | null {
+  const kept = (w: BooksStart) => `When this BAS was recorded: ${booksStartText(w, ctx)}`;
+  if (now && recorded)
+    return sameWarning(now, recorded)
+      ? [
+          booksStartText(now, ctx),
+          'This warning was kept with the BAS when it was recorded as lodged.',
+        ]
+      : [booksStartText(now, ctx), kept(recorded)];
+  if (now) return [booksStartText(now, ctx)];
+  if (recorded) return [kept(recorded)];
+  return null;
+}
 const CHECK_ATO_DATES = 'Check that the ATO gave you a BAS for these dates.';
 
 /** Why a period is cut short (DL-1759): where the settings start, or where they change. */

@@ -1,0 +1,30 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+ ❯ |unit| packages/modules/email/src/invoice-recipient-changed.test.ts (3 tests | 1 failed) 11ms
+     × SS-PLAT-571 not yet approved (security review 2 M-2): same code and check reference, worded for an email nobody approved since the review 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/modules/email/src/invoice-recipient-changed.test.ts > SS-PLAT-571 the changed-recipient issue covers every recipient [T-0508 security review 1 L-5] > SS-PLAT-571 not yet approved (security review 2 M-2): same code and check reference, worded for an email nobody approved since the review
+AssertionError: expected 'check aaaaaaaaaaaaaaaa: the customer\…' to contain 'not yet approved'
+
+Expected: "not yet approved"
+Received: "check aaaaaaaaaaaaaaaa: the customer's Billing contacts of invoice inv-1 changed after the PDF review decided to send the held invoice email, so nothing was sent. It would now go to a•••@acme.example. A person with the PDF review permission confirms the new recipients on the invoice's PDF page; retrying this issue only checks again."
+
+ ❯ packages/modules/email/src/invoice-recipient-changed.test.ts:46:23
+     44|     expect(e.retryable).toBe(false);
+     45|     expect(e.message).toMatch(/^check a{16}: /);
+     46|     expect(e.message).toContain('not yet approved');
+       |                       ^
+     47|     expect(e.message).toContain('a•••@acme.example');
+     48|     expect(e.message).not.toContain('changed after');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  01:30:18
+   Duration  1.48s (transform 697ms, setup 0ms, import 1.32s, tests 11ms, environment 0ms)
+

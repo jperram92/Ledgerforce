@@ -102,6 +102,8 @@ import {
 } from '@ledgerforce/ar';
 import {
   basDefaultPeriod,
+  booksStartWarning,
+  recordedBooksStart,
   basOldestUnrecordedPeriod,
   BasLodgementError,
   BasPreparationError,
@@ -495,6 +497,21 @@ export class BasController {
       to,
       ...(asAt === undefined ? {} : { asAt }),
     }).catch(refusal);
+    // T-0528 (SS-PLAT-584): the books start inside this period.
+    const start = await booksStartWarning(trx, { companyId, from, to });
+    // AC-3: what the warning said when this BAS was recorded (kept, never recomputed).
+    const recorded = p.lodgement
+      ? await recordedBooksStart(trx, { companyId, lodgementId: p.lodgement.lodgementId })
+      : null;
+    const booksView = (w: typeof start) =>
+      w
+        ? {
+            kind: w.kind,
+            starts_on: w.startsOn,
+            missing_from: w.missingFrom,
+            missing_to: w.missingTo,
+          }
+        : null;
     // T-0464: what a lodgement statement can list, for a lodged BAS.
     const statementCandidates = p.lodgement
       ? await lodgedBasStatementCandidates(trx, { companyId, lodgementId: p.lodgement.lodgementId })
@@ -505,6 +522,9 @@ export class BasController {
       : [];
     return {
       ...preparationView(p),
+      // T-0528 (SS-PLAT-584): the books start inside this period; a warning, the figures unchanged.
+      books_start: booksView(start),
+      books_start_recorded: booksView(recorded),
       correction_sources: correctionSources.map((c) => ({
         lodgement_id: c.lodgementId,
         from: c.from,

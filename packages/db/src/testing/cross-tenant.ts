@@ -436,6 +436,13 @@ export const DEFAULT_ROW_OVERRIDES: Overrides = {
     decrease_net: () => '1',
     decrease_tax: () => '1',
   },
+  // T-0528: the warning kept with a recorded BAS (kind CHECK; missing days before the start).
+  'app.bas_lodgement_books_start': {
+    kind: () => 'opening_balance',
+    starts_on: () => '2026-09-01',
+    missing_from: () => '2026-07-01',
+    missing_to: () => '2026-08-31',
+  },
   // T-0464: lodgement statement (kind and revision CHECKs; day after the generated period; a
   // reason for an entered statement; version 1).
   'app.bas_lodgement_statement': {
