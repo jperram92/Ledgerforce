@@ -31,6 +31,7 @@ import {
   invoicePaymentStatus,
   listReceipts,
   openItemsOf,
+  similarReceipts,
   ReceiptError,
   recordReceipt,
   type AllocationTarget,
@@ -231,6 +232,38 @@ export class ArReceiptsController {
       }
     }
     return viewOf(r);
+  }
+
+  /** Receipts that may be the same payment (T-0537): same customer and amount, within 7 days. */
+  @Get('receipts/similar')
+  @RequirePermission('ar.read')
+  async similar(
+    @Query('company_id') companyId: unknown,
+    @Query('party_id') partyId: unknown,
+    @Query('amount') amount: unknown,
+    @Query('date') date: unknown,
+  ) {
+    if (typeof amount !== 'string' || !AMOUNT.test(amount))
+      bad('amount must be a decimal with at most 2 places');
+    if (typeof date !== 'string' || !DATE.test(date)) bad('date must be YYYY-MM-DD');
+    const rows = await similarReceipts(this.tx.get(), {
+      companyId: uuid(companyId, 'company_id'),
+      partyId: uuid(partyId, 'party_id'),
+      amount: amount as string,
+      date: date as string,
+    });
+    return {
+      receipts: rows.map((r) => ({
+        id: r.receiptId,
+        receipt_no: r.receiptNo,
+        receipt_date: r.receiptDate,
+        amount: r.amount,
+        method: r.method,
+        reference: r.reference,
+        stripe: r.stripe,
+        matched: r.matched,
+      })),
+    };
   }
 
   /** What customers still owe (T-0124, T-0537): posted invoices and opening AR items, oldest first. */

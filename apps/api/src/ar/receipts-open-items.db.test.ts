@@ -8,6 +8,7 @@
  */
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
+import { recordReceipt } from '@ledgerforce/ar';
 import { entrySeriesFor, SOURCE_TYPES } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { parseOpenItemsCsv, parseTrialBalanceCsv, postOpeningBalance } from '@ledgerforce/setup';
@@ -275,5 +276,48 @@ describe('SS-PLAT-589 payment dates [T-0537]', () => {
       message:
         'The payment is dated 10 Oct 2026, before invoice INV-1004 (dated 15 Oct 2026), so it cannot pay it. Check the payment date, or record the payment without that invoice and allocate it later.',
     });
+  });
+});
+
+describe('SS-PLAT-591 the same payment entered twice is shown before saving [T-0537]', () => {
+  it('lists receipts of the customer with the same amount within 7 days, Stripe included; not other amounts or days', async () => {
+    const make = (key: string, over: Record<string, unknown>) =>
+      call('POST', '/ar/receipts', 'arClerk', receipt(over), key);
+    await make('s-1', { amount: '77.70', receipt_date: '2026-11-10' });
+    await make('s-2', { amount: '77.70', receipt_date: '2026-11-25' }); // 8 days after 17 Nov
+    await make('s-3', { amount: '77.71', receipt_date: '2026-11-17' });
+    // A Stripe card payment of the same amount (source payments_stripe_charge).
+    await f.inTenant((trx) =>
+      recordReceipt(trx, {
+        companyId: f.companyId,
+        partyId: parties.get('Acme') ?? '',
+        receiptDate: '2026-11-18',
+        amount: '77.70',
+        method: 'card',
+        depositTo: { accountId: f.acct['1010'] ?? '' },
+        idempotencyKey: 's-stripe',
+        sourceType: 'payments_stripe_charge',
+        allocations: [],
+      }),
+    );
+    const res = await call(
+      'GET',
+      `/ar/receipts/similar?company_id=${f.companyId}&party_id=${parties.get('Acme') ?? ''}&amount=77.70&date=2026-11-17`,
+      'auditor',
+    );
+    expect(res.status).toBe(200);
+    const b = (await res.json()) as {
+      receipts: { receipt_date: string; amount: string; stripe: boolean; matched: boolean }[];
+    };
+    expect(b.receipts.map((r) => [r.receipt_date, r.amount, r.stripe, r.matched])).toEqual([
+      ['2026-11-18', '77.7000', true, false],
+      ['2026-11-10', '77.7000', false, false],
+    ]);
+    const bad = await call(
+      'GET',
+      `/ar/receipts/similar?company_id=${f.companyId}&party_id=${parties.get('Acme') ?? ''}&amount=x&date=2026-11-17`,
+      'auditor',
+    );
+    expect(bad.status).toBe(400);
   });
 });

@@ -575,3 +575,64 @@ export async function openItemsOf(
     open: numeric(r.open),
   }));
 }
+
+/** A receipt that may be the same payment as one about to be entered (T-0537). */
+export interface SimilarReceipt {
+  readonly receiptId: string;
+  readonly receiptNo: string;
+  readonly receiptDate: string;
+  readonly amount: string;
+  readonly method: ReceiptSummary['method'];
+  readonly reference: string | null;
+  /** Recorded from a Stripe card payment (GP-003). */
+  readonly stripe: boolean;
+  /** Already matched to a bank statement line. */
+  readonly matched: boolean;
+}
+
+/**
+ * Receipts of the customer for exactly this amount dated within 7 days either side of `date`,
+ * nearest first (T-0537, coordinator addition 2, RQ-0274 F2): shown before saving with "Is this
+ * the same payment?". Stripe receipts included.
+ */
+export async function similarReceipts(
+  trx: Trx,
+  q: { companyId: string; partyId: string; amount: string; date: string },
+): Promise<SimilarReceipt[]> {
+  const rows = (
+    await sql<{
+      id: string;
+      receipt_no: string;
+      receipt_date: string;
+      amount: string;
+      method: SimilarReceipt['method'];
+      reference: string | null;
+      stripe: boolean;
+      matched: boolean;
+    }>`
+      SELECT r.id::text, r.receipt_no, to_char(r.receipt_date, 'YYYY-MM-DD') AS receipt_date,
+             r.amount::text, r.method, r.reference,
+             e.source_type = 'payments_stripe_charge' AS stripe,
+             EXISTS (SELECT 1 FROM app.bank_match m
+                      WHERE m.tenant_id = r.tenant_id AND m.journal_entry_id = r.entry_id
+                        AND m.status = 'matched') AS matched
+        FROM app.customer_receipt r
+        JOIN app.journal_entry e ON e.tenant_id = r.tenant_id AND e.id = r.entry_id
+       WHERE r.company_id = ${q.companyId.toLowerCase()}::uuid AND r.party_id = ${q.partyId}::uuid
+         AND r.amount = ${q.amount}::numeric
+         AND r.receipt_date BETWEEN ${q.date}::date - 7 AND ${q.date}::date + 7
+       ORDER BY abs(r.receipt_date - ${q.date}::date), r.receipt_date DESC, r.receipt_no`.execute(
+      trx,
+    )
+  ).rows;
+  return rows.map((r) => ({
+    receiptId: r.id,
+    receiptNo: r.receipt_no,
+    receiptDate: r.receipt_date,
+    amount: numeric(r.amount),
+    method: r.method,
+    reference: r.reference,
+    stripe: r.stripe,
+    matched: r.matched,
+  }));
+}
