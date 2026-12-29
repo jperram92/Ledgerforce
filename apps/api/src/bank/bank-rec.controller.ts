@@ -66,6 +66,7 @@ import {
   lineReceiptFacts,
   listCompanyBankAccounts,
   matchLineToReceipt,
+  receiptsForLine,
   previewTransactionFromLine,
   reconcileFailedPayoutPair,
   reconciliationReport,
@@ -114,6 +115,14 @@ const optStr = (v: unknown, name: string, max: number): string | undefined => {
   if (v === undefined || v === null) return undefined;
   if (typeof v !== 'string' || v.length > max) bad(`${name} must be text of up to ${String(max)}`);
   return v as string;
+};
+/** Optional text up to `max` characters with no control characters (security review 1 L4). */
+const plainText = (v: unknown, name: string, max: number): string | undefined => {
+  const t = optStr(v, name, max);
+  // eslint-disable-next-line no-control-regex -- control characters are what is refused (DL-1872)
+  if (t !== undefined && /[\u0000-\u001f\u007f]/.test(t))
+    bad(`${name} must not hold control characters`);
+  return t;
 };
 const requireKey = (key: string | undefined): void => {
   if (!key || key.length > 200)
@@ -514,12 +523,12 @@ export class BankRecController {
 
   /**
    * A customer payment on a money-in statement line (T-0537 AC-2, RQ-0274, DL-1856), one step,
-   * one transaction: with `party_id` a receipt is recorded (dated on the line, for its amount,
-   * deposited to its bank account, allocated as asked; the posting outbox raises
-   * ledger.entry.posted, so payment links are checked as for an API receipt, T-0501) and matched to
-   * the line (method `created`); with `receipt_id` a receipt already recorded is matched instead
-   * (method `manual`, "Is this the same payment?"). Needs bank.reconcile AND ar.receipt.record.
-   * A repeat of the Idempotency-Key replays (200).
+   * one transaction: a receipt is recorded (dated on the line, for its amount, deposited to its
+   * bank account, allocated as asked; the posting outbox raises ledger.entry.posted, so payment
+   * links are checked as for an API receipt, T-0501) and matched to the line (method `created`).
+   * Needs bank.reconcile AND ar.receipt.record. A repeat of the Idempotency-Key with the same
+   * details replays (200); with other details it is refused (IDEMPOTENCY_CONFLICT, DL-1872).
+   * Matching a receipt recorded earlier is `POST lines/:id/match-receipt` (review 1 M4).
    */
   @Post('lines/:id/receipt')
   @HttpCode(201)
@@ -535,72 +544,152 @@ export class BankRecController {
     const b = obj(body);
     const company = uuid(b['company_id'], 'company_id');
     const lineId = uuid(idParam, 'id');
+    if (b['receipt_id'] !== undefined)
+      bad('to match a receipt recorded earlier, use POST /bank-rec/lines/:id/match-receipt');
     await this.owned('app.bank_statement_line', lineId, company, 'statement line');
     const by = actorOf(req);
     const trx = this.tx.get();
-    const existing = b['receipt_id'];
-    let receiptId: string;
-    let receiptReplayed = true;
-    if (existing !== undefined) {
-      if (b['party_id'] !== undefined) bad('send receipt_id or party_id, not both');
-      receiptId = uuid(existing, 'receipt_id');
-    } else {
-      const facts = await lineReceiptFacts(trx, lineId).catch(refusal);
-      const given: unknown = b['method'] ?? 'eft';
-      const method =
-        RECEIPT_METHODS.find((m) => m === given) ??
-        bad('method must be one of eft, cheque, cash, card');
-      const reference = optStr(b['reference'], 'reference', 100);
-      const allocations = Array.isArray(b['allocations']) ? (b['allocations'] as unknown[]) : [];
-      const r = await recordReceipt(
-        trx,
-        {
-          companyId: company,
-          partyId: uuid(b['party_id'], 'party_id'),
-          receiptDate: facts.postedOn,
-          amount: facts.amount,
-          method,
-          depositTo: { accountId: facts.glAccountId },
-          ...(reference === undefined ? {} : { reference }),
-          idempotencyKey: key ?? '',
-          createdBy: by,
-          allocations: allocations.map((a, i) => {
-            const o = obj(a);
-            const at = `allocations[${String(i)}]`;
-            if (typeof o['amount'] !== 'string') bad(`${at}.amount must be a decimal string`);
-            if (o['invoice_id'] !== undefined && o['opening_item_id'] !== undefined)
-              bad(`${at} names invoice_id or opening_item_id, not both`);
-            return o['opening_item_id'] !== undefined
-              ? {
-                  openingItemId: uuid(o['opening_item_id'], `${at}.opening_item_id`),
-                  amount: o['amount'] as string,
-                }
-              : {
-                  invoiceId: uuid(o['invoice_id'], `${at}.invoice_id`),
-                  amount: o['amount'] as string,
-                };
-          }),
-        },
-        this.outbox ? { outbox: this.outbox } : {},
-      ).catch(refusal);
-      receiptId = r.receiptId;
-      receiptReplayed = r.replayed;
-    }
+    const facts = await lineReceiptFacts(trx, lineId).catch(refusal);
+    const given: unknown = b['method'] ?? 'eft';
+    const method =
+      RECEIPT_METHODS.find((m) => m === given) ??
+      bad('method must be one of eft, cheque, cash, card');
+    const reference = plainText(b['reference'], 'reference', 100);
+    const allocations = (
+      Array.isArray(b['allocations']) ? (b['allocations'] as unknown[]) : []
+    ).map((a, i) => {
+      const o = obj(a);
+      const at = `allocations[${String(i)}]`;
+      if (typeof o['amount'] !== 'string') bad(`${at}.amount must be a decimal string`);
+      if (o['invoice_id'] !== undefined && o['opening_item_id'] !== undefined)
+        bad(`${at} names invoice_id or opening_item_id, not both`);
+      return o['opening_item_id'] !== undefined
+        ? {
+            openingItemId: uuid(o['opening_item_id'], `${at}.opening_item_id`),
+            amount: o['amount'] as string,
+          }
+        : {
+            invoiceId: uuid(o['invoice_id'], `${at}.invoice_id`),
+            amount: o['amount'] as string,
+          };
+    });
+    const partyId = uuid(b['party_id'], 'party_id');
+    const r = await recordReceipt(
+      trx,
+      {
+        companyId: company,
+        partyId,
+        receiptDate: facts.postedOn,
+        amount: facts.amount,
+        method,
+        depositTo: { accountId: facts.glAccountId },
+        ...(reference === undefined ? {} : { reference }),
+        idempotencyKey: key ?? '',
+        createdBy: by,
+        allocations,
+      },
+      { strictReplay: true, ...(this.outbox ? { outbox: this.outbox } : {}) },
+    ).catch(refusal);
     const m = await matchLineToReceipt(trx, {
       statementLineId: lineId,
-      receiptId,
-      method: existing !== undefined ? 'manual' : 'created',
+      receiptId: r.receiptId,
+      method: 'created',
       by,
+    }).catch(refusal);
+    const view = {
+      match_id: m.matchId,
+      receipt_id: r.receiptId,
+      entry_id: m.journalEntryId,
+      replayed: m.replayed && r.replayed,
+      // Review 1 m8, security I4: the part not allocated, so the page can say so.
+      unallocated: r.unallocated,
+    };
+    if (view.replayed) res.status(200);
+    else
+      // Security review 1 L2 (DL-1872): the row says what was recorded.
+      this.audit.describe({
+        entityType: 'bank_match',
+        entityId: m.matchId,
+        after: {
+          ...view,
+          method: 'created',
+          receipt_no: r.receiptNo,
+          party_id: partyId,
+          amount: r.amount,
+          receipt_date: facts.postedOn,
+          allocations: allocations.map((a) =>
+            'openingItemId' in a
+              ? { opening_item_id: a.openingItemId, amount: a.amount }
+              : { invoice_id: a.invoiceId, amount: a.amount },
+          ),
+        },
+      });
+    return view;
+  }
+
+  /**
+   * Match a money-in line to a customer receipt recorded earlier (T-0537 review 1 M4, DL-1872):
+   * records no money, so it needs bank.reconcile only. A repeat for the same receipt replays.
+   */
+  @Post('lines/:id/match-receipt')
+  @HttpCode(201)
+  @RequirePermission('bank.reconcile')
+  async matchLineReceipt(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Param('id') idParam: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: unknown,
+  ) {
+    requireKey(key);
+    const b = obj(body);
+    const company = uuid(b['company_id'], 'company_id');
+    const lineId = uuid(idParam, 'id');
+    const receiptId = uuid(b['receipt_id'], 'receipt_id');
+    await this.owned('app.bank_statement_line', lineId, company, 'statement line');
+    const m = await matchLineToReceipt(this.tx.get(), {
+      statementLineId: lineId,
+      receiptId,
+      method: 'manual',
+      by: actorOf(req),
     }).catch(refusal);
     const view = {
       match_id: m.matchId,
       receipt_id: receiptId,
       entry_id: m.journalEntryId,
-      replayed: m.replayed && receiptReplayed,
+      replayed: m.replayed,
     };
     if (view.replayed) res.status(200);
-    else this.audit.describe({ entityType: 'bank_match', entityId: m.matchId, after: view });
+    else
+      this.audit.describe({
+        entityType: 'bank_match',
+        entityId: m.matchId,
+        after: { ...view, method: 'manual' },
+      });
     return view;
+  }
+
+  /**
+   * Receipts recorded earlier that may be this money-in line (T-0537 review 1 M2, DL-1872):
+   * unmatched, into its bank account, for its amount, within 14 days, whoever the customer.
+   */
+  @Get('lines/:id/receipts')
+  @RequirePermission('bank.reconcile')
+  async lineReceipts(@Param('id') idParam: string, @Query('company_id') companyId: unknown) {
+    const company = uuid(companyId, 'company_id');
+    const lineId = uuid(idParam, 'id');
+    await this.owned('app.bank_statement_line', lineId, company, 'statement line');
+    const rows = await receiptsForLine(this.tx.get(), lineId).catch(refusal);
+    return {
+      receipts: rows.map((r) => ({
+        id: r.receiptId,
+        receipt_no: r.receiptNo,
+        receipt_date: r.receiptDate,
+        party_name: r.partyName,
+        amount: r.amount,
+        reference: r.reference,
+      })),
+    };
   }
 
   /**

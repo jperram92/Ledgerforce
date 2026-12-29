@@ -12,3 +12,4 @@ export * from './posting-command.ts';
 export * from './posting-engine.ts';
 export * from './reversal.ts';
 export * from './subledger.ts';
+export * from './opening-balance-date.ts';

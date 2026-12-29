@@ -43,7 +43,13 @@ import {
   type ManualJournalInput,
   type ManualJournalPreview,
 } from '@ledgerforce/journals';
-import type { AccountRef, PostingLineInput, PostingOutbox } from '@ledgerforce/ledger';
+import {
+  dateWords,
+  openingBalanceDate,
+  type AccountRef,
+  type PostingLineInput,
+  type PostingOutbox,
+} from '@ledgerforce/ledger';
 import { DomainError } from '@ledgerforce/shared';
 import { Money } from '@ledgerforce/shared/money';
 import type { SodSettings } from '@ledgerforce/shared/sod';
@@ -69,7 +75,9 @@ export type BankMatchErrorCode =
   | 'RECONCILED'
   | 'PAYOUT_FAILED'
   /** T-0537: the receipt does not explain the line (amount, account or direction). */
-  | 'RECEIPT_NOT_THIS_LINE';
+  | 'RECEIPT_NOT_THIS_LINE'
+  /** T-0537 review 1 M1 (DL-1872): the line is dated within the opening balances. */
+  | 'BEFORE_OPENING_BALANCE';
 
 export class BankMatchError extends DomainError {
   declare readonly code: BankMatchErrorCode;
@@ -536,6 +544,14 @@ async function transactionJournal(
   bank: BankAccountRow,
   input: PreviewTransactionInput,
 ): Promise<{ journal: ManualJournalInput; ruleId: string | null }> {
+  // Review 1 M1 (DL-1872): the opening bank balance already holds every line up to its date.
+  const opening = await openingBalanceDate(trx, bank.company_id);
+  if (opening !== null && line.posted_on <= opening) {
+    throw new BankMatchError(
+      'BEFORE_OPENING_BALANCE',
+      `This bank line is dated ${dateWords(line.posted_on)}: money up to ${dateWords(opening)} is already in your opening balances, so entering it would count it twice. Leave it unmatched, or exclude it from the reconciliation.`,
+    );
+  }
   if (line.currency !== line.base_currency) {
     throw new BankMatchError(
       'INVALID_TRANSACTION',
@@ -1020,8 +1036,10 @@ export async function matchLineToReceipt(
       account_id: string;
       receipt_no: string;
     }>`
-      SELECT id::text, entry_id::text, amount::text, account_id::text, receipt_no
-        FROM app.customer_receipt WHERE id = ${rid}`.execute(trx)
+      SELECT r.id::text, r.entry_id::text, r.amount::text, r.account_id::text, r.receipt_no
+        FROM app.customer_receipt r
+        JOIN app.journal_entry e ON e.tenant_id = r.tenant_id AND e.id = r.entry_id
+       WHERE r.id = ${rid} AND e.status = 'posted'`.execute(trx)
   ).rows[0];
   if (!receipt) throw new BankMatchError('NOT_FOUND', `receipt ${input.receiptId} not found`);
   const bank = await bankAccount(trx, line.bank_account_id);
@@ -1114,4 +1132,62 @@ export async function lineReceiptFacts(
     amount: `${cents[1] ?? ''}.${cents[2] ?? ''}`,
     status: line.status,
   };
+}
+
+/** A receipt that may explain a money-in line (T-0537 review 1 M2). */
+export interface LineReceiptCandidate {
+  receiptId: string;
+  receiptNo: string;
+  receiptDate: string;
+  partyName: string;
+  amount: string;
+  reference: string | null;
+}
+
+/**
+ * Posted customer receipts not matched to any line, deposited to this line's bank GL account for
+ * exactly its amount, dated within 14 days of it, whoever the customer, nearest first (T-0537
+ * review 1 M2, DL-1872): the payment was recorded first, its bank line comes later. Empty for a
+ * money-out line.
+ */
+export async function receiptsForLine(
+  trx: Trx,
+  statementLineId: string,
+): Promise<LineReceiptCandidate[]> {
+  const line = await statementLine(trx, statementLineId, false);
+  if (!Money.of(line.amount, 'XXX').isPositive()) return [];
+  const bank = await bankAccount(trx, line.bank_account_id);
+  const rows = (
+    await sql<{
+      id: string;
+      receipt_no: string;
+      receipt_date: string;
+      party_name: string;
+      amount: string;
+      reference: string | null;
+    }>`
+      SELECT r.id::text, r.receipt_no, to_char(r.receipt_date, 'YYYY-MM-DD') AS receipt_date,
+             p.legal_name AS party_name, r.amount::text, r.reference
+        FROM app.customer_receipt r
+        JOIN app.journal_entry e ON e.tenant_id = r.tenant_id AND e.id = r.entry_id
+        JOIN app.party p ON p.tenant_id = r.tenant_id AND p.id = r.party_id
+       WHERE r.company_id = ${bank.company_id}::uuid AND e.status = 'posted'
+         AND r.account_id = ${bank.gl_account_id}::uuid
+         AND r.amount = ${line.amount}::numeric
+         AND r.receipt_date BETWEEN ${line.posted_on}::date - 14 AND ${line.posted_on}::date + 14
+         AND NOT EXISTS (SELECT 1 FROM app.bank_match m
+                          WHERE m.tenant_id = r.tenant_id AND m.journal_entry_id = r.entry_id
+                            AND m.status = 'matched')
+       ORDER BY abs(r.receipt_date - ${line.posted_on}::date), r.receipt_date DESC, r.receipt_no`.execute(
+      trx,
+    )
+  ).rows;
+  return rows.map((r) => ({
+    receiptId: r.id,
+    receiptNo: r.receipt_no,
+    receiptDate: r.receipt_date,
+    partyName: r.party_name,
+    amount: Money.of(r.amount, 'XXX').toNumericString(),
+    reference: r.reference,
+  }));
 }

@@ -11,12 +11,7 @@ import type { SeededProfiles } from '@ledgerforce/products';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { approveInvoice, createDraftInvoice, type DocumentOutbox } from './invoices.ts';
-import {
-  allocateReceipt,
-  invoicePaymentStatus,
-  recordReceipt,
-  type ReceiptError,
-} from './receipts.ts';
+import { allocateReceipt, invoicePaymentStatus, recordReceipt, ReceiptError } from './receipts.ts';
 import { seedBillableCustomers, seedBillingCompany } from './testing/batch-fixture.ts';
 
 const FILE = resolve(import.meta.dirname, '../../../../Docs/accounting/postings.md');
@@ -245,5 +240,62 @@ describe('SS-UC03-08: Partial payment leaves the correct open amount', () => {
         (e: unknown) => e as ReceiptError,
       );
     expect(err?.code).toBe('INVALID_RECEIPT');
+  });
+});
+
+describe('T-0537 (DL-1856, review 1 m6, DL-1872): a payment or an allocation dated before the invoice', () => {
+  it('refuses each in plain words, naming the payment or the allocation and what to do', async () => {
+    const inv = await gp001Invoice(customers[2] ?? '', '2026-11-05');
+    const refusal = (p: Promise<unknown>) =>
+      p.then(
+        () => 'accepted',
+        (e: unknown) => (e instanceof ReceiptError ? `${e.code}: ${e.message}` : Promise.reject(e)),
+      );
+    expect(
+      await refusal(
+        f.inTenant((trx) =>
+          recordReceipt(trx, {
+            companyId: f.companyId,
+            partyId: customers[2] ?? '',
+            receiptDate: '2026-11-03',
+            amount: '10.00',
+            method: 'eft',
+            depositTo: { accountId: f.acct['1010'] ?? '' },
+            idempotencyKey: 'before-invoice',
+            allocations: [{ invoiceId: inv.invoiceId, amount: '10.00' }],
+          }),
+        ),
+      ),
+    ).toBe(
+      'ALLOCATION_BEFORE_INVOICE: The payment is dated 3 Nov 2026, before invoice ' +
+        `${String(inv.invoiceNo)} (dated 5 Nov 2026), so it cannot pay it. Check the payment date, or record the payment without that invoice and allocate it later.`,
+    );
+    const early = await f.inTenant((trx) =>
+      recordReceipt(trx, {
+        companyId: f.companyId,
+        partyId: customers[2] ?? '',
+        receiptDate: '2026-11-03',
+        amount: '10.00',
+        method: 'eft',
+        depositTo: { accountId: f.acct['1010'] ?? '' },
+        idempotencyKey: 'before-invoice-unallocated',
+        allocations: [],
+      }),
+    );
+    expect(
+      await refusal(
+        f.inTenant((trx) =>
+          allocateReceipt(trx, {
+            companyId: f.companyId,
+            receiptId: early.receiptId,
+            invoiceId: inv.invoiceId,
+            amount: '10.00',
+            allocationDate: '2026-11-04',
+          }),
+        ),
+      ),
+    ).toBe(
+      `ALLOCATION_BEFORE_INVOICE: The allocation is dated 4 Nov 2026, before invoice ${String(inv.invoiceNo)} (dated 5 Nov 2026), so it cannot pay it. Date the allocation on or after 5 Nov 2026.`,
+    );
   });
 });

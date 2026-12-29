@@ -155,6 +155,7 @@ describe('SS-PLAT-592 a customer payment settles an invoice from the old system 
         partyName: 'Acme Pty Ltd',
         amount: '1375.0000',
         open: '1375.0000',
+        currency: 'AUD',
       },
       {
         kind: 'opening',
@@ -166,6 +167,7 @@ describe('SS-PLAT-592 a customer payment settles an invoice from the old system 
         partyName: 'Acme Pty Ltd',
         amount: '550.0000',
         open: '550.0000',
+        currency: 'AUD',
       },
     ]);
     // A supplier's opening bill is not a customer's open item.

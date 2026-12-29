@@ -4,7 +4,7 @@
  * - POST /bank-rec/lines/:id/receipt with party_id: a receipt dated on the line, for its amount,
  *   deposited to its bank account, allocated as asked, matched (method `created`); a repeat of
  *   the Idempotency-Key replays one receipt (double click, lost answer).
- * - With receipt_id: a receipt recorded earlier is matched instead (method `manual`).
+ * - POST /bank-rec/lines/:id/match-receipt: a receipt recorded earlier is matched instead (method `manual`; bank.reconcile only, review 1 M4, DL-1872).
  * - The receipt's entry raises ledger.entry.posted (payment links and Salesforce, T-0501).
  * - SS-PLAT-589: the route needs bank.reconcile AND ar.receipt.record; each missing one is named,
  *   for a session and for an API token whose scopes leave one out.
@@ -201,7 +201,7 @@ describe('SS-PLAT-590 a customer payment recorded from a bank statement line [T-
       }),
     );
     const wrong = await call(
-      `/bank-rec/lines/${line('Stripe payout')}/receipt`,
+      `/bank-rec/lines/${line('Stripe payout')}/match-receipt`,
       'owner',
       { company_id: f.companyId, receipt_id: earlier.receiptId },
       'lr-2',
@@ -209,7 +209,7 @@ describe('SS-PLAT-590 a customer payment recorded from a bank statement line [T-
     expect(wrong.status).toBe(422);
     expect(await wrong.json()).toMatchObject({ error: 'RECEIPT_NOT_THIS_LINE' });
     const res = await call(
-      `/bank-rec/lines/${line('Interest')}/receipt`,
+      `/bank-rec/lines/${line('Interest')}/match-receipt`,
       'owner',
       { company_id: f.companyId, receipt_id: earlier.receiptId },
       'lr-3',

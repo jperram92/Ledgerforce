@@ -177,9 +177,11 @@ describe('SS-PLAT-592 opening invoices are paid like invoices, over HTTP [T-0124
           party_name: 'Acme Pty Ltd',
           amount: '1375.0000',
           open: '1375.0000',
+          currency: 'AUD',
         },
         expect.objectContaining({ document_no: 'INV-1004', open: '550.0000' }),
       ],
+      more: false,
     });
     expect((await openItems('&amount=550.00')).map((i) => i.document_no)).toEqual(['INV-1004']);
     const bad = await call('GET', `/ar/open-items?company_id=${f.companyId}&amount=abc`, 'auditor');
@@ -262,8 +264,10 @@ describe('SS-PLAT-589 payment dates [T-0537]', () => {
     expect(ok.status).toBe(201);
   });
 
-  it('an allocation dated before the invoice is refused in plain words', async () => {
-    // Another opening balance is not needed: the opening invoice INV-1004 is dated 15 Oct 2026.
+  it('a payment of an opening invoice dated before it is before the books start: refused as such (review 1 M1)', async () => {
+    // INV-1004 (15 Oct 2026) is from the old system: any day before it is in the opening
+    // balances, so the opening refusal comes first. The before-the-invoice words are tested in
+    // packages/modules/ar/src/receipts.db.test.ts with an invoice issued in LedgerForce.
     const res = await call(
       'POST',
       '/ar/receipts',
@@ -277,9 +281,9 @@ describe('SS-PLAT-589 payment dates [T-0537]', () => {
     );
     expect(res.status).toBe(422);
     expect(await res.json()).toEqual({
-      error: 'ALLOCATION_BEFORE_INVOICE',
+      error: 'BEFORE_OPENING_BALANCE',
       message:
-        'The payment is dated 10 Oct 2026, before invoice INV-1004 (dated 15 Oct 2026), so it cannot pay it. Check the payment date, or record the payment without that invoice and allocate it later.',
+        'Payments up to 31 Oct 2026 are already in your opening balances. If the invoice was still owed then, the payment came later: check the date.',
     });
   });
 });

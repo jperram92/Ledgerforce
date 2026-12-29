@@ -31,6 +31,7 @@ import {
   invoicePaymentStatus,
   listReceipts,
   openItemsOf,
+  similarBankEntries,
   similarReceipts,
   ReceiptError,
   recordReceipt,
@@ -72,6 +73,21 @@ const str = (v: unknown, name: string): string =>
   typeof v === 'string' ? v : bad(`${name} is required`);
 
 const AMOUNT = /^\d{1,15}(\.\d{1,2})?$/;
+const OPEN_ITEMS_PAGE = 200;
+/** A YYYY-MM-DD that is a real day (security review 1 L4: 2026-02-31 is 400, not 500). */
+const realDate = (d: string): boolean => {
+  if (!DATE.test(d)) return false;
+  const t = new Date(`${d}T00:00:00Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d;
+};
+/** Optional text up to `max` characters with no control characters (security review 1 L4). */
+const plainText = (v: unknown, name: string, max: number): string | undefined => {
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== 'string' || v.length > max) bad(`${name} must be text of up to ${String(max)}`);
+  // eslint-disable-next-line no-control-regex -- control characters are what is refused (DL-1872)
+  if (/[\u0000-\u001f\u007f]/.test(v as string)) bad(`${name} must not hold control characters`);
+  return v as string;
+};
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dayWords = (d: string) =>
   `${String(Number(d.slice(8, 10)))} ${MONTHS[Number(d.slice(5, 7)) - 1] ?? ''} ${d.slice(0, 4)}`;
@@ -133,9 +149,10 @@ export class ArReceiptsController {
     if (!(METHODS as readonly string[]).includes(method))
       bad(`method must be one of ${METHODS.join(', ')}`);
     const date = str(b['receipt_date'], 'receipt_date');
-    if (!DATE.test(date)) bad('receipt_date must be YYYY-MM-DD');
+    if (!realDate(date)) bad('receipt_date must be a real YYYY-MM-DD date');
     this.notFuture(date, 'payment date');
     const deposit = obj(b['deposit_to']);
+    const reference = plainText(b['reference'], 'reference', 200);
     const allocations = Array.isArray(b['allocations']) ? (b['allocations'] as unknown[]) : [];
     const createdBy = principalOf(req)?.userId ?? tokenPrincipalOf(req)?.userId;
     const r = await recordReceipt(
@@ -150,7 +167,7 @@ export class ArReceiptsController {
           deposit['undeposited'] === true
             ? { undeposited: true }
             : { accountId: uuid(deposit['account_id'], 'deposit_to.account_id') },
-        ...(typeof b['reference'] === 'string' ? { reference: b['reference'] } : {}),
+        ...(reference === undefined ? {} : { reference }),
         idempotencyKey: key,
         ...(createdBy ? { createdBy } : {}),
         allocations: allocations.map((a) => ({
@@ -158,7 +175,8 @@ export class ArReceiptsController {
           amount: str(obj(a)['amount'], 'allocations[].amount'),
         })),
       },
-      this.posting ? { outbox: this.posting } : {},
+      // Security review 1 M1 (DL-1872): a repeat must be the same payment.
+      { strictReplay: true, ...(this.posting ? { outbox: this.posting } : {}) },
     ).catch(refusal);
     if (r.replayed) res.status(200);
     else
@@ -206,7 +224,7 @@ export class ArReceiptsController {
       throw new BadRequestException({ error: 'idempotency_key_required' });
     const b = obj(body);
     const date = str(b['allocation_date'], 'allocation_date');
-    if (!DATE.test(date)) bad('allocation_date must be YYYY-MM-DD');
+    if (!realDate(date)) bad('allocation_date must be a real YYYY-MM-DD date');
     this.notFuture(date, 'allocation date');
     const r = await allocateReceipt(this.tx.get(), {
       companyId: uuid(b['company_id'], 'company_id'),
@@ -264,17 +282,40 @@ export class ArReceiptsController {
     @Query('party_id') partyId: unknown,
     @Query('amount') amount: unknown,
     @Query('date') date: unknown,
+    @Query('deposit_account_id') depositAccountId: unknown,
   ) {
     if (typeof amount !== 'string' || !AMOUNT.test(amount))
       bad('amount must be a decimal with at most 2 places');
-    if (typeof date !== 'string' || !DATE.test(date)) bad('date must be YYYY-MM-DD');
+    if (typeof date !== 'string' || !realDate(date)) bad('date must be a real YYYY-MM-DD date');
+    const company = uuid(companyId, 'company_id');
     const rows = await similarReceipts(this.tx.get(), {
-      companyId: uuid(companyId, 'company_id'),
+      companyId: company,
       partyId: uuid(partyId, 'party_id'),
       amount: amount as string,
       date: date as string,
     });
+    // Review 1 M3 (DL-1872): deposits of this amount already entered as bank transactions.
+    const entries =
+      depositAccountId === undefined
+        ? null
+        : await similarBankEntries(this.tx.get(), {
+            companyId: company,
+            glAccountId: uuid(depositAccountId, 'deposit_account_id'),
+            amount: amount as string,
+            date: date as string,
+          });
     return {
+      ...(entries === null
+        ? {}
+        : {
+            bank_entries: entries.map((e) => ({
+              entry_no: e.entryNo,
+              date: e.date,
+              amount: e.amount,
+              account_code: e.accountCode,
+              account_name: e.accountName,
+            })),
+          }),
       receipts: rows.map((r) => ({
         id: r.receiptId,
         receipt_no: r.receiptNo,
@@ -295,15 +336,26 @@ export class ArReceiptsController {
     @Query('company_id') companyId: unknown,
     @Query('party_id') partyId: unknown,
     @Query('amount') amount: unknown,
+    @Query('limit') limitParam: unknown,
   ) {
     if (amount !== undefined && (typeof amount !== 'string' || !AMOUNT.test(amount)))
       bad('amount must be a decimal with at most 2 places');
-    const rows = await openItemsOf(this.tx.get(), {
+    // Security review 1 I2: a page, with a "more" flag (as the other lists).
+    let limit = OPEN_ITEMS_PAGE;
+    if (limitParam !== undefined) {
+      if (typeof limitParam !== 'string' || !/^[1-9]\d{0,2}$/.test(limitParam))
+        bad(`limit must be 1 to ${String(OPEN_ITEMS_PAGE)}`);
+      limit = Math.min(Number.parseInt(limitParam as string, 10), OPEN_ITEMS_PAGE);
+    }
+    const all = await openItemsOf(this.tx.get(), {
       companyId: uuid(companyId, 'company_id'),
       ...(partyId === undefined ? {} : { partyId: uuid(partyId, 'party_id') }),
       ...(typeof amount === 'string' ? { amount } : {}),
+      limit: limit + 1,
     });
+    const rows = all.slice(0, limit);
     return {
+      more: all.length > limit,
       items: rows.map((i) => ({
         kind: i.kind,
         id: i.id,
@@ -314,6 +366,7 @@ export class ArReceiptsController {
         party_name: i.partyName,
         amount: i.amount,
         open: i.open,
+        currency: i.currency,
       })),
     };
   }

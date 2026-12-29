@@ -16,7 +16,10 @@
 import type { Database } from '@ledgerforce/db';
 import {
   allocate,
+  dateWords,
+  holdBasRecordingFence,
   nextNumber,
+  openingBalanceDate,
   post,
   subledgerEntriesOf,
   type PostOptions,
@@ -34,7 +37,11 @@ export type ReceiptErrorCode =
   | 'OVER_ALLOCATED'
   | 'RECEIPT_NOT_FOUND'
   /** T-0537 (DL-1856): a payment cannot pay an invoice dated after it. */
-  | 'ALLOCATION_BEFORE_INVOICE';
+  | 'ALLOCATION_BEFORE_INVOICE'
+  /** T-0537 review 1 M1 (DL-1872): the opening balances already hold money up to their date. */
+  | 'BEFORE_OPENING_BALANCE'
+  /** T-0537 security review 1 M1 (DL-1872): a repeated key with other details. */
+  | 'IDEMPOTENCY_CONFLICT';
 
 export class ReceiptError extends Error {
   readonly code: ReceiptErrorCode;
@@ -209,11 +216,17 @@ const dayWords = (d: string) =>
   `${d.slice(8, 10).replace(/^0/, '')} ${MONTH_WORDS[d.slice(5, 7)] ?? ''} ${d.slice(0, 4)}`;
 
 /** T-0537 (DL-1856): an allocation dated before its invoice is refused, saying what to do. */
-function notBefore(date: string, to: { documentNo: string; documentDate: string }): void {
+function notBefore(
+  date: string,
+  to: { documentNo: string; documentDate: string },
+  what: 'payment' | 'allocation' = 'payment',
+): void {
   if (date < to.documentDate)
     throw new ReceiptError(
       'ALLOCATION_BEFORE_INVOICE',
-      `The payment is dated ${dayWords(date)}, before invoice ${to.documentNo} (dated ${dayWords(to.documentDate)}), so it cannot pay it. Check the payment date, or record the payment without that invoice and allocate it later.`,
+      what === 'allocation'
+        ? `The allocation is dated ${dayWords(date)}, before invoice ${to.documentNo} (dated ${dayWords(to.documentDate)}), so it cannot pay it. Date the allocation on or after ${dayWords(to.documentDate)}.`
+        : `The payment is dated ${dayWords(date)}, before invoice ${to.documentNo} (dated ${dayWords(to.documentDate)}), so it cannot pay it. Check the payment date, or record the payment without that invoice and allocate it later.`,
     );
 }
 
@@ -227,6 +240,8 @@ async function applyToInvoice(
     amount: string;
     date: string;
     key: string;
+    /** Which date `date` is, for the refusal's words (review 1 m6). */
+    what?: 'payment' | 'allocation';
   },
 ): Promise<{ replayed: boolean }> {
   if (!AMOUNT_RE.test(c.amount) || !new Decimal(c.amount).gt(0)) {
@@ -235,7 +250,7 @@ async function applyToInvoice(
   const [from] = await subledgerEntriesOf(trx, c.receiptEntryId);
   if (!from) throw new ReceiptError('INVALID_RECEIPT', 'receipt or invoice has no open item');
   const to = await targetOf(trx, c.companyId, c.partyId, c.target);
-  notBefore(c.date, to);
+  notBefore(c.date, to, c.what);
   const amount = new Decimal(c.amount);
   // A repeat of a key already recorded goes straight to the ledger, which replays it (or refuses
   // IDEMPOTENCY_CONFLICT when the repeat differs); the open amounts no longer cover it (T-0151).
@@ -264,25 +279,96 @@ async function applyToInvoice(
   });
 }
 
+/**
+ * Security review 1 M1 (DL-1872): a repeat of the key must be the same payment — customer, amount,
+ * date, method, account, reference and allocations — or it is refused. A form whose first answer
+ * was lost and whose details were then changed is told that the first version was recorded.
+ */
+async function sameRequest(
+  trx: Trx,
+  companyId: string,
+  id: string,
+  c: ReceiptInput,
+): Promise<void> {
+  const conflict = (): never => {
+    throw new ReceiptError(
+      'IDEMPOTENCY_CONFLICT',
+      'A payment was already recorded by this form with other details. Check the Receipts page before you record another.',
+    );
+  };
+  if (!AMOUNT_RE.test(c.amount) || !DATE_RE.test(c.receiptDate)) conflict();
+  const account = 'accountId' in c.depositTo ? c.depositTo.accountId : null;
+  const r = (
+    await sql<{ same: boolean }>`
+      SELECT party_id = ${c.partyId}::uuid AND amount = ${c.amount}::numeric
+             AND to_char(receipt_date, 'YYYY-MM-DD') = ${c.receiptDate} AND method = ${c.method}
+             AND reference IS NOT DISTINCT FROM ${c.reference ?? null}
+             AND (${account}::uuid IS NULL OR account_id = ${account}::uuid) AS same
+        FROM app.customer_receipt WHERE company_id = ${companyId}::uuid AND id = ${id}::uuid`.execute(
+      trx,
+    )
+  ).rows[0];
+  if (!r?.same) conflict();
+  const was = (
+    await sql<{ to: string; amount: string }>`
+      SELECT to_entry_id::text AS to, amount::text FROM app.allocation
+       WHERE company_id = ${companyId}::uuid
+         AND idempotency_key ~ ${`^ar-receipt-alloc:${id}:[0-9]+$`}
+       ORDER BY length(idempotency_key), idempotency_key`.execute(trx)
+  ).rows;
+  if (was.length !== c.allocations.length) conflict();
+  for (const [i, a] of c.allocations.entries()) {
+    const t = await targetOf(
+      trx,
+      companyId,
+      c.partyId,
+      'invoiceId' in a ? { invoiceId: a.invoiceId } : { openingItemId: a.openingItemId },
+    );
+    const w = was[i];
+    if (!w || w.to !== t.id || !AMOUNT_RE.test(a.amount) || !new Decimal(w.amount).eq(a.amount))
+      conflict();
+  }
+}
+
 /** Record a customer receipt, post it and allocate it to invoices (one transaction). */
 export async function recordReceipt(
   trx: Trx,
   c: ReceiptInput,
-  opts: PostOptions = {},
+  opts: PostOptions & { strictReplay?: boolean } = {},
 ): Promise<ReceiptView> {
   const companyId = c.companyId.toLowerCase();
+  // Security review 1 L1 (DL-1872): equal requests at once wait for each other on the key, so the
+  // second replays (200) instead of failing on the unique key. The BAS recording fence comes
+  // first, as for every writer (DL-1674).
+  await holdBasRecordingFence(trx, companyId);
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(
+      'ar.receipt:' || current_setting('app.tenant_id', true) || ':' || ${companyId} || ':' || ${c.idempotencyKey}, 0))`.execute(
+    trx,
+  );
   const existing = await trx
     .selectFrom('app.customer_receipt')
     .select('id')
     .where('company_id', '=', companyId)
     .where('idempotency_key', '=', c.idempotencyKey)
     .executeTakeFirst();
-  if (existing) return viewOf(trx, companyId, existing.id, true);
+  if (existing) {
+    if (opts.strictReplay) await sameRequest(trx, companyId, existing.id, c);
+    return viewOf(trx, companyId, existing.id, true);
+  }
   if (!AMOUNT_RE.test(c.amount) || !new Decimal(c.amount).gt(0)) {
     throw new ReceiptError('INVALID_RECEIPT', 'the amount must be > 0 with ≤ 2 decimals');
   }
   if (!DATE_RE.test(c.receiptDate))
     throw new ReceiptError('INVALID_RECEIPT', 'receipt date is YYYY-MM-DD');
+  // Review 1 M1 (DL-1872): money up to the opening balance date is in the opening balances. A
+  // Stripe card payment is not refused here (the webhook must not lose it; it pays an invoice
+  // issued in LedgerForce, so it cannot predate the books unless that invoice does).
+  const opening = await openingBalanceDate(trx, companyId);
+  if (opening !== null && c.receiptDate <= opening && c.sourceType !== 'payments_stripe_charge')
+    throw new ReceiptError(
+      'BEFORE_OPENING_BALANCE',
+      `Payments up to ${dateWords(opening)} are already in your opening balances. If the invoice was still owed then, the payment came later: check the date.`,
+    );
   const allocated = c.allocations.reduce(
     (s, a) => s.plus(AMOUNT_RE.test(a.amount) ? a.amount : '0'),
     new Decimal(0),
@@ -408,6 +494,7 @@ export async function allocateReceipt(
     amount: c.amount,
     date: c.allocationDate,
     key,
+    what: 'allocation',
   });
   return viewOf(trx, companyId, r.id, replayed);
 }
@@ -507,8 +594,11 @@ export interface OpenItem {
   readonly dueDate: string;
   readonly partyId: string;
   readonly partyName: string;
+  /** In `currency` (the document's): `amount` and `open`. */
   readonly amount: string;
   readonly open: string;
+  /** The document's currency (review 1 M5): a foreign item cannot be paid from this form yet. */
+  readonly currency: string;
 }
 
 /**
@@ -518,7 +608,7 @@ export interface OpenItem {
  */
 export async function openItemsOf(
   trx: Trx,
-  q: { companyId: string; partyId?: string; amount?: string },
+  q: { companyId: string; partyId?: string; amount?: string; limit?: number },
 ): Promise<OpenItem[]> {
   const companyId = q.companyId.toLowerCase();
   const party = q.partyId ?? null;
@@ -533,6 +623,7 @@ export async function openItemsOf(
       party_name: string;
       amount: string;
       open: string;
+      currency: string;
     }>`
       SELECT * FROM (
         SELECT 'invoice' AS kind, v.id::text, v.invoice_no AS document_no,
@@ -541,7 +632,8 @@ export async function openItemsOf(
                p.legal_name AS party_name, v.gross_total::text AS amount,
                (SELECT sum(s.open_amount) FROM app.subledger_entry s
                  WHERE s.tenant_id = v.tenant_id AND s.entry_id = v.entry_id
-                   AND s.control_role = 'AR_CONTROL')::text AS open
+                   AND s.control_role = 'AR_CONTROL')::text AS open,
+               v.currency::text AS currency
           FROM app.sales_invoice v
           JOIN app.party p ON p.tenant_id = v.tenant_id AND p.id = v.party_id
          WHERE v.company_id = ${companyId}::uuid AND v.status = 'posted' AND v.entry_id IS NOT NULL
@@ -549,7 +641,7 @@ export async function openItemsOf(
         UNION ALL
         SELECT 'opening', i.id::text, i.document_no, to_char(i.document_date, 'YYYY-MM-DD'),
                to_char(i.due_date, 'YYYY-MM-DD'), i.party_id::text, p.legal_name,
-               i.amount::text, s.open_amount::text
+               s.original_amount::text, s.open_amount::text, s.currency::text
           FROM app.opening_balance_item i
           JOIN app.opening_balance ob ON ob.tenant_id = i.tenant_id AND ob.id = i.opening_balance_id
           JOIN app.journal_entry e ON e.tenant_id = ob.tenant_id AND e.id = ob.entry_id
@@ -560,8 +652,12 @@ export async function openItemsOf(
            AND (${party}::uuid IS NULL OR i.party_id = ${party}::uuid)
       ) x
       WHERE x.open::numeric > 0
-        AND (${q.amount ?? null}::numeric IS NULL OR x.open::numeric = ${q.amount ?? null}::numeric)
-      ORDER BY x.document_date, x.document_no, x.id`.execute(trx)
+        AND (${q.amount ?? null}::numeric IS NULL
+             OR x.open::numeric = ${q.amount ?? null}::numeric
+                AND x.currency = (SELECT c.base_currency FROM app.company c
+                                   WHERE c.id = ${companyId}::uuid))
+      ORDER BY x.document_date, x.document_no, x.id
+      LIMIT ${q.limit ?? null}`.execute(trx)
   ).rows;
   return rows.map((r) => ({
     kind: r.kind,
@@ -573,6 +669,7 @@ export async function openItemsOf(
     partyName: r.party_name,
     amount: numeric(r.amount),
     open: numeric(r.open),
+    currency: r.currency,
   }));
 }
 
@@ -619,7 +716,7 @@ export async function similarReceipts(
         FROM app.customer_receipt r
         JOIN app.journal_entry e ON e.tenant_id = r.tenant_id AND e.id = r.entry_id
        WHERE r.company_id = ${q.companyId.toLowerCase()}::uuid AND r.party_id = ${q.partyId}::uuid
-         AND r.amount = ${q.amount}::numeric
+         AND r.amount = ${q.amount}::numeric AND e.status = 'posted'
          AND r.receipt_date BETWEEN ${q.date}::date - 7 AND ${q.date}::date + 7
        ORDER BY abs(r.receipt_date - ${q.date}::date), r.receipt_date DESC, r.receipt_no`.execute(
       trx,
@@ -634,5 +731,61 @@ export async function similarReceipts(
     reference: r.reference,
     stripe: r.stripe,
     matched: r.matched,
+  }));
+}
+
+/** A bank line already entered as a bank transaction (review 1 M3). */
+export interface SimilarBankEntry {
+  readonly entryNo: string;
+  readonly date: string;
+  readonly amount: string;
+  /** The account the transaction put the money to (its first line not on the bank account). */
+  readonly accountCode: string;
+  readonly accountName: string;
+}
+
+/**
+ * Money-in bank lines of exactly this amount, within 7 days of `date`, on the bank account whose
+ * GL account is `glAccountId`, that were entered as bank transactions (T-0537 review 1 M3,
+ * DL-1872): recording the payment as well would count the money and the sale twice.
+ */
+export async function similarBankEntries(
+  trx: Trx,
+  q: { companyId: string; glAccountId: string; amount: string; date: string },
+): Promise<SimilarBankEntry[]> {
+  const rows = (
+    await sql<{
+      entry_no: string;
+      date: string;
+      amount: string;
+      account_code: string;
+      account_name: string;
+    }>`
+      SELECT e.entry_no, to_char(l.posted_on, 'YYYY-MM-DD') AS date, l.amount::text AS amount,
+             a.code AS account_code, a.name AS account_name
+        FROM app.bank_statement_line l
+        JOIN app.bank_account b ON b.tenant_id = l.tenant_id AND b.id = l.bank_account_id
+        JOIN app.bank_match m ON m.tenant_id = l.tenant_id AND m.statement_line_id = l.id
+                             AND m.status = 'matched' AND m.source_kind = 'bank_transaction'
+        JOIN app.journal_entry e ON e.tenant_id = m.tenant_id AND e.id = m.journal_entry_id
+                                AND e.status = 'posted'
+        JOIN LATERAL (
+          SELECT jl.account_id FROM app.journal_line jl
+           WHERE jl.tenant_id = e.tenant_id AND jl.entry_id = e.id
+             AND jl.account_id <> b.gl_account_id
+           ORDER BY jl.line_no LIMIT 1) c ON true
+        JOIN app.account a ON a.tenant_id = e.tenant_id AND a.id = c.account_id
+       WHERE l.company_id = ${q.companyId.toLowerCase()}::uuid
+         AND b.gl_account_id = ${q.glAccountId}::uuid
+         AND l.amount = ${q.amount}::numeric
+         AND l.posted_on BETWEEN ${q.date}::date - 7 AND ${q.date}::date + 7
+       ORDER BY abs(l.posted_on - ${q.date}::date), l.posted_on DESC, e.entry_no`.execute(trx)
+  ).rows;
+  return rows.map((r) => ({
+    entryNo: r.entry_no,
+    date: r.date,
+    amount: numeric(r.amount),
+    accountCode: r.account_code,
+    accountName: r.account_name,
   }));
 }
