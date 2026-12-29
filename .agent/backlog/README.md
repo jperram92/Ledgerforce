@@ -491,3 +491,4 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0539](T-0539.md) | Actions without a page: reopen a locked period, pause reminders, system accounts, own API tokens | MVP | todo | — | UC-10 | 0 |
 | [T-0540](T-0540.md) | The BAS page lists customer payments not matched to an invoice | MVP | todo | T-0537 | UC-11 | 0 |
 | [T-0541](T-0541.md) | Customers who do not want invoices by email: use the delivery preference | MVP | todo | T-0508 | UC-01 | 0 |
+| [T-0543](T-0543.md) | Link a Salesforce Account to a party already in LedgerForce | MVP | todo | T-0519, T-0538 | UC-06, UC-12 | 0 |

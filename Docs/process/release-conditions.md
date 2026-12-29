@@ -74,6 +74,7 @@ keep the row and add the date and commit to its Source column.
 | No supplier credit notes (card [T-0535](../../.agent/backlog/T-0535.md)) | Undo the bill (T-0529) and enter it for the lower amount | T-0530, DL-1848 |
 | No page to reopen a locked period, pause reminders for a customer, change system accounts or make API tokens (card [T-0539](../../.agent/backlog/T-0539.md)) | Lock a period only when its BAS is lodged; an operator can use the API | T-0530, DL-1851 |
 | Every customer gets invoices by email; a preference for post is stored but not used (card [T-0541](../../.agent/backlog/T-0541.md)) | Print the PDF from the invoice page and post it as well | T-0508 security re-review 4 |
+| A supplier added in LedgerForce that is also an Account in Salesforce arrives from the import as a second party; nothing in the app can link the two yet (card [T-0543](../../.agent/backlog/T-0543.md)) | Before connecting Salesforce, add suppliers that are also Salesforce Accounts in Salesforce, not in LedgerForce: the import then makes one party, and the supplier role can be added to it (T-0538). If both exist already, enter bills and supplier payments only on the party added in LedgerForce, and invoices only on the one from Salesforce | T-0519 AC-8, DL-1874 |
 | A supplier paid without a bill is not checked for a bill entered later | Enter the bill before recording its payment; if the payment was entered from the bank statement, do not enter the bill as well | Accounting check of T-0534 AC-1 |
 
 ## Queries to run at release

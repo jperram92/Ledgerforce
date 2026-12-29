@@ -10366,3 +10366,56 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - Tests: the cases (a)–(e) against the fake servers, with two workers, crashes and an old
     watermark.
 - ADR: ADR-0152 decision 5 · Status: proposed (accounting review required before merge)
+
+### DL-1873 — First import and invoice_from: which objects are decided, when the import counts as running, no invoice_from, decided once, where the screen goes (T-0519 part 5; adds to DL-1834)
+- **Date:** 2026-12-29 · **By:** claude (builder E), agreed by the coordinator · **Task:** T-0519 · **Research:** RQ-0272 addendum 1 · Category: accounting
+- **Decision:**
+  1. The first import decides for Opportunities and for Orders, whatever the invoice trigger is
+     at that time.
+  2. "The first import is running" means the whole import (`app.salesforce_import.status =
+     'running'`), not only the trigger object. A draft made in that time is never auto-approved.
+  3. With no `invoice_from`, every source already won or activated at the first read is left out
+     (`invoice_from_not_set`). The setup must make a person choose the date before the import
+     starts, and the worker's import job waits for it (T-0519 part 6, tested there).
+  4. The decision is taken once, at the first read. It stays as it is after a second worker, a
+     restore with an old watermark, a later change of `invoice_from`, or later edits in
+     Salesforce. A trigger refuses any change (migration 0129).
+  5. The API and the screen for left-out deals (list, release with a reason) are T-0520. This
+     task gives the module functions `listLeftOutSources`, `releaseLeftOutSource` and
+     `importProgress.leftOut`.
+- **Why:**
+  - Point 1: a later change of trigger from opportunity to order would otherwise draft old orders.
+  - Point 2: line items are imported after the headers, so a deal can be drafted while later
+    objects are still being read.
+  - Point 3: the safe side of an unknown cut-off is to invoice nothing old.
+  - Point 4: the decision must not depend on when or how often a record is read.
+- **Alternatives:**
+  - Decide only the trigger object. Rejected because of point 1.
+  - Treat a missing `invoice_from` as "draft everything". Rejected: that would double-invoice what
+    the old system already invoiced.
+- **Tests:** SS-PLAT-582 in `billing/closed-won.db.test.ts` (3) and `polling/sf-import.db.test.ts`
+  (1). Mutations 6/6 caught.
+- ADR: ADR-0152 decision 5 · Status: accepted by the coordinator; the accounting review of part 5
+  started at 9760d4cf
+
+### DL-1874 — Suppliers and the Salesforce import: no linking by name; the Vendor mapping only for new companies (T-0519 AC-8; adds to DL-1852)
+- **Date:** 2026-12-29 · **By:** claude (builder E), agreed by the coordinator · **Task:** T-0519, T-0543 · Category: scope
+- **Decision:**
+  1. The import does not link a party made in LedgerForce (a supplier added by hand, with no
+     Salesforce Id) to a Salesforce Account by name or by any other field. A matching Account
+     arrives as a second party.
+     - No page or API route can link an Account to an existing party today. A check on
+       2026-12-29 found no route writing `app.party.salesforce_account_id`; only the import sets
+       it, when it creates the party.
+     - This is a known limit in the release notes, and card T-0543 is linking by a person.
+  2. The template maps the Account Type "Vendor" to the domestic supplier profile, next to
+     "Supplier". Companies set up before this change do not get the row, because no company
+     exists before the first release.
+- **Why:**
+  - Point 1: a name is not an identity. Joining on it can merge two businesses, and with them
+    their bank details and balances.
+  - Point 2: a data migration across tenants for companies that do not exist is not worth its
+    risk.
+- **Alternatives:** match on ABN (Accounts carry no ABN in the mapping); match on name with
+  confirmation (that needs the screen, which is T-0543).
+- ADR: none · Status: accepted by the coordinator
