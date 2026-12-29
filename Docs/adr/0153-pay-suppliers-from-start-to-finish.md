@@ -39,7 +39,11 @@ Suppliers came only from Salesforce. In practice none arrive: Account Types are 
 1. **Suppliers are parties added in LedgerForce** (DL-1852). Routes under `/suppliers`:
    - **Reading:** `GET /suppliers` and `GET /suppliers/:id`, with permission `parties.read`. The
      bank status (none, change awaiting verification, cooling off until, verified ending in the
-     last three digits) is included only for `parties.bank_account.read`.
+     last three digits) is its own route, `GET /suppliers/:id/bank-status`, with
+     `parties.bank_account.read` (built 2026-12-29: a separate route keeps the permission check in
+     the guard instead of inside the handler).
+   - **Replays:** `POST /suppliers` stores its Idempotency-Key on the party
+     (`app.party.creation_key`, migration 0126); a repeat answers 200 with the same supplier.
    - **Creating:** `POST /suppliers`, with `parties.manage` and an Idempotency-Key.
      - Body: legal name, trading name, ABN (checksum; optional), address, Remittance contact name
        and email, supplier posting profile (default DOMESTIC_SUPPLIER).

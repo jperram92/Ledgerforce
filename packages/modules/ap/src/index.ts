@@ -25,3 +25,4 @@ export * from './payment-confirmation.ts';
 export * from './remittance.ts';
 export * from './aged.ts';
 export * from './payment-batch-read.ts';
+export * from './suppliers.ts';

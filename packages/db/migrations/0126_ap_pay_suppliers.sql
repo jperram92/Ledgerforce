@@ -9,6 +9,7 @@
 --    migration (a redelivered old event sends nothing), true by default for new ones.
 -- 3. app.payment_batch_remittance: one row per remittance advice attempt (automatic or by hand):
 --    sent or no_recipient, the masked recipients, when and by whom. Append-only.
+-- 4. app.party.creation_key: the Idempotency-Key of POST /suppliers.
 
 -- (1) A unique key on the opening item for the composite foreign key below.
 ALTER TABLE app.opening_balance_item
@@ -118,3 +119,12 @@ CREATE POLICY tenant_isolation ON app.payment_batch_remittance
   USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 GRANT SELECT, INSERT ON app.payment_batch_remittance TO lf_app;
+
+-- (4) The Idempotency-Key of the request that added a party in LedgerForce (POST /suppliers): a
+--     repeat of the key returns the same party (design §3.9). Null for parties added otherwise.
+ALTER TABLE app.party ADD COLUMN creation_key text
+  CHECK (creation_key IS NULL OR length(creation_key) BETWEEN 1 AND 190);
+CREATE UNIQUE INDEX party_creation_key_uq ON app.party (tenant_id, company_id, creation_key)
+  WHERE creation_key IS NOT NULL;
+COMMENT ON COLUMN app.party.creation_key IS
+  'Idempotency-Key of the POST /suppliers request that added the party (T-0538); null otherwise.';

@@ -406,6 +406,8 @@ export interface PartyTable {
   /** Migration 0033 (T-0038): posting profiles when the party buys / sells to us. */
   customer_profile_id: Generated<string | null>;
   supplier_profile_id: Generated<string | null>;
+  /** Migration 0126 (T-0538): Idempotency-Key of POST /suppliers; null otherwise. */
+  creation_key: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** Migration 0033 (T-0038, design §4.4): who — control account and default tax code. */

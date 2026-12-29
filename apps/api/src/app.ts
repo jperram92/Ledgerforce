@@ -20,6 +20,7 @@ import {
 } from './ap/postmark-inbound.controller.ts';
 import { SesInboundController, type SesInboundConfig } from './ap/ses-inbound.controller.ts';
 import { ApPaymentBatchesController } from './ap/payment-batches.controller.ts';
+import { SuppliersController } from './ap/suppliers.controller.ts';
 import { ArReceiptsController } from './ar/receipts.controller.ts';
 import { ArRefundsController, type StripeRefundsOptions } from './ar/refunds.controller.ts';
 import { OpeningBalancesController } from './setup/opening-balances.controller.ts';
@@ -236,6 +237,7 @@ export const API_CONTROLLERS: readonly Type[] = [
   ApBillCodingController,
   ApInboxController,
   ApPaymentBatchesController,
+  SuppliersController,
   StripeWebhookController,
   MailgunInboundController,
   SendgridInboundController,
@@ -314,6 +316,7 @@ class AppModule {
         ApBillCodingController,
         ApInboxController,
         ApPaymentBatchesController,
+        SuppliersController,
         StripeWebhookController,
         MailgunInboundController,
         SendgridInboundController,
