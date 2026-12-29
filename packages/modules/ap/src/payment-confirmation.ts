@@ -24,6 +24,7 @@
  * same GP-009 entry, after the bills: one AP control debit each, memo the old bill number,
  * allocated to the opening entry's open item. GP-009 covers them unchanged.
  */
+import { isAfterLatestToday } from '@ledgerforce/shared/guards';
 import type { Database } from '@ledgerforce/db';
 import { payCustomerRefund, RefundError } from '@ledgerforce/ar';
 import { resolveRecipients } from '@ledgerforce/email';
@@ -50,6 +51,8 @@ export interface ConfirmPaymentBatchInput {
    * zone (ADR-0153 point 3, DL-1854). The API always asks for it.
    */
   readonly checkDates?: boolean;
+  /** The clock for "after today" (UTC+14, DL-1864); defaults to now. Tests pass a fixed one. */
+  readonly now?: Date;
 }
 
 export interface PaymentConfirmationView {
@@ -273,10 +276,9 @@ export async function confirmPaymentBatch(
   }
   if (c.checkDates) {
     const d = (
-      await sql<{ released: string | null; today: string }>`
+      await sql<{ released: string | null }>`
         SELECT to_char(max(r.released_at) AT TIME ZONE app.sod_report_timezone(), 'YYYY-MM-DD')
-                 AS released,
-               to_char(now() AT TIME ZONE app.sod_report_timezone(), 'YYYY-MM-DD') AS today
+                 AS released
           FROM app.payment_batch_release r WHERE r.batch_id = ${batchId}::uuid`.execute(trx)
     ).rows[0];
     if (d?.released && c.confirmedOn < d.released) {
@@ -285,7 +287,8 @@ export async function confirmPaymentBatch(
         `${batch.batchNo} was released on ${d.released}; the bank cannot have paid it on ${c.confirmedOn}, before it was released`,
       );
     }
-    if (d && c.confirmedOn > d.today) {
+    // After today everywhere (UTC+14): no company time zone is stored (DL-1856, DL-1864).
+    if (isAfterLatestToday(c.confirmedOn, c.now ?? new Date())) {
       throw new PaymentBatchError(
         'NOT_CONFIRMABLE',
         `${c.confirmedOn} is in the future; confirm ${batch.batchNo} once the bank shows the payment, with the date it was paid`,

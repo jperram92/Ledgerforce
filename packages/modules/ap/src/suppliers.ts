@@ -4,10 +4,12 @@
  * A supplier is a party with the supplier role and a supplier posting profile (default
  * DOMESTIC_SUPPLIER). One business is one party with several roles, never a second record:
  * - the same ABN (normalised) as any party of the company is refused with the matches
- *   (PARTY_EXISTS), and is never overridden;
+ *   (PARTY_EXISTS) unless a reason is given (a division or GST branch with its own bank account,
+ *   DL-1865); the reason is kept on the party and audited by the API;
  * - the same legal or trading name (case and spaces ignored), when either has no ABN, is refused
  *   with the matches unless the person confirms it is a different business;
- * - addSupplierRole gives an existing party (usually a customer) the supplier role and profile.
+ * - addSupplierRole gives an existing party (usually a customer) the supplier role and profile,
+ *   only when the person confirms the record by its legal name (never merged on a match alone).
  * A party linked to a Salesforce Account keeps the fields the connector writes (legal name,
  * currency, billing address) read-only here (SALESFORCE_OWNED); the connector never removes the
  * supplier role or touches bank details. Archive and restore change the party's status (no
@@ -29,6 +31,7 @@ export type SupplierErrorCode =
   | 'NOT_FOUND'
   | 'SALESFORCE_OWNED'
   | 'ALSO_A_CUSTOMER'
+  | 'CONFIRM_RECORD'
   | 'PROFILE';
 
 export interface PartyMatch {
@@ -77,8 +80,10 @@ export interface SupplierInput {
   readonly remittanceContact?: { name: string; email: string };
   /** A supplier posting profile code of the company; default DOMESTIC_SUPPLIER. */
   readonly profileCode?: string;
-  /** A name match is a different business (audited by the API). An ABN match never is. */
+  /** A name match is a different business (audited by the API). */
   readonly confirmDifferentBusiness?: boolean;
+  /** Why a second party has an ABN already recorded (DL-1865); kept on the party. */
+  readonly sameAbnReason?: string;
   /** The request's Idempotency-Key: a repeat returns the party it added (replayed). */
   readonly creationKey?: string;
 }
@@ -90,6 +95,8 @@ export interface SupplierPatch {
   readonly address?: SupplierAddress;
   readonly remittanceContact?: { name: string; email: string };
   readonly profileCode?: string;
+  /** Needed when the new ABN is already recorded for another party (DL-1865). */
+  readonly sameAbnReason?: string;
 }
 
 export type BankStatus =
@@ -104,6 +111,8 @@ export interface SupplierView {
   readonly tradingName: string | null;
   readonly abn: string | null;
   readonly abnMissing: boolean;
+  /** Why this supplier shares an ABN already recorded (DL-1865); null otherwise. */
+  readonly sameAbnReason: string | null;
   readonly roles: readonly PartyRole[];
   readonly status: 'active' | 'archived';
   readonly profileCode: string | null;
@@ -156,6 +165,21 @@ function contactProblems(c: SupplierInput['remittanceContact']): string[] {
   if (n) out.push(n);
   if (!EMAIL_RE.test(c.email.trim())) out.push('the remittance email is not an email address');
   return out;
+}
+
+const SAME_ABN_REASON_REQUIRED =
+  'the reason for a second supplier with the same ABN is required (for example a division or GST branch with its own bank account)';
+
+/** The same-ABN reason: undefined is none; given, it is 1–200 characters of name text. */
+function reasonOf(v: string | undefined, problems: string[]): string | null {
+  if (v === undefined) return null;
+  if (v.trim() === '') {
+    problems.push(SAME_ABN_REASON_REQUIRED);
+    return null;
+  }
+  const n = nameProblem('reason for the same ABN', v, true);
+  if (n) problems.push(n);
+  return v.trim();
 }
 
 function abnOf(v: string | undefined | null, problems: string[]): string | null {
@@ -296,6 +320,7 @@ export async function createSupplier(
   const t = nameProblem('trading name', input.tradingName, false);
   if (t) problems.push(t);
   const abn = abnOf(input.abn, problems);
+  const reason = reasonOf(input.sameAbnReason, problems);
   problems.push(...addressProblems(input.address), ...contactProblems(input.remittanceContact));
   if (problems.length > 0) {
     throw new SupplierError(
@@ -322,9 +347,10 @@ export async function createSupplier(
     tradingName: input.tradingName ?? null,
     abn,
   });
+  const abnClash = matches.some((m) => m.match === 'abn');
   if (
-    matches.some((m) => m.match === 'abn') ||
-    (matches.length > 0 && !input.confirmDifferentBusiness)
+    (abnClash && reason === null) ||
+    (!abnClash && matches.length > 0 && !input.confirmDifferentBusiness)
   ) {
     throw new SupplierError(
       'PARTY_EXISTS',
@@ -349,6 +375,7 @@ export async function createSupplier(
       abn,
       supplier_profile_id: profile,
       creation_key: input.creationKey ?? null,
+      same_abn_reason: abnClash ? reason : null,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -390,9 +417,15 @@ export async function addSupplierRole(
   trx: Trx,
   companyId: string,
   partyId: string,
-  c: { profileCode?: string },
+  c: { profileCode?: string; confirmLegalName?: string },
 ): Promise<void> {
   const p = await partyRow(trx, companyId, partyId);
+  if (c.confirmLegalName === undefined || key(c.confirmLegalName) !== key(p.legal_name)) {
+    throw new SupplierError(
+      'CONFIRM_RECORD',
+      `confirm the record by its legal name before it becomes a supplier: ${p.legal_name}`,
+    );
+  }
   if (p.status !== 'active') {
     throw new SupplierError('INVALID_SUPPLIER', `${p.legal_name} is archived; restore it first`, {
       problems: ['the party is archived'],
@@ -448,6 +481,7 @@ export async function updateSupplier(
   const t = nameProblem('trading name', patch.tradingName ?? undefined, false);
   if (t) problems.push(t);
   const abn = patch.abn === undefined ? undefined : abnOf(patch.abn, problems);
+  const reason = reasonOf(patch.sameAbnReason, problems);
   problems.push(...addressProblems(patch.address), ...contactProblems(patch.remittanceContact));
   if (problems.length > 0) {
     throw new SupplierError(
@@ -458,11 +492,14 @@ export async function updateSupplier(
       },
     );
   }
+  let sameAbn: string | null | undefined;
+  if (abn !== undefined) sameAbn = null;
   if (abn) {
     const same = (
       await findPartyMatches(trx, p.company_id, { legalName: '', abn, except: p.id })
     ).filter((m) => m.match === 'abn');
-    if (same.length > 0) {
+    if (same.length > 0 && reason !== null) sameAbn = reason;
+    else if (same.length > 0) {
       throw new SupplierError(
         'PARTY_EXISTS',
         `ABN ${abn} is already recorded for ${same[0]?.legalName ?? ''}`,
@@ -475,7 +512,7 @@ export async function updateSupplier(
   const set = {
     ...(patch.legalName !== undefined ? { legal_name: patch.legalName.trim() } : {}),
     ...(patch.tradingName !== undefined ? { trading_name: patch.tradingName?.trim() || null } : {}),
-    ...(abn !== undefined ? { abn } : {}),
+    ...(abn !== undefined ? { abn, same_abn_reason: sameAbn ?? null } : {}),
     ...(patch.profileCode !== undefined
       ? { supplier_profile_id: await profileId(trx, p.company_id, patch.profileCode) }
       : {}),
@@ -513,6 +550,7 @@ async function viewOf(trx: Trx, ids: readonly string[]): Promise<SupplierView[]>
       legal_name: string;
       trading_name: string | null;
       abn: string | null;
+      same_abn_reason: string | null;
       status: 'active' | 'archived';
       salesforce_account_id: string | null;
       profile_code: string | null;
@@ -526,7 +564,8 @@ async function viewOf(trx: Trx, ids: readonly string[]): Promise<SupplierView[]>
       contact_name: string | null;
       contact_email: string | null;
     }>`
-      SELECT p.id::text, p.legal_name, p.trading_name, p.abn, p.status, p.salesforce_account_id,
+      SELECT p.id::text, p.legal_name, p.trading_name, p.abn, p.same_abn_reason, p.status,
+             p.salesforce_account_id,
              pp.code AS profile_code,
              (SELECT coalesce(array_agg(r.role ORDER BY r.role), '{}') FROM app.party_role r
                WHERE r.tenant_id = p.tenant_id AND r.party_id = p.id AND r.active) AS roles,
@@ -550,6 +589,7 @@ async function viewOf(trx: Trx, ids: readonly string[]): Promise<SupplierView[]>
     tradingName: r.trading_name,
     abn: r.abn,
     abnMissing: r.abn === null,
+    sameAbnReason: r.same_abn_reason,
     roles: r.roles,
     status: r.status,
     profileCode: r.profile_code,

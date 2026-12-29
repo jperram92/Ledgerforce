@@ -49,9 +49,13 @@ Suppliers came only from Salesforce. In practice none arrive: Account Types are 
        and email, supplier posting profile (default DOMESTIC_SUPPLIER).
      - The same ABN, or the same legal or trading name when either has no ABN, answers 409
        `party_exists` with the matches. For a name match, the client may resend with
-       `confirm_different_business: true`, which is audited. An ABN match is never overridden.
+       `confirm_different_business: true`, which is audited. An ABN match is overridden only with
+       `same_abn_reason` (a division or GST branch with its own bank account), kept on the party
+       and audited (DL-1865, amended 2026-12-29; it was "never overridden").
      - `POST /suppliers/:id/supplier-role` adds the supplier role and profile to an existing party,
-       usually a customer. There is one party with several roles, never a second record.
+       usually a customer. There is one party with several roles, never a second record. The body
+       names the record's legal name (`confirm_legal_name`) as shown to the person; otherwise 422
+       `confirm_record` (DL-1865).
    - **Editing:** `PATCH /suppliers/:id`, and `POST /suppliers/:id/archive` and `/restore`; no
      delete.
      - For a party linked to a Salesforce account, the fields Salesforce writes (legal name,
@@ -73,8 +77,9 @@ Suppliers came only from Salesforce. In practice none arrive: Account Types are 
      refuses the create with 422 `proposal_changed`, naming each one. A payable item not seen is not
      paid. Without `seen` the old behaviour holds, for existing callers (DL-1854).
 3. **Confirmation is guarded by date.** `POST /ap/payment-batches/:id/confirm` refuses a
-   `confirmed_on` before the date of the batch's final release, or after today, both in the
-   company's report time zone, with 422 `NOT_CONFIRMABLE` in plain words. The batch list shows
+   `confirmed_on` before the date of the batch's final release (in the company's report time
+   zone), or after today at UTC+14 (the latest day anywhere; amended 2026-12-29, DL-1864, the same
+   rule as receipts in DL-1856), with 422 `NOT_CONFIRMABLE` in plain words. The batch list shows
    `released_at` and `confirmed_on`, and marks a batch released and unconfirmed for 5 days or more.
 4. **Remittance advices** (T-0531):
    - **Sending.** The worker registers `remittanceAdviceHandler` when an email sender is configured.

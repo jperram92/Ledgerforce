@@ -152,6 +152,23 @@ describe('SS-PLAT-585 suppliers on the real routes', () => {
     });
     expect(ok.status).toBe(201);
     expect(ok.body).toMatchObject({ abn_missing: true });
+    // A division or GST branch with the same ABN: added with a reason, which is shown and audited.
+    const branch = await call('POST', '/suppliers', 'clerk', {
+      ...ADD(),
+      legal_name: 'Bluegum Supplies North',
+      same_abn_reason: 'GST branch 001 with its own bank account',
+    });
+    expect(branch.status).toBe(201);
+    expect(branch.body).toMatchObject({
+      abn: '53004085616',
+      same_abn_reason: 'GST branch 001 with its own bank account',
+    });
+    const audit = await tdb.admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM audit.audit_log
+        WHERE tenant_id = $1 AND after->>'same_abn_reason' = 'GST branch 001 with its own bank account'`,
+      [tenant],
+    );
+    expect(audit.rows[0]?.n).toBe(1);
   });
 
   it('SS-PLAT-585 refusals: no key 400, bad ABN 422 with the problem, a reader 403, no session 401', async () => {
@@ -222,8 +239,14 @@ describe('SS-PLAT-585 suppliers on the real routes', () => {
         .execute();
       return p.id;
     });
+    // Not without the person confirming the record shown to them.
+    const unconfirmed = await call('POST', `/suppliers/${id}/supplier-role`, 'clerk', {
+      company_id: companyId,
+    });
+    expect(unconfirmed).toMatchObject({ status: 422, body: { error: 'confirm_record' } });
     const r = await call('POST', `/suppliers/${id}/supplier-role`, 'clerk', {
       company_id: companyId,
+      confirm_legal_name: 'Acme Retail Pty Ltd',
     });
     expect(r).toMatchObject({
       status: 200,

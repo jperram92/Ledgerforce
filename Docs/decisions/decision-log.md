@@ -10274,3 +10274,40 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - **Consequence:** reminders also stop while the posting's first PDF or the payment link failed
     and was not handled. I-2 (a void invoice would stay held) is not built: nothing voids a posted
     invoice today.
+
+### DL-1864 — "After today" for a payment confirmation is today at UTC+14, through one shared helper (T-0538; follows DL-1856)
+- Date: 2026-12-29 · By: claude (coordinator's point) · Task: T-0538 · Category: ui
+- Decision:
+  - Confirming a payment batch refuses a date after today at UTC+14 (the latest calendar day
+    anywhere), not after today in the report time zone. A date before the batch's final release
+    is still refused, with the release date taken in the report time zone.
+  - The rule is one helper, `latestToday` / `isAfterLatestToday` in `@ledgerforce/shared/guards`
+    (`latest-today.ts`, unit-tested). T-0537 computes the same rule inline in its receipts
+    controller; when both are on main, it should call this helper (a note for the merge).
+  - `confirmPaymentBatch` takes an optional `now` so tests are deterministic.
+- Why: no company time zone is stored, so a real Australian today (UTC+8 to UTC+11) must never be
+  refused, and receipts (T-0537, DL-1856) use the same rule; two rules for "today" would confuse.
+- Alternatives: the report time zone (Sydney by default: refuses Perth's evening and Lord Howe's
+  morning in edge hours, and differs from receipts); a stored company time zone (not in scope).
+- ADR: ADR-0153 point 3 · Status: accepted
+
+### DL-1865 — A second supplier with an ABN already recorded is allowed with a reason; an existing customer becomes a supplier only once the person confirms the record (T-0538; refines DL-1852)
+- Date: 2026-12-29 · By: claude (coordinator's points 1 and 4) · Task: T-0538 · Category: scope
+- Decision:
+  - Same ABN: refused (409 party_exists with the existing records) unless the request gives
+    `same_abn_reason` (1–200 characters of name text, e.g. "GST branch 001 with its own bank
+    account"). The reason is kept in `app.party.same_abn_reason` (migration 0127), shown with the
+    supplier and in the API audit entry. The same applies when an edit changes the ABN to one
+    already recorded. A blank reason is refused in plain words.
+  - Existing customer: `POST /suppliers/:id/supplier-role` needs `confirm_legal_name`, which must
+    match the record's legal name (case and spaces ignored); otherwise 422 confirm_record. The page
+    shows the matched record (legal and trading name, ABN, roles, status) from the 409 and asks the
+    person to confirm it. Nothing is ever merged on a name or ABN match alone.
+- Why: one ABN can cover several divisions or GST branches (each GST branch has its own branch
+  number under the same ABN), and they can bill from different bank accounts; refusing them outright
+  would push people to leave the ABN out, which is worse. A reason keeps the exception visible.
+  Confirming the record stops a customer being given the supplier role by a mistaken match.
+- Alternatives: always refuse (blocks real divisions and branches); store the GST branch number as
+  a field (more exact, but no ATO branch-number check exists here yet; possible later);
+  a silent merge into the customer (rejected: wrong party, wrong bank details).
+- ADR: ADR-0153 point 1 · Status: accepted

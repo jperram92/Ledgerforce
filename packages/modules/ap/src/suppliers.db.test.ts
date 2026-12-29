@@ -106,6 +106,44 @@ describe('SS-PLAT-585 suppliers are added, changed and archived in LedgerForce',
     }
   });
 
+  it('SS-PLAT-585 a second supplier with the same ABN (a division or GST branch) is added only with a reason, which is kept', async () => {
+    const short = await refused(
+      create({ legalName: 'Bluegum North', abn: ABN, sameAbnReason: ' ' }),
+    );
+    expect(short?.code).toBe('INVALID_SUPPLIER');
+    expect(short?.problems).toContain(
+      'the reason for a second supplier with the same ABN is required (for example a division or GST branch with its own bank account)',
+    );
+    const r = await create({
+      legalName: 'Bluegum North',
+      abn: ABN,
+      sameAbnReason: 'GST branch 001 billing from its own account',
+    });
+    const s = await f.inTenant((trx) => getSupplier(trx, f.companyId, r.partyId));
+    expect(s).toMatchObject({
+      abn: '51824753556',
+      sameAbnReason: 'GST branch 001 billing from its own account',
+    });
+    expect(await f.inTenant((trx) => getSupplier(trx, f.companyId, bluegum))).toMatchObject({
+      sameAbnReason: null,
+    });
+    // Changing an ABN to one already recorded needs a reason too.
+    const other = await create({ legalName: 'Unrelated Pty Ltd', confirmDifferentBusiness: true });
+    expect(
+      (
+        await refused(
+          f.inTenant((trx) => updateSupplier(trx, f.companyId, other.partyId, { abn: ABN })),
+        )
+      )?.code,
+    ).toBe('PARTY_EXISTS');
+    await f.inTenant((trx) =>
+      updateSupplier(trx, f.companyId, other.partyId, {
+        abn: ABN,
+        sameAbnReason: 'Division of Bluegum',
+      }),
+    );
+  });
+
   it('SS-PLAT-585 the same name without an ABN is offered, and can be confirmed as a different business', async () => {
     const err = await refused(create({ legalName: 'bluegum' }));
     expect(err?.code).toBe('PARTY_EXISTS');
@@ -122,7 +160,19 @@ describe('SS-PLAT-585 suppliers are added, changed and archived in LedgerForce',
     expect(err?.matches).toEqual([
       expect.objectContaining({ partyId: customer, roles: ['customer'], match: 'name' }),
     ]);
-    await f.inTenant((trx) => addSupplierRole(trx, f.companyId, customer, {}));
+    // The person confirms the record shown: never merged on a name match alone.
+    for (const confirmLegalName of [undefined, 'Acme Retail']) {
+      const e = await refused(
+        f.inTenant((trx) =>
+          addSupplierRole(trx, f.companyId, customer, confirmLegalName ? { confirmLegalName } : {}),
+        ),
+      );
+      expect(e?.code).toBe('CONFIRM_RECORD');
+      expect(e?.message).toMatch(/Acme Retail Pty Ltd/);
+    }
+    await f.inTenant((trx) =>
+      addSupplierRole(trx, f.companyId, customer, { confirmLegalName: ' acme retail pty ltd ' }),
+    );
     const s = await f.inTenant((trx) => getSupplier(trx, f.companyId, customer));
     expect(s).toMatchObject({ roles: ['customer', 'supplier'], profileCode: 'DOMESTIC_SUPPLIER' });
     const n = await f.inTenant(

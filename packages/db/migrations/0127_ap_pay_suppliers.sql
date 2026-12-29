@@ -10,6 +10,7 @@
 -- 3. app.payment_batch_remittance: one row per remittance advice attempt (automatic or by hand):
 --    sent or no_recipient, the masked recipients, when and by whom. Append-only.
 -- 4. app.party.creation_key: the Idempotency-Key of POST /suppliers.
+-- 5. app.party.same_abn_reason: why a second party has an ABN already recorded (DL-1865).
 
 -- (1) A unique key on the opening item for the composite foreign key below.
 ALTER TABLE app.opening_balance_item
@@ -128,3 +129,8 @@ CREATE UNIQUE INDEX party_creation_key_uq ON app.party (tenant_id, company_id, c
   WHERE creation_key IS NOT NULL;
 COMMENT ON COLUMN app.party.creation_key IS
   'Idempotency-Key of the POST /suppliers request that added the party (T-0538); null otherwise.';
+
+ALTER TABLE app.party ADD COLUMN same_abn_reason text
+  CHECK (same_abn_reason IS NULL OR length(same_abn_reason) BETWEEN 1 AND 200);
+COMMENT ON COLUMN app.party.same_abn_reason IS
+  'Why this party shares an ABN already recorded (a division or GST branch with its own bank account; T-0538, DL-1865); null otherwise.';

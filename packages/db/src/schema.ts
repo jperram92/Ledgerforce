@@ -408,6 +408,8 @@ export interface PartyTable {
   supplier_profile_id: Generated<string | null>;
   /** Migration 0127 (T-0538): Idempotency-Key of POST /suppliers; null otherwise. */
   creation_key: ColumnType<string | null, string | null | undefined, never>;
+  /** Migration 0127 (T-0538, DL-1865): why a second party shares an ABN already recorded. */
+  same_abn_reason: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** Migration 0033 (T-0038, design §4.4): who — control account and default tax code. */

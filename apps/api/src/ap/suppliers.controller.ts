@@ -8,7 +8,10 @@
  *   200). The same ABN answers 409 party_exists with the matches, always; the same name without an
  *   ABN answers 409 unless `confirm_different_business` is true (audited).
  * - POST /suppliers/:id/supplier-role (parties.manage, Idempotency-Key): an existing party
- *   (usually a customer) gets the supplier role and profile; there is no second record.
+ *   (usually a customer) gets the supplier role and profile; there is no second record. The body
+ *   names the record's legal name (`confirm_legal_name`) as shown to the person; otherwise 422
+ *   confirm_record (never merged on a match alone).
+ * - A second supplier with an ABN already recorded needs `same_abn_reason` (DL-1865); audited.
  * - PATCH /suppliers/:id (parties.manage, Idempotency-Key); Salesforce-owned fields of a linked
  *   party answer 422 salesforce_owned.
  * - POST /suppliers/:id/archive and /restore (parties.manage, Idempotency-Key); no delete.
@@ -120,6 +123,7 @@ const viewOf = (s: SupplierView) => ({
   trading_name: s.tradingName,
   abn: s.abn,
   abn_missing: s.abnMissing,
+  same_abn_reason: s.sameAbnReason,
   roles: s.roles,
   status: s.status,
   posting_profile: s.profileCode,
@@ -189,6 +193,7 @@ export class SuppliersController {
     const address = addressOf(b['address']);
     const remittanceContact = contactOf(b['remittance_contact']);
     const profileCode = optStr(b['posting_profile'], 'posting_profile');
+    const sameAbnReason = optStr(b['same_abn_reason'], 'same_abn_reason');
     const trx = this.tx.get();
     const r = await createSupplier(trx, companyId, {
       legalName: optStr(b['legal_name'], 'legal_name') ?? '',
@@ -198,6 +203,7 @@ export class SuppliersController {
       ...(remittanceContact ? { remittanceContact } : {}),
       ...(profileCode !== undefined ? { profileCode } : {}),
       confirmDifferentBusiness: confirm === true,
+      ...(sameAbnReason !== undefined ? { sameAbnReason } : {}),
       creationKey: key as string,
     }).catch(refusal);
     const s = await getSupplier(trx, companyId, r.partyId);
@@ -226,12 +232,18 @@ export class SuppliersController {
     const b = obj(body);
     const companyId = uuid(b['company_id'], 'company_id');
     const profileCode = optStr(b['posting_profile'], 'posting_profile');
+    const confirmLegalName = optStr(b['confirm_legal_name'], 'confirm_legal_name');
     const trx = this.tx.get();
     await addSupplierRole(trx, companyId, uuid(id, 'id'), {
       ...(profileCode !== undefined ? { profileCode } : {}),
+      ...(confirmLegalName !== undefined ? { confirmLegalName } : {}),
     }).catch(refusal);
     const s = await getSupplier(trx, companyId, uuid(id, 'id'));
-    this.audit.describe({ entityType: 'party', entityId: s.partyId, after: viewOf(s) });
+    this.audit.describe({
+      entityType: 'party',
+      entityId: s.partyId,
+      after: { ...viewOf(s), confirmed_legal_name: confirmLegalName ?? null },
+    });
     return viewOf(s);
   }
 
@@ -262,6 +274,9 @@ export class SuppliersController {
       ...(address ? { address } : {}),
       ...(remittanceContact ? { remittanceContact } : {}),
       ...(profileCode !== undefined ? { profileCode } : {}),
+      ...(typeof b['same_abn_reason'] === 'string'
+        ? { sameAbnReason: optStr(b['same_abn_reason'], 'same_abn_reason') as string }
+        : {}),
     }).catch(refusal);
     const s = await getSupplier(trx, companyId, partyId);
     this.audit.describe({

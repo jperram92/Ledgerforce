@@ -8,6 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { sql } from 'kysely';
+import { latestToday } from '@ledgerforce/shared/guards';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listPaymentBatches } from './payment-batch-read.ts';
 import {
@@ -64,7 +65,7 @@ async function releasedBatch(ref: string): Promise<string> {
   return id;
 }
 
-const confirm = (batchId: string, confirmedOn: string) =>
+const confirm = (batchId: string, confirmedOn: string, now?: Date) =>
   f.inTenant((trx) =>
     confirmPaymentBatch(trx, {
       companyId: f.companyId,
@@ -72,6 +73,7 @@ const confirm = (batchId: string, confirmedOn: string) =>
       confirmedOn,
       confirmedBy: releaser,
       checkDates: true,
+      ...(now ? { now } : {}),
     }),
   );
 const refused = (pr: Promise<unknown>) =>
@@ -86,11 +88,24 @@ describe('SS-PLAT-588 confirming a batch on a real date, and batches waiting for
     const before = await refused(confirm(id, shift(today, -1)));
     expect(before?.code).toBe('NOT_CONFIRMABLE');
     expect(before?.message).toMatch(/before it was released/);
-    const after = await refused(confirm(id, shift(today, 1)));
+    // "After today" is after today everywhere (UTC+14, DL-1856 / DL-1864).
+    const after = await refused(confirm(id, shift(latestToday(new Date()), 1)));
     expect(after?.code).toBe('NOT_CONFIRMABLE');
     expect(after?.message).toMatch(/in the future/);
     const c = await confirm(id, today);
     expect(c).toMatchObject({ confirmedOn: today, replayed: false });
+  });
+
+  it('SS-PLAT-588 today is judged at UTC+14, so a real Australian today is never refused', async () => {
+    const id = await releasedBatch('DATE-14');
+    // A clock 30 days ahead at 12:00 UTC: its UTC+14 day is a day after its Sydney day.
+    const now = new Date(Date.parse(`${shift(today, 30)}T12:00:00Z`));
+    const latest = latestToday(now);
+    expect(latest).toBe(shift(today, 31));
+    const after = await refused(confirm(id, shift(latest, 1), now));
+    expect(after?.message).toMatch(/in the future/);
+    const c = await confirm(id, latest, now);
+    expect(c).toMatchObject({ confirmedOn: latest, replayed: false });
   });
 
   it('SS-PLAT-588 the list shows the release and confirmation dates and marks a batch released and unconfirmed for 5 days', async () => {
@@ -121,7 +136,7 @@ describe('SS-PLAT-588 confirming a batch on a real date, and batches waiting for
       daysAwaitingConfirmation: 0,
       awaitingConfirmationTooLong: false,
     });
-    const confirmed = rows.find((r) => r.confirmedOn !== null);
+    const confirmed = rows.find((r) => r.confirmedOn === today);
     expect(confirmed).toMatchObject({
       confirmedOn: today,
       daysAwaitingConfirmation: null,

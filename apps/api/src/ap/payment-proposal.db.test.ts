@@ -9,6 +9,7 @@
  *   waiting for confirmation.
  * Real PostgreSQL as lf_app, real sessions, real pg-boss outbox.
  */
+import { latestToday } from '@ledgerforce/shared/guards';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { seedPayablesCompany, type PayablesFixture } from '@ledgerforce/ap/testing';
@@ -208,7 +209,8 @@ describe('SS-PLAT-588 confirming on a real date and the batches waiting for it',
     });
     const confirm = (on: string) =>
       call('POST', `/ap/payment-batches/${id}/confirm?${q()}`, 'releaser', { confirmed_on: on });
-    const future = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000)
+    // After today everywhere (UTC+14, DL-1864).
+    const future = new Date(Date.parse(`${latestToday(new Date())}T00:00:00Z`) + 86_400_000)
       .toISOString()
       .slice(0, 10);
     const r1 = await confirm(future);
