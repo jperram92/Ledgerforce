@@ -1,0 +1,34 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:45565
+ ❯ |db| packages/connectors/salesforce/src/connection-setup.db.test.ts (22 tests | 1 failed | 21 skipped) 1131ms
+     × salesforceDataMoved: one definition, each kind of evidence named; an import that has started counts 137ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/connection-setup.db.test.ts > SS-PLAT-579 one org per company once data has moved [T-0518] > salesforceDataMoved: one definition, each kind of evidence named; an import that has started counts
+AssertionError: expected null to be 'an import from Salesforce has started…' // Object.is equality
+
+- Expected:
+"an import from Salesforce has started (Contact)"
+
++ Received:
+null
+
+ ❯ packages/connectors/salesforce/src/connection-setup.db.test.ts:362:67
+    360|       UPDATE app.salesforce_sync_object SET catch_up = true
+    361|        WHERE company_id = ${cc} AND entity_name = 'Contact'`.execute(s…
+    362|     expect(await inTenant((trx) => salesforceDataMoved(trx, cc))).toBe(
+       |                                                                   ^
+    363|       'an import from Salesforce has started (Contact)',
+    364|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 21 skipped (22)
+   Start at  04:49:30
+   Duration  3.82s (transform 1.25s, setup 0ms, import 1.60s, tests 1.13s, environment 0ms)
+

@@ -14,6 +14,7 @@ export interface SubPage {
     | '/settings/remittance-account'
     | '/settings/approvals'
     | '/settings/bills-mailbox'
+    | '/settings/salesforce'
     | '/settings/users'
     | '/reports/control-exceptions'
     | '/reports/audit-log'
@@ -294,6 +295,12 @@ export const SECTIONS: readonly Section[] = [
         to: '/settings/users',
         name: 'People and roles',
         text: 'Invite people, give and remove roles, and disable people who leave.',
+      },
+      // Connecting Salesforce, setup step 5 (T-0518, ADR-0151).
+      {
+        to: '/settings/salesforce',
+        name: 'Salesforce connection',
+        text: 'Connect your Salesforce org with a certificate LedgerForce makes, test it, and choose what starts an invoice.',
       },
       {
         to: '/settings/sync-issues',

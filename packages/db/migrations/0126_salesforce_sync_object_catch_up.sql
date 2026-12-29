@@ -1,7 +1,7 @@
--- 0123 — Bounded Salesforce polls: catch-up flag per object (T-0519 part 2, ADR-0152 decision 3,
--- DL-1833). Owner: packages/connectors/salesforce (polling). Additive only. The number is
--- provisional: 0122 is T-0499's (merged); the coordinator renumbers this file at merge if another
--- branch takes 0123 first (the runner allows no gaps).
+-- 0126 — Bounded Salesforce polls: catch-up flag per object (T-0519 part 2, ADR-0152 decision 3,
+-- DL-1833). Owner: packages/connectors/salesforce (polling). Additive only. First numbered 0122,
+-- then 0123; renumbered 0126 after the integration branch took 0123 to 0125 (T-0464, T-0516,
+-- T-0518; the runner allows no gaps). Not yet applied anywhere but test databases.
 --
 -- * app.salesforce_sync_object.catch_up: the last poll stopped at its page cap with more pages to
 --   read. The object is due at once, and the next poll continues from the watermark itself

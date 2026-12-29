@@ -1,0 +1,38 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37637
+ ❯ |db| packages/connectors/salesforce/src/connection-setup.db.test.ts (22 tests | 1 failed) 10909ms
+     × salesforceDataMoved: one definition, each kind of evidence named; an import that has started counts 385ms
+(node:17123) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:17278) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/connection-setup.db.test.ts > SS-PLAT-579 one org per company once data has moved [T-0518] > salesforceDataMoved: one definition, each kind of evidence named; an import that has started counts
+AssertionError: expected null to be 'an import from Salesforce has started…' // Object.is equality
+
+- Expected:
+"an import from Salesforce has started (Contact)"
+
++ Received:
+null
+
+ ❯ packages/connectors/salesforce/src/connection-setup.db.test.ts:362:67
+    360|       UPDATE app.salesforce_sync_object SET catch_up = true
+    361|        WHERE company_id = ${cc} AND entity_name = 'Contact'`.execute(s…
+    362|     expect(await inTenant((trx) => salesforceDataMoved(trx, cc))).toBe(
+       |                                                                   ^
+    363|       'an import from Salesforce has started (Contact)',
+    364|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 58 passed (59)
+      Tests  1 failed | 1672 passed (1673)
+   Start at  04:46:19
+   Duration  70.84s (transform 8.94s, setup 0ms, import 34.65s, tests 159.04s, environment 5ms)
+

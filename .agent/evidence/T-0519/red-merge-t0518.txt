@@ -1,0 +1,91 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:38467
+ ❯ |db| packages/connectors/salesforce/src/connection-setup.db.test.ts (22 tests | 3 failed) 6488ms
+     × a new key for the same org replaces the connection (orgChanged false); another org is allowed while nothing moved and resets the org-keyed state 325ms
+     × salesforceDataMoved: one definition, each kind of evidence named; an import that has started counts 205ms
+     × every salesforce_ table and salesforce_% column is classified in ORG_KEYED_STATE (a new one fails here until someone decides) 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/connection-setup.db.test.ts > SS-PLAT-579 one org per company once data has moved [T-0518] > a new key for the same org replaces the connection (orgChanged false); another org is allowed while nothing moved and resets the org-keyed state
+AssertionError: expected [ true, true, true, true, true, …(2) ] to deeply equal [ false, false, false, false, …(3) ]
+
+- Expected
++ Received
+
+  [
+-   false,
+-   false,
+-   false,
+-   false,
+-   false,
+-   false,
+-   false,
++   true,
++   true,
++   true,
++   true,
++   true,
++   true,
++   true,
+  ]
+
+ ❯ packages/connectors/salesforce/src/connection-setup.db.test.ts:328:43
+    326|     const { rows: caught } = await sql<{ catch_up: boolean }>`
+    327|       SELECT catch_up FROM app.salesforce_sync_object WHERE company_id…
+    328|     expect(caught.map((r) => r.catch_up)).toEqual(INBOUND_SETUP_ENTITI…
+       |                                           ^
+    329|     const { rows: recon } = await sql<Record<string, unknown>>`
+    330|       SELECT next_run_at, writeback_checked_until, last_started_at
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/connection-setup.db.test.ts > SS-PLAT-579 one org per company once data has moved [T-0518] > salesforceDataMoved: one definition, each kind of evidence named; an import that has started counts
+AssertionError: expected null to be 'the first import from Salesforce has …' // Object.is equality
+
+- Expected:
+"the first import from Salesforce has started"
+
++ Received:
+null
+
+ ❯ packages/connectors/salesforce/src/connection-setup.db.test.ts:376:68
+    374|       su,
+    375|     );
+    376|     expect(await inTenant((trx) => salesforceDataMoved(trx, co3))).toB…
+       |                                                                    ^
+    377|       'the first import from Salesforce has started',
+    378|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/connection-setup.db.test.ts > SS-PLAT-579 one org per company once data has moved [T-0518] > every salesforce_ table and salesforce_% column is classified in ORG_KEYED_STATE (a new one fails here until someone decides)
+AssertionError: expected [ 'salesforce_import', …(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "salesforce_import",
++   "salesforce_import_object",
++ ]
+
+ ❯ packages/connectors/salesforce/src/connection-setup.db.test.ts:468:70
+    466|          AND table_name NOT LIKE 'salesforce\\_%' ORDER BY 1`.execute(…
+    467|     const known = new Set(Object.keys(ORG_KEYED_STATE));
+    468|     expect(tables.rows.map((r) => r.t).filter((t) => !known.has(t))).t…
+       |                                                                      ^
+    469|     expect(columns.rows.map((r) => r.c).filter((c) => !known.has(c))).…
+    470|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 19 passed (22)
+   Start at  04:41:08
+   Duration  8.86s (transform 872ms, setup 0ms, import 1.25s, tests 6.49s, environment 0ms)
+

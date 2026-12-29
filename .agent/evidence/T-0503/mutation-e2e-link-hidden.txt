@@ -1,0 +1,83 @@
+
+Running 4 tests using 2 workers
+
+[1/4] [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:175:3 › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 390 [T-0503]
+[2/4] [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:175:3 › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 1440 [T-0503]
+  1) [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:175:3 › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 390 [T-0503] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('The oldest BAS period not recorded as lodged in LedgerForce is 1 Jan 2026 to 31 Mar 2026. It may have been lodged with the ATO without being recorded here.')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('The oldest BAS period not recorded as lodged in LedgerForce is 1 Jan 2026 to 31 Mar 2026. It may have been lodged with the ATO without being recorded here.') with timeout 5000ms
+      - waiting for getByText('The oldest BAS period not recorded as lodged in LedgerForce is 1 Jan 2026 to 31 Mar 2026. It may have been lodged with the ATO without being recorded here.')
+
+
+      181 |     await expect(page.getByLabel('From')).toHaveValue('2026-07-01');
+      182 |     await expect(page.getByLabel('To')).toHaveValue('2026-09-30');
+    > 183 |     await expect(page.getByText(TEXT)).toBeVisible();
+          |                                        ^
+      184 |     await expect(page.getByText(/not lodged|unlodged/i)).toHaveCount(0);
+      185 |     const link = page.getByRole('link', { name: LINK });
+      186 |     await expect(link).toBeVisible();
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/bas-oldest-unrecorded.spec.ts:183:40
+
+    Error Context: test-results/web-bas-oldest-unrecorded--137ac-lt-period-stays-390-T-0503--chromium/error-context.md
+
+    Error Context: test-results/web-bas-oldest-unrecorded--137ac-lt-period-stays-390-T-0503--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-oldest-unrecorded--137ac-lt-period-stays-390-T-0503--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-bas-oldest-unrecorded--137ac-lt-period-stays-390-T-0503--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  2) [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:175:3 › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 1440 [T-0503] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('The oldest BAS period not recorded as lodged in LedgerForce is 1 Jan 2026 to 31 Mar 2026. It may have been lodged with the ATO without being recorded here.')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('The oldest BAS period not recorded as lodged in LedgerForce is 1 Jan 2026 to 31 Mar 2026. It may have been lodged with the ATO without being recorded here.') with timeout 5000ms
+      - waiting for getByText('The oldest BAS period not recorded as lodged in LedgerForce is 1 Jan 2026 to 31 Mar 2026. It may have been lodged with the ATO without being recorded here.')
+
+
+      181 |     await expect(page.getByLabel('From')).toHaveValue('2026-07-01');
+      182 |     await expect(page.getByLabel('To')).toHaveValue('2026-09-30');
+    > 183 |     await expect(page.getByText(TEXT)).toBeVisible();
+          |                                        ^
+      184 |     await expect(page.getByText(/not lodged|unlodged/i)).toHaveCount(0);
+      185 |     const link = page.getByRole('link', { name: LINK });
+      186 |     await expect(link).toBeVisible();
+        at /home/user/Ledgerforce/.claude/worktrees/agent-ac18d48e40cffaef6/tests/e2e/web/bas-oldest-unrecorded.spec.ts:183:40
+
+    Error Context: test-results/web-bas-oldest-unrecorded--c954b-t-period-stays-1440-T-0503--chromium/error-context.md
+
+    Error Context: test-results/web-bas-oldest-unrecorded--c954b-t-period-stays-1440-T-0503--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-oldest-unrecorded--c954b-t-period-stays-1440-T-0503--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/web-bas-oldest-unrecorded--c954b-t-period-stays-1440-T-0503--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[3/4] [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:203:3 › SS-PLAT-551 no link when every ended period is recorded @ 390 [T-0503]
+[4/4] [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:203:3 › SS-PLAT-551 no link when every ended period is recorded @ 1440 [T-0503]
+  2 failed
+    [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:175:3 › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 1440 [T-0503] 
+    [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:175:3 › SS-PLAT-551 the link names the oldest unrecorded period and opens it; the default period stays @ 390 [T-0503] 
+  2 passed (28.6s)

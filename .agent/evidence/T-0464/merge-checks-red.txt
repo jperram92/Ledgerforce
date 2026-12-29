@@ -1,0 +1,8 @@
+     × check 2: an entered BAS that claims an earlier decrease with no note does not also list it as waiting 486ms
+     × check 3: an earlier BAS later entered as claiming the decrease: not listed on a BAS still to be lodged; shown as claimed now on a lodged one 438ms
+     × check 6: a decrease claimed twice, or paid back on a later BAS, is not listed 387ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ { …(18) } ] to deeply equal []
+AssertionError: expected null to deeply equal { Object (from, to) }
+AssertionError: expected [ { …(18) } ] to deeply equal []
+      Tests  3 failed | 5 passed (8)

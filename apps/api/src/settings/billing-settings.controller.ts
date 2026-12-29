@@ -192,7 +192,7 @@ const logoMeta = (l: { contentType: LogoContentType; content: Uint8Array } | nul
 
 const seriesRefusal = (e: unknown): never => {
   if (e instanceof NumberSeriesError) {
-    if (e.code === 'NUMBER_SERIES_IN_USE')
+    if (e.code === 'NUMBER_SERIES_IN_USE' || e.code === 'PREFIX_IN_USE')
       throw new ConflictException({ error: e.code, message: e.message });
     if (e.code === 'UNKNOWN_COMPANY')
       throw new NotFoundException({ error: e.code, message: e.message });

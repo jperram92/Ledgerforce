@@ -85,6 +85,7 @@ describe('SS-PLAT-535 GET /tax/bas/default-period [T-0481]', () => {
       part_of_period: false,
       settings_change_on: null,
       settings_start_on: null,
+      settings_first_from: null,
       today,
       time_zone: 'Australia/Sydney',
     });
@@ -114,6 +115,7 @@ describe('SS-PLAT-535 GET /tax/bas/default-period [T-0481]', () => {
       part_of_period: false,
       settings_change_on: null,
       settings_start_on: null,
+      settings_first_from: null,
       today,
       time_zone: 'Australia/Sydney',
     });

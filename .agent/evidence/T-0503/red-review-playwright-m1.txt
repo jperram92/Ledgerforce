@@ -1,0 +1,81 @@
+# RED (T-0503 review M1, e2e): the M1 test against logic.ts as at 22aa8e25 (old link text); the new logic was set aside in the scratchpad for this run and restored after.
+
+Running 2 tests using 2 workers
+
+  ✘  1 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:298:3 › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 1440 [T-0503] (12.1s)
+  ✘  2 [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:298:3 › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 390 [T-0503] (12.1s)
+
+
+  1) [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:298:3 › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 1440 [T-0503] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('The oldest days not recorded as lodged in LedgerForce are 1 Feb 2026 to 31 Mar 2026, in the BAS period 1 Jan 2026 to 31 Mar 2026: 1 Jan 2026 to 31 Jan 2026 of it is already recorded. Check which dates the BAS you lodged covered: if it covered the whole period, the recorded dates may be the mistake.')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('The oldest days not recorded as lodged in LedgerForce are 1 Feb 2026 to 31 Mar 2026, in the BAS period 1 Jan 2026 to 31 Mar 2026: 1 Jan 2026 to 31 Jan 2026 of it is already recorded. Check which dates the BAS you lodged covered: if it covered the whole period, the recorded dates may be the mistake.') with timeout 5000ms
+      - waiting for getByText('The oldest days not recorded as lodged in LedgerForce are 1 Feb 2026 to 31 Mar 2026, in the BAS period 1 Jan 2026 to 31 Mar 2026: 1 Jan 2026 to 31 Jan 2026 of it is already recorded. Check which dates the BAS you lodged covered: if it covered the whole period, the recorded dates may be the mistake.')
+
+
+      312 |         { exact: false },
+      313 |       ),
+    > 314 |     ).toBeVisible();
+          |       ^
+      315 |     await assertPage(page, width);
+      316 |     await evidence('SS-PLAT-551', `bas-oldest-unrecorded-part-recorded-${String(width)}`);
+      317 |
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-oldest-unrecorded.spec.ts:314:7
+
+    Error Context: test-results/web-bas-oldest-unrecorded--4200c--link-moves-on-1440-T-0503--chromium/error-context.md
+
+    Error Context: test-results/web-bas-oldest-unrecorded--4200c--link-moves-on-1440-T-0503--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-oldest-unrecorded--4200c--link-moves-on-1440-T-0503--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-oldest-unrecorded--4200c--link-moves-on-1440-T-0503--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:298:3 › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 390 [T-0503] 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('The oldest days not recorded as lodged in LedgerForce are 1 Feb 2026 to 31 Mar 2026, in the BAS period 1 Jan 2026 to 31 Mar 2026: 1 Jan 2026 to 31 Jan 2026 of it is already recorded. Check which dates the BAS you lodged covered: if it covered the whole period, the recorded dates may be the mistake.')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('The oldest days not recorded as lodged in LedgerForce are 1 Feb 2026 to 31 Mar 2026, in the BAS period 1 Jan 2026 to 31 Mar 2026: 1 Jan 2026 to 31 Jan 2026 of it is already recorded. Check which dates the BAS you lodged covered: if it covered the whole period, the recorded dates may be the mistake.') with timeout 5000ms
+      - waiting for getByText('The oldest days not recorded as lodged in LedgerForce are 1 Feb 2026 to 31 Mar 2026, in the BAS period 1 Jan 2026 to 31 Mar 2026: 1 Jan 2026 to 31 Jan 2026 of it is already recorded. Check which dates the BAS you lodged covered: if it covered the whole period, the recorded dates may be the mistake.')
+
+
+      312 |         { exact: false },
+      313 |       ),
+    > 314 |     ).toBeVisible();
+          |       ^
+      315 |     await assertPage(page, width);
+      316 |     await evidence('SS-PLAT-551', `bas-oldest-unrecorded-part-recorded-${String(width)}`);
+      317 |
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/bas-oldest-unrecorded.spec.ts:314:7
+
+    Error Context: test-results/web-bas-oldest-unrecorded--695cc-e-link-moves-on-390-T-0503--chromium/error-context.md
+
+    Error Context: test-results/web-bas-oldest-unrecorded--695cc-e-link-moves-on-390-T-0503--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-bas-oldest-unrecorded--695cc-e-link-moves-on-390-T-0503--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-bas-oldest-unrecorded--695cc-e-link-moves-on-390-T-0503--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:298:3 › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 1440 [T-0503] 
+    [chromium] › tests/e2e/web/bas-oldest-unrecorded.spec.ts:298:3 › SS-PLAT-551 review M1: a partly recorded quarter names its uncovered days and the part recorded; the link opens exactly those days, which prepare and record, and the link moves on @ 390 [T-0503] 

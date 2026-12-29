@@ -21,12 +21,14 @@ const VARS = ['TMPDIR', 'TMP', 'TEMP'] as const;
  * default os.tmpdir()/node-compile-cache). `.org.chromium.Chromium.*` and
  * `playwright_chromiumdev_profile-*`: scratch folders a headless Chromium (Playwright specs, and
  * db tests that render PDFs) itself sometimes leaves at exit; no test creates or can remove them
- * (DL-1424).
+ * (DL-1424). `testcontainers-node-<uid>.lock`: the empty file Testcontainers locks on while it
+ * starts a container and never removes (DL-1858); the lock itself, `<file>.lock`, is not allowed.
  */
 export const TOOL_TEMP_ENTRIES: readonly (string | RegExp)[] = [
   'node-compile-cache',
   /^\.org\.chromium\.Chromium\./,
   /^playwright_chromiumdev_profile-/,
+  /^testcontainers-node-\d+\.lock$/,
 ];
 
 export interface TempGuardOptions {

@@ -1,0 +1,27 @@
+# T-0464 accounting re-review 2: RED before the fixes (2026-12-25), on ba0e049a plus the test-setup fixes
+# (label amounts wrapped as dollars and cents; R3 setup made to use a July revision recorded between
+# August's lodgement day and its record).
+# pnpm exec vitest run --project db packages/modules/ar/src/bas-lodged-statement-rereview2.db.test.ts
+     × R1: 1A 1,000.00 and 1B 75.01 lodged for LedgerForce 924.99 and 0.00 is the same GST: no warning
+     × R1: a GST difference gives the amount, the direction and both next steps; each remedy ends it
+     × R1: the other remedy, a revision with the right figures, ends it too
+     × R2: September pays back a decrease July and August both claimed; all three BASs and October are clear
+     × R3: after following "add $75.01 to 1B", no text tells anyone to add it again; one message names the record to correct
+     × m5: an unrecorded August says why the July decrease it would carry is left out: September claimed it
+     × R4: revisions of 1 Dec then 10 Sep warn; recording the 1 Dec revision again ends it
+     × R4: if 10 Sep is the ATO's latest, a checked answer settles it
+     × m1: an answer survives a later typo correction that does not repeat it
+     × m2: a revision sent without labels shows none; a correction without labels keeps them
+AssertionError: expected [ 'STATEMENT_LABELS_DIFFER' ] to not include 'STATEMENT_LABELS_DIFFER'
+AssertionError: expected 'The labels entered as lodged differ f…' to contain '$10.00'
+AssertionError: expected 'The labels entered as lodged differ f…' to match /under-paid/
+AssertionError: expected [] to have a length of 1 but got +0
+AssertionError: expected '1 decrease with GST over $75.00 (RH-1…' not to match /may never have been claimed/
+AssertionError: expected [] to have a length of 1 but got +0
+AssertionError: expected [ 'REVISIONS_OUT_OF_ORDER' ] to not include 'REVISIONS_OUT_OF_ORDER'
+AssertionError: expected 'Version 2 of this BAS\'s record is a …' to match /is the latest the ATO holds/
+AssertionError: expected 'This BAS (lodged on 2026-09-21) was r…' not to match /cannot rely/
+AssertionError: expected { '1A': '924.9900', '1B': '0.0000' } to be null
+      Tests  10 failed (10)
+# After the fixes (before the container restart): ar bas* and single-supply* 31 files, 200 tests passed.
+# Test fix after RED: R1 test 2 adds a sale in August so its 1A can carry $10.00 less (setup, not the assertion).

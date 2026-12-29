@@ -7,6 +7,7 @@ import { sql, type Kysely, type KyselyPlugin } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commitAndContinue, createDb, withTenant } from './tenant.ts';
 import type { Database } from './schema.ts';
+import { allowCompanies } from './testing/company-limit.ts';
 import { createTestDatabase, type TestDatabase } from './testing/test-db.ts';
 
 let tdb: TestDatabase;
@@ -31,10 +32,12 @@ beforeAll(async () => {
     [tenantA, 'Harbour & Co'],
     [tenantB, 'Other Pty Ltd'],
   ] as const) {
-    await withTenant(db, id, async (trx) => {
-      await trx.insertInto('app.tenant').values({ id, name }).execute();
-      await trx.insertInto('app.company').values({ name, base_currency: 'AUD' }).execute();
-    });
+    await withTenant(db, id, (trx) => trx.insertInto('app.tenant').values({ id, name }).execute());
+    // These tests add companies to a tenant that has one (ADR-0150: raise the limit as the admin).
+    await allowCompanies(tdb.admin, id);
+    await withTenant(db, id, (trx) =>
+      trx.insertInto('app.company').values({ name, base_currency: 'AUD' }).execute(),
+    );
   }
 });
 

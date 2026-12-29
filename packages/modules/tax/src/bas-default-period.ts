@@ -17,7 +17,9 @@
  * - A setting in force today with no period ended yet: the period in progress, flagged not ended
  *   (P1, DL-1759); it cannot be recorded before it ends.
  * - No setting in force today: the last calendar month, frequency null (the preparation then
- *   answers NO_TAX_SETTINGS as before).
+ *   answers NO_TAX_SETTINGS as before). When a setting is saved for a later month (the first BAS
+ *   period chosen at set-up is the next one), `settingsFirstFrom` names its first day so the
+ *   screen can say when preparing starts instead of preparing (T-0516 accounting review 1 M1).
  *
  * Reads only.
  */
@@ -109,6 +111,107 @@ function lastFull(today: string, joined: readonly FrequencySetting[]) {
   return null;
 }
 
+/** The days of from..to that no lodgement covers, merged and in order (DL-1672's day rule). */
+function uncoveredIn(from: string, to: string, lodgements: readonly BasPeriod[]): BasPeriod[] {
+  const covering = lodgements
+    .filter((l) => l.from <= to && l.to >= from)
+    .slice()
+    .sort((a, b) => a.from.localeCompare(b.from));
+  const out: BasPeriod[] = [];
+  let cursor = from;
+  for (const l of covering) {
+    if (cursor > to) break;
+    if (l.from > cursor) out.push({ from: cursor, to: l.from <= to ? addDays(l.from, -1) : to });
+    if (l.to >= cursor) cursor = addDays(l.to, 1);
+  }
+  if (cursor <= to) out.push({ from: cursor, to });
+  return out;
+}
+
+/** The days of from..to not in `gaps` (sorted, inside from..to), merged and in order. */
+function complementIn(from: string, to: string, gaps: readonly BasPeriod[]): BasPeriod[] {
+  const out: BasPeriod[] = [];
+  let cursor = from;
+  for (const g of gaps) {
+    if (g.from > cursor) out.push({ from: cursor, to: addDays(g.from, -1) });
+    cursor = addDays(g.to, 1);
+  }
+  if (cursor <= to) out.push({ from: cursor, to });
+  return out;
+}
+
+/** How a (cut) period differs from its natural month, quarter or year (the DL-1759 note). */
+function cutOf(p: NonNullable<ReturnType<typeof periodAt>>) {
+  const startCut = p.from !== p.natural.from;
+  const endCut = p.to !== p.natural.to;
+  return {
+    partOfPeriod: startCut || endCut,
+    settingsChangeOn: startCut && p.k > 0 ? p.from : endCut ? addDays(p.to, 1) : null,
+    settingsStartOn: startCut && p.k === 0 ? p.from : null,
+  };
+}
+
+export interface OldestUnrecordedDays extends BasPeriod {
+  /** The frequency of the period holding the days. */
+  readonly frequency: BasFrequency;
+  /** The ended BAS period (of the frequency in force, cut at settings) that holds the days. */
+  readonly period: BasPeriod;
+  /** The days of `period` a recorded lodgement covers (empty when none), merged and in order. */
+  readonly recordedInPeriod: readonly BasPeriod[];
+  /** `period` is not a whole month, quarter or financial year (cut at settings; DL-1759). */
+  readonly partOfPeriod: boolean;
+  readonly settingsChangeOn: string | null;
+  readonly settingsStartOn: string | null;
+  /** A recorded lodgement starts before the days named (the company records BASs here). */
+  readonly recordedBefore: boolean;
+}
+
+/**
+ * T-0503 (T-0481 accounting review 1 check 2; DL-1767, its overlap rule replaced by DL-1826 after
+ * T-0503 accounting review 1 M1): the oldest days that no recorded lodgement covers, counted by
+ * day as DL-1672 counts gaps, among the ended periods from the first settings row. The periods are
+ * those of `defaultBasPeriod` (joined settings, cut at a real change); the days named are the first
+ * uncovered run inside the oldest period that has one, so they never cross a period boundary or a
+ * recorded day, and they can be prepared and recorded as they are (they overlap no lodgement and
+ * no change of basis). A partly recorded period is not finished: the answer names its uncovered
+ * days and the part already recorded. Nothing before the first settings row is offered: a BAS
+ * lodged before LedgerForce is not recorded here, and "not recorded" does not mean "not lodged".
+ */
+export function oldestUnrecordedBasPeriod(
+  today: string,
+  settings: readonly FrequencySetting[],
+  lodgements: readonly BasPeriod[],
+): OldestUnrecordedDays | null {
+  const joined = joinedSettings(settings);
+  const periods: NonNullable<ReturnType<typeof periodAt>>[] = [];
+  let p = lastFull(today, joined);
+  // Each step moves to the period before; 1,200 periods is a century monthly.
+  for (let i = 0; p && i < 1200; i++) {
+    periods.push(p);
+    const x = addDays(p.from, -1);
+    p = periodAt(
+      joined,
+      joined.findLastIndex((s) => s.effectiveFrom <= x),
+      x,
+    );
+  }
+  for (const q of periods.reverse()) {
+    const gaps = uncoveredIn(q.from, q.to, lodgements);
+    const first = gaps[0];
+    if (!first) continue;
+    return {
+      from: first.from,
+      to: first.to,
+      frequency: q.frequency,
+      period: { from: q.from, to: q.to },
+      recordedInPeriod: complementIn(q.from, q.to, gaps),
+      ...cutOf(q),
+      recordedBefore: lodgements.some((l) => l.from < first.from),
+    };
+  }
+  return null;
+}
+
 export interface DefaultBasPeriod extends BasPeriod {
   readonly frequency: BasFrequency;
   /** False for the period in progress (no period has ended yet under the settings). */
@@ -137,18 +240,7 @@ export function defaultBasPeriod(
   const ended = lastFull(today, joined);
   const p = ended ?? periodAt(joined, k, today);
   if (!p) return null;
-  const startCut = p.from !== p.natural.from;
-  const endCut = p.to !== p.natural.to;
-  const change = startCut && p.k > 0 ? p.from : endCut ? addDays(p.to, 1) : null;
-  return {
-    from: p.from,
-    to: p.to,
-    frequency: p.frequency,
-    ended: ended !== null,
-    partOfPeriod: startCut || endCut,
-    settingsChangeOn: change,
-    settingsStartOn: startCut && p.k === 0 ? p.from : null,
-  };
+  return { from: p.from, to: p.to, frequency: p.frequency, ended: ended !== null, ...cutOf(p) };
 }
 
 export interface BasDefaultPeriod extends BasPeriod {
@@ -158,23 +250,24 @@ export interface BasDefaultPeriod extends BasPeriod {
   readonly partOfPeriod: boolean;
   readonly settingsChangeOn: string | null;
   readonly settingsStartOn: string | null;
+  /**
+   * With no setting in force today but one saved for a later month: the first day of the first
+   * one (the first BAS period LedgerForce prepares, T-0516 accounting review 1 M1). Else null.
+   */
+  readonly settingsFirstFrom: string | null;
   /** Today in the report time zone. */
   readonly today: string;
   readonly timeZone: string;
 }
 
-/**
- * The default period for a company, as of `now` (default: the current time). The company must be
- * checked by the caller (RLS hides another tenant's settings, which then reads as none).
- */
-export async function basDefaultPeriod(
-  trx: Transaction<Database>,
-  q: { readonly companyId: string; readonly now?: Date },
-): Promise<BasDefaultPeriod> {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q.companyId)) {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Today in the report time zone, and every settings row of the company (later ones included). */
+async function basContext(trx: Transaction<Database>, companyId: string, now: Date | undefined) {
+  if (!UUID_RE.test(companyId)) {
     throw new BasPreparationError('INVALID_PERIOD', 'companyId must be a UUID');
   }
-  const at = (q.now ?? new Date()).toISOString();
+  const at = (now ?? new Date()).toISOString();
   const local = (
     await sql<{ today: string; time_zone: string }>`
       SELECT to_char(${at}::timestamptz AT TIME ZONE app.sod_report_timezone(), 'YYYY-MM-DD')
@@ -192,15 +285,28 @@ export async function basDefaultPeriod(
     }>`
       SELECT to_char(effective_from, 'YYYY-MM-DD') AS effective_from, bas_frequency, gst_basis
         FROM app.tax_settings
-       WHERE company_id = ${q.companyId}::uuid
+       WHERE company_id = ${companyId}::uuid
        ORDER BY effective_from`.execute(trx)
   ).rows.map((r) => ({
     effectiveFrom: r.effective_from,
     basFrequency: r.bas_frequency,
     gstBasis: r.gst_basis,
   }));
+  return { local, settings };
+}
+
+/**
+ * The default period for a company, as of `now` (default: the current time). The company must be
+ * checked by the caller (RLS hides another tenant's settings, which then reads as none).
+ */
+export async function basDefaultPeriod(
+  trx: Transaction<Database>,
+  q: { readonly companyId: string; readonly now?: Date },
+): Promise<BasDefaultPeriod> {
+  const { local, settings } = await basContext(trx, q.companyId, q.now);
   const found = defaultBasPeriod(local.today, settings);
-  if (found) return { ...found, today: local.today, timeZone: local.time_zone };
+  if (found)
+    return { ...found, settingsFirstFrom: null, today: local.today, timeZone: local.time_zone };
   const month = basPeriodContaining('monthly', addDays(`${local.today.slice(0, 7)}-01`, -1));
   return {
     ...month,
@@ -209,6 +315,35 @@ export async function basDefaultPeriod(
     partOfPeriod: false,
     settingsChangeOn: null,
     settingsStartOn: null,
+    settingsFirstFrom: settings.find((x) => x.effectiveFrom > local.today)?.effectiveFrom ?? null,
+    today: local.today,
+    timeZone: local.time_zone,
+  };
+}
+
+/**
+ * T-0503 (DL-1767, DL-1826): the oldest days of the company not recorded as lodged in LedgerForce,
+ * as of `now`, with today in the report time zone (see `oldestUnrecordedBasPeriod`). Reads only;
+ * the caller checks the company (another tenant's reads as none).
+ */
+export async function basOldestUnrecordedPeriod(
+  trx: Transaction<Database>,
+  q: { readonly companyId: string; readonly now?: Date },
+): Promise<{
+  readonly period: OldestUnrecordedDays | null;
+  readonly today: string;
+  readonly timeZone: string;
+}> {
+  const { local, settings } = await basContext(trx, q.companyId, q.now);
+  const lodgements = (
+    await sql<{ period_from: string; period_to: string }>`
+      SELECT to_char(period_from, 'YYYY-MM-DD') AS period_from,
+             to_char(period_to, 'YYYY-MM-DD') AS period_to
+        FROM app.bas_lodgement
+       WHERE company_id = ${q.companyId}::uuid`.execute(trx)
+  ).rows.map((r) => ({ from: r.period_from, to: r.period_to }));
+  return {
+    period: oldestUnrecordedBasPeriod(local.today, settings, lodgements),
     today: local.today,
     timeZone: local.time_zone,
   };

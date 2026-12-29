@@ -1,6 +1,6 @@
--- 0124 — The first import of a company's Salesforce data (T-0519 part 4, ADR-0152 decision 3,
--- DL-1833). Owner: packages/connectors/salesforce (polling). Additive only. The number is
--- provisional (after this branch's 0123); the coordinator renumbers at merge.
+-- 0127 — The first import of a company's Salesforce data (T-0519 part 4, ADR-0152 decision 3,
+-- DL-1833). Owner: packages/connectors/salesforce (polling). Additive only. First numbered 0124;
+-- renumbered 0127 after the integration branch took 0123 to 0125 (after this branch's 0126).
 --
 -- * app.salesforce_import: one row per company. `status` running → done (never back). The step
 --   lease (`step_holder`, `step_lease_until`, database clock) lets one worker run one bounded step

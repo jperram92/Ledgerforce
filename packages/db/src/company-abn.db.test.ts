@@ -7,7 +7,7 @@ import type { Kysely, Transaction } from 'kysely';
 import { createDb } from './index.ts';
 import type { Database } from './schema.ts';
 import { withTenant } from './tenant.ts';
-import { createTestDatabase, type TestDatabase } from './testing/index.ts';
+import { allowCompanies, createTestDatabase, type TestDatabase } from './testing/index.ts';
 
 const T = '01900000-0000-7000-8000-000000000caa';
 let tdb: TestDatabase;
@@ -20,6 +20,7 @@ beforeAll(async () => {
   await inTenant((trx) =>
     trx.insertInto('app.tenant').values({ id: T, name: 'ABN Pty Ltd' }).execute(),
   );
+  await allowCompanies(tdb.admin, T); // several companies in one tenant (ADR-0150)
 });
 
 afterAll(async () => {

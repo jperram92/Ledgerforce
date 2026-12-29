@@ -4,7 +4,7 @@
  * formats what they answer and says their refusals in words.
  */
 import { AdminApiError } from '../admin/client.ts';
-import type { BasFrequency, CreditNoteBas, GstBasis } from './client.ts';
+import type { BasFrequency, CreditNoteBas, GstBasis, TaxSettingsValue } from './client.ts';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const MONTH_NAMES = [
@@ -102,8 +102,39 @@ export const BASIS_CHANGE_NOTE =
   WRONG_BASIS_ADVICE;
 
 /** A tax-settings refusal in plain words; null for anything else. */
+const EARLIER_START_RISK =
+  'Do this only if every sale and purchase from that day is entered here. It cannot be undone.';
+
+/**
+ * T-0516 accounting re-review 2 M3 (DL-1849): said before a save dated before the first settings
+ * date, which moves the start of LedgerForce's BAS earlier; rows are never removed.
+ */
+export function earlierStartNote(day: string): string {
+  return `This makes LedgerForce prepare your BAS from ${dayText(day)}. ${EARLIER_START_RISK}`;
+}
+
+const BASIS_WORDS: Record<GstBasis, string> = { accrual: 'accrual basis', cash: 'cash basis' };
+const FREQUENCY_WORDS: Record<BasFrequency, string> = {
+  monthly: 'monthly BAS',
+  quarterly: 'quarterly BAS',
+  annual: 'annual GST return',
+};
+
+/** M3: none in force today, but settings start later (the first BAS period is the next one). */
+export function startsLaterText(s: TaxSettingsValue): string {
+  return `Set from ${dayText(s.effective_from)}: ${BASIS_WORDS[s.gst_basis]}, ${FREQUENCY_WORDS[s.bas_frequency]}. Nothing is in force today.`;
+}
+
 export function taxRefusal(error: unknown): string | null {
   if (!(error instanceof AdminApiError)) return null;
+  // Re-review 3 w2 (DL-1849): no financial year covers the earlier day; the API names it.
+  if (error.code === 'EARLIER_START_NO_FINANCIAL_YEAR') return messageOf(error) || null;
+  // T-0516 accounting re-review 2 M3 (DL-1849): a save before the first settings date.
+  if (error.code === 'EARLIER_START_NEEDS_CONFIRMATION') {
+    const first = error.body['first_from'];
+    const day = typeof first === 'string' ? ` than ${dayText(first)}` : '';
+    return `This makes LedgerForce prepare your BAS from an earlier day${day}. ${EARLIER_START_RISK} Tick the box to confirm, then save again.`;
+  }
   // T-0499 (DL-1809): the API's text names which rule refused the save.
   if (error.code === 'BASIS_CHANGE_REFUSED') {
     const own = error.body['message'];
