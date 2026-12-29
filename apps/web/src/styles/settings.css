@@ -51,3 +51,7 @@
 .mailbox-address {
   overflow-wrap: anywhere;
 }
+/* Long unbroken values (a certificate fingerprint) wrap inside their line (T-0518). */
+.settings-wrap {
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,339 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0518",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-110357-tests-db.json",
+      "test": "6 test(s): packages/connectors/salesforce/src/certificate-expiry.db.test.ts › SS-PLAT-578 certificate expiry raises a Sync issue 60 days ahead, once per connection [T-0518] › raises one event for a certificate within 60 days, none at 61 days, and never twice | packages/connectors/salesforce/src/certificate-expiry.db.test.ts › SS-PLAT-578 certificate expiry raises a Sync issue 60 days ahead, once per connection [T-0518] › the handler throws a permanent, plain-words error while the certificate is expiring, and settles once it was replaced or disconnected | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-578 LedgerForce makes the key pair; a pending key is never a connection [T-0518] › prepare stores the private key sealed and returns only the certificate; preparing again discards the earlier pending one | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-578 LedgerForce makes the key pair; a pending key is never a connection [T-0518] › check and connect: one exchange, then the active connection with its org and sandbox flag, the key pair used, the setup rows and the event, in one transaction; no secret, username or consumer key in the event | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-578 LedgerForce makes the key pair; a pending key is never a connection [T-0518] › a refused exchange writes nothing: no connection, the key pair stays pending, no event | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-578 LedgerForce makes the key pair; a pending key is never a connection [T-0518] › a key pair of another company, or one already used, is refused",
+      "commit": "d7a04d4f73ba",
+      "provider": "claude",
+      "timestamp": "2026-12-28T11:03:57.188Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-579",
+      "file": ".agent/evidence/T-0518/20261228-110357-tests-db.json",
+      "test": "11 test(s): packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 one org per company once data has moved [T-0518] › a new key for the same org replaces the connection (orgChanged false); another org is allowed while nothing moved and resets the org-keyed state | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 one org per company once data has moved [T-0518] › salesforceDataMoved: one definition, each kind of evidence named; an import that has started counts | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 one org per company once data has moved [T-0518] › after data has moved, another org is refused in plain words (409 ORG_CHANGE_REFUSED); the key pair stays pending; nothing changes | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 one org per company once data has moved [T-0518] › two sessions: an apply transaction holding the inbound lock makes the org change wait; once committed, its data refuses the change | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 one org per company once data has moved [T-0518] › an apply transaction whose token came from the old org is refused after an org change | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 one org per company once data has moved [T-0518] › every salesforce_ table and salesforce_% column is classified in ORG_KEYED_STATE (a new one fails here until someone decides) | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 the token helper: no open transaction during the exchange; a disconnect wins [T-0518] › two helpers at once make one exchange and both get the token | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 the token helper: no open transaction during the exchange; a disconnect wins [T-0518] › a disconnect between the claim and the store wins: the token is discarded and the caller gets SalesforceConnectionNotFound; nothing is cached | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 the token helper: no open transaction during the exchange; a disconnect wins [T-0518] › a crashed claim is taken over after the claim limit | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 the token helper: no open transaction during the exchange; a disconnect wins [T-0518] › the exchange times out within 15 s (half the 30 s claim), even when the client ignores the abort; the claim is released and nothing is cached | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 the token helper: no open transaction during the exchange; a disconnect wins [T-0518] › a late answer after its claim was taken over is dropped: the late helper returns the newer token, which is the one stored",
+      "commit": "d7a04d4f73ba",
+      "provider": "claude",
+      "timestamp": "2026-12-28T11:03:57.188Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-110405-tests-api-db.json",
+      "test": "5 test(s): apps/api/src/setup/salesforce-connection.db.test.ts › SS-PLAT-578 the connection routes [T-0518] › prepare needs a fresh step-up, settings.setup.manage and an Idempotency-Key; without a key service 503 | apps/api/src/setup/salesforce-connection.db.test.ts › SS-PLAT-578 the connection routes [T-0518] › prepare answers the certificate only; a replay answers the same key pair; the certificate downloads as an attachment | apps/api/src/setup/salesforce-connection.db.test.ts › SS-PLAT-578 the connection routes [T-0518] › check and connect: 201 with org and sandbox; a replay is 200 with the same connection; GET shows no secret and masks the consumer key; the event carries no secret | apps/api/src/setup/salesforce-connection.db.test.ts › SS-PLAT-578 the connection routes [T-0518] › a refused exchange is 422 with the code and plain words; nothing is saved | apps/api/src/setup/salesforce-connection.db.test.ts › SS-PLAT-578 the connection routes [T-0518] › test connection records the check; another tenant sees 404",
+      "commit": "d7a04d4f73ba",
+      "provider": "claude",
+      "timestamp": "2026-12-28T11:04:05.748Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-579",
+      "file": ".agent/evidence/T-0518/20261228-110405-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/setup/salesforce-connection.db.test.ts › SS-PLAT-579 org rule and disconnect over HTTP [T-0518] › after data has moved, another org is 409 ORG_CHANGE_REFUSED in plain words | apps/api/src/setup/salesforce-connection.db.test.ts › SS-PLAT-579 org rule and disconnect over HTTP [T-0518] › disconnect needs a step-up; it disables the connection, publishes the event and is audited",
+      "commit": "d7a04d4f73ba",
+      "provider": "claude",
+      "timestamp": "2026-12-28T11:04:05.748Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-110418-SS-PLAT-578-salesforce-not-connected-1440.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-578: the Finance Admin makes the certificate after a fresh sign-in, downloads it, and checks and connects a sandbox; the screen shows the org and masks the consumer key @ 1440 [T-0518]",
+      "commit": "d7a04d4f73ba",
+      "provider": "claude",
+      "timestamp": "2026-12-28T11:04:18.446Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-110418-SS-PLAT-578-salesforce-certificate-ready-1440.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-578: the Finance Admin makes the certificate after a fresh sign-in, downloads it, and checks and connects a sandbox; the screen shows the org and masks the consumer key @ 1440 [T-0518]",
+      "commit": "d7a04d4f73ba",
+      "provider": "claude",
+      "timestamp": "2026-12-28T11:04:18.933Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-110419-SS-PLAT-578-salesforce-connected-1440.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-578: the Finance Admin makes the certificate after a fresh sign-in, downloads it, and checks and connects a sandbox; the screen shows the org and masks the consumer key @ 1440 [T-0518]",
+      "commit": "d7a04d4f73ba",
+      "provider": "claude",
+      "timestamp": "2026-12-28T11:04:19.726Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-579",
+      "file": ".agent/evidence/T-0518/20261228-110418-SS-PLAT-579-salesforce-org-change-refused-1440.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-579: an expiring certificate is warned about; another org is refused in plain words once data has moved; a Salesforce refusal is shown; disconnect asks for a fresh sign-in; invoice_from is saved @ 1440 [T-0518]",
+      "commit": "d7a04d4f73ba",
+      "provider": "claude",
+      "timestamp": "2026-12-28T11:04:18.710Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-579",
+      "file": ".agent/evidence/T-0518/20261228-110419-SS-PLAT-579-salesforce-disconnect-step-up-1440.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-579: an expiring certificate is warned about; another org is refused in plain words once data has moved; a Salesforce refusal is shown; disconnect asks for a fresh sign-in; invoice_from is saved @ 1440 [T-0518]",
+      "commit": "d7a04d4f73ba",
+      "provider": "claude",
+      "timestamp": "2026-12-28T11:04:19.181Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-579",
+      "file": ".agent/evidence/T-0518/20261228-110420-SS-PLAT-579-salesforce-disconnected-1440.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-579: an expiring certificate is warned about; another org is refused in plain words once data has moved; a Salesforce refusal is shown; disconnect asks for a fresh sign-in; invoice_from is saved @ 1440 [T-0518]",
+      "commit": "d7a04d4f73ba",
+      "provider": "claude",
+      "timestamp": "2026-12-28T11:04:20.052Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-110421-SS-PLAT-578-salesforce-not-connected-390.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-578: the Finance Admin makes the certificate after a fresh sign-in, downloads it, and checks and connects a sandbox; the screen shows the org and masks the consumer key @ 390 [T-0518]",
+      "commit": "d7a04d4f73ba",
+      "provider": "claude",
+      "timestamp": "2026-12-28T11:04:21.632Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-110421-SS-PLAT-578-salesforce-certificate-ready-390.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-578: the Finance Admin makes the certificate after a fresh sign-in, downloads it, and checks and connects a sandbox; the screen shows the org and masks the consumer key @ 390 [T-0518]",
+      "commit": "d7a04d4f73ba",
+      "provider": "claude",
+      "timestamp": "2026-12-28T11:04:21.998Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-110422-SS-PLAT-578-salesforce-connected-390.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-578: the Finance Admin makes the certificate after a fresh sign-in, downloads it, and checks and connects a sandbox; the screen shows the org and masks the consumer key @ 390 [T-0518]",
+      "commit": "d7a04d4f73ba",
+      "provider": "claude",
+      "timestamp": "2026-12-28T11:04:22.707Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-579",
+      "file": ".agent/evidence/T-0518/20261228-221830-SS-PLAT-579-salesforce-invoice-from-before-first-connection-1440.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-579: before the first connection, a day before today is asked after a fresh sign-in and confirmed by name @ 1440 [T-0518]",
+      "commit": "2a6ebec75fb4",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T22:18:30.565Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-221830-SS-PLAT-578-salesforce-not-connected-1440.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-578: the Finance Admin makes the certificate after a fresh sign-in, downloads it, and checks and connects a sandbox; the screen shows the org and masks the consumer key @ 1440 [T-0518]",
+      "commit": "2a6ebec75fb4",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T22:18:30.838Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-221832-SS-PLAT-578-salesforce-certificate-ready-1440.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-578: the Finance Admin makes the certificate after a fresh sign-in, downloads it, and checks and connects a sandbox; the screen shows the org and masks the consumer key @ 1440 [T-0518]",
+      "commit": "2a6ebec75fb4",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T22:18:32.037Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-221833-SS-PLAT-578-salesforce-connected-1440.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-578: the Finance Admin makes the certificate after a fresh sign-in, downloads it, and checks and connects a sandbox; the screen shows the org and masks the consumer key @ 1440 [T-0518]",
+      "commit": "2a6ebec75fb4",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T22:18:33.455Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-221836-SS-PLAT-578-salesforce-not-connected-390.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-578: the Finance Admin makes the certificate after a fresh sign-in, downloads it, and checks and connects a sandbox; the screen shows the org and masks the consumer key @ 390 [T-0518]",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T22:18:36.179Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-221836-SS-PLAT-578-salesforce-certificate-ready-390.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-578: the Finance Admin makes the certificate after a fresh sign-in, downloads it, and checks and connects a sandbox; the screen shows the org and masks the consumer key @ 390 [T-0518]",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T22:18:36.899Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-221837-SS-PLAT-578-salesforce-connected-390.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-578: the Finance Admin makes the certificate after a fresh sign-in, downloads it, and checks and connects a sandbox; the screen shows the org and masks the consumer key @ 390 [T-0518]",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T22:18:37.838Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-579",
+      "file": ".agent/evidence/T-0518/20261228-221840-SS-PLAT-579-salesforce-org-change-refused-1440.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-579: an expiring certificate is warned about; another org is refused in plain words once data has moved; a Salesforce refusal is shown; disconnect asks for a fresh sign-in; invoice_from is saved @ 1440 [T-0518]",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T22:18:40.577Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-579",
+      "file": ".agent/evidence/T-0518/20261228-221841-SS-PLAT-579-salesforce-invoice-from-earlier-confirm-1440.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-579: an expiring certificate is warned about; another org is refused in plain words once data has moved; a Salesforce refusal is shown; disconnect asks for a fresh sign-in; invoice_from is saved @ 1440 [T-0518]",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T22:18:41.980Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-579",
+      "file": ".agent/evidence/T-0518/20261228-221842-SS-PLAT-579-salesforce-disconnect-step-up-1440.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-579: an expiring certificate is warned about; another org is refused in plain words once data has moved; a Salesforce refusal is shown; disconnect asks for a fresh sign-in; invoice_from is saved @ 1440 [T-0518]",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T22:18:42.442Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-579",
+      "file": ".agent/evidence/T-0518/20261228-221843-SS-PLAT-579-salesforce-disconnected-1440.png",
+      "test": "web/settings-salesforce.spec.ts › SS-PLAT-579: an expiring certificate is warned about; another org is refused in plain words once data has moved; a Salesforce refusal is shown; disconnect asks for a fresh sign-in; invoice_from is saved @ 1440 [T-0518]",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-28T22:18:43.451Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-25",
+      "file": ".agent/evidence/T-0518/20261228-221849-tests-db.json",
+      "test": "1 test(s): apps/worker/src/sync-issues.db.test.ts › SS-PLAT-25 Sync issues inbox › SS-PLAT-25: Sync failures back off then land in the Sync issues inbox",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T22:18:49.310Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-91",
+      "file": ".agent/evidence/T-0518/20261228-221849-tests-db.json",
+      "test": "1 test(s): apps/worker/src/sync-issues.db.test.ts › SS-PLAT-91 permanent connector failures › SS-PLAT-91: a permanent failure skips the retries and lands in the inbox at once",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T22:18:49.310Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-267",
+      "file": ".agent/evidence/T-0518/20261228-221849-tests-db.json",
+      "test": "1 test(s): apps/worker/src/sync-issues.db.test.ts › SS-PLAT-267 a token for another host never leaves [T-0314] › SS-PLAT-267 a token response naming a non-My-Domain instance URL is refused before any request and lands in the inbox at once [T-0314]",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T22:18:49.310Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-92",
+      "file": ".agent/evidence/T-0518/20261228-221849-tests-db.json",
+      "test": "2 test(s): apps/worker/src/sync-issues.db.test.ts › SS-PLAT-92 API budget share as data › SS-PLAT-92: the write-back throttles at the connection share of the daily API allocation | apps/worker/src/sync-issues.db.test.ts › SS-PLAT-92 API budget share as data › SS-PLAT-92 no pg-boss instance reported an error",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T22:18:49.310Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-221849-tests-db.json",
+      "test": "6 test(s): packages/connectors/salesforce/src/certificate-expiry.db.test.ts › SS-PLAT-578 certificate expiry raises a Sync issue 60 days ahead, once per connection [T-0518] › raises one event for a certificate within 60 days, none at 61 days, and never twice | packages/connectors/salesforce/src/certificate-expiry.db.test.ts › SS-PLAT-578 certificate expiry raises a Sync issue 60 days ahead, once per connection [T-0518] › the handler throws a permanent, plain-words error while the certificate is expiring, and settles once it was replaced or disconnected | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-578 LedgerForce makes the key pair; a pending key is never a connection [T-0518] › prepare stores the private key sealed and returns only the certificate; preparing again discards the earlier pending one | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-578 LedgerForce makes the key pair; a pending key is never a connection [T-0518] › check and connect: one exchange, then the active connection with its org and sandbox flag, the key pair used, the setup rows and the event, in one transaction; no secret, username or consumer key in the event | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-578 LedgerForce makes the key pair; a pending key is never a connection [T-0518] › a refused exchange writes nothing: no connection, the key pair stays pending, no event | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-578 LedgerForce makes the key pair; a pending key is never a connection [T-0518] › a key pair of another company, or one already used, is refused",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T22:18:49.310Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-579",
+      "file": ".agent/evidence/T-0518/20261228-221849-tests-db.json",
+      "test": "11 test(s): packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 one org per company once data has moved [T-0518] › a new key for the same org replaces the connection (orgChanged false); another org is allowed while nothing moved and resets the org-keyed state | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 one org per company once data has moved [T-0518] › salesforceDataMoved: one definition, each kind of evidence named; an import that has started counts | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 one org per company once data has moved [T-0518] › after data has moved, another org is refused in plain words (409 ORG_CHANGE_REFUSED); the key pair stays pending; nothing changes | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 one org per company once data has moved [T-0518] › two sessions: an apply transaction holding the inbound lock makes the org change wait; once committed, its data refuses the change | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 one org per company once data has moved [T-0518] › an apply transaction whose token came from the old org is refused after an org change | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 one org per company once data has moved [T-0518] › every salesforce_ table and salesforce_% column is classified in ORG_KEYED_STATE (a new one fails here until someone decides) | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 the token helper: no open transaction during the exchange; a disconnect wins [T-0518] › two helpers at once make one exchange and both get the token | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 the token helper: no open transaction during the exchange; a disconnect wins [T-0518] › a disconnect between the claim and the store wins: the token is discarded and the caller gets SalesforceConnectionNotFound; nothing is cached | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 the token helper: no open transaction during the exchange; a disconnect wins [T-0518] › a crashed claim is taken over after the claim limit | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 the token helper: no open transaction during the exchange; a disconnect wins [T-0518] › the exchange times out within 15 s (half the 30 s claim), even when the client ignores the abort; the claim is released and nothing is cached | packages/connectors/salesforce/src/connection-setup.db.test.ts › SS-PLAT-579 the token helper: no open transaction during the exchange; a disconnect wins [T-0518] › a late answer after its claim was taken over is dropped: the late helper returns the newer token, which is the one stored",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T22:18:49.310Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-51",
+      "file": ".agent/evidence/T-0518/20261228-221849-tests-db.json",
+      "test": "13 test(s): packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › stores the private key as ciphertext: no column contains the PEM | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › exchanges a signed assertion for a token, caches it encrypted, and reuses it | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › re-signs after the cache window and after a 401 invalidation | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › concurrent callers share one exchange (row lock, single flight) | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › read paths return the connection and certificate status, never a secret | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › a ciphertext copied onto another connection cannot be decrypted there | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › token-endpoint failures surface as mapped codes and store no token | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › a new connection for the company supersedes the old one (rotation); superseded rows give no token | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › two active connections for one company are refused by the one-active index (23505) | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › refuses a key that does not match the certificate, before anything is stored | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › lf_app cannot rewrite the key, identity or certificate columns, nor delete | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › the database refuses any other login URL and half-written secrets | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-51: Salesforce connection secrets encrypted at rest, never returned › a ciphertext copied to a newer connection of the same company cannot be decrypted (row-bound AAD)",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T22:18:49.310Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-266",
+      "file": ".agent/evidence/T-0518/20261228-221849-tests-db.json",
+      "test": "2 test(s): packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-266 the stored and received instance URL is a Salesforce My Domain [T-0314] › SS-PLAT-266 refuses a token response naming another host and stores neither host nor token [T-0314] | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-266 the stored and received instance URL is a Salesforce My Domain [T-0314] › SS-PLAT-266 refuses a stored non-My-Domain instance URL on load, before decrypting the cached token [T-0314]",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T22:18:49.310Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-285",
+      "file": ".agent/evidence/T-0518/20261228-221849-tests-db.json",
+      "test": "2 test(s): packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-285 the connection view exposes only a checked instance origin [T-0321] › SS-PLAT-285 shows null before the first sign-in and the checked origin after it [T-0321] | packages/connectors/salesforce/src/connection-store.db.test.ts › SS-PLAT-285 the connection view exposes only a checked instance origin [T-0321] › SS-PLAT-285 shows null for a stored host that is not a Salesforce My Domain, and the canonical origin for a trusted one [T-0321]",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T22:18:49.310Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-578",
+      "file": ".agent/evidence/T-0518/20261228-221900-tests-api-db.json",
+      "test": "5 test(s): apps/api/src/setup/salesforce-connection.db.test.ts › SS-PLAT-578 the connection routes [T-0518] › prepare needs a fresh step-up, settings.setup.manage and an Idempotency-Key; without a key service 503 | apps/api/src/setup/salesforce-connection.db.test.ts › SS-PLAT-578 the connection routes [T-0518] › prepare answers the certificate only; a replay answers the same key pair; the certificate downloads as an attachment | apps/api/src/setup/salesforce-connection.db.test.ts › SS-PLAT-578 the connection routes [T-0518] › check and connect: 201 with org and sandbox; a replay is 200 with the same connection; GET shows no secret and masks the consumer key; the event carries no secret | apps/api/src/setup/salesforce-connection.db.test.ts › SS-PLAT-578 the connection routes [T-0518] › a refused exchange is 422 with the code and plain words; nothing is saved | apps/api/src/setup/salesforce-connection.db.test.ts › SS-PLAT-578 the connection routes [T-0518] › test connection records the check; another tenant sees 404",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T22:19:00.303Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-579",
+      "file": ".agent/evidence/T-0518/20261228-221900-tests-api-db.json",
+      "test": "2 test(s): apps/api/src/setup/salesforce-connection.db.test.ts › SS-PLAT-579 org rule and disconnect over HTTP [T-0518] › after data has moved, another org is 409 ORG_CHANGE_REFUSED in plain words | apps/api/src/setup/salesforce-connection.db.test.ts › SS-PLAT-579 org rule and disconnect over HTTP [T-0518] › disconnect needs a step-up; it disables the connection, publishes the event and is audited",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T22:19:00.303Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-210",
+      "file": ".agent/evidence/T-0518/20261228-221900-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tenancy/own-transactions.db.test.ts › SS-PLAT-210: the interceptor refuses a misused @OwnTransactions route before any work › SS-PLAT-210 POST + @OwnTransactions: 500, the handler never runs, no SQL, no write, no audit row | apps/api/src/tenancy/own-transactions.db.test.ts › SS-PLAT-210: the interceptor refuses a misused @OwnTransactions route before any work › SS-PLAT-210 GET + @OwnTransactions + @SoD: 500, the handler never runs, no SQL, no audit row | apps/api/src/tenancy/own-transactions.db.test.ts › SS-PLAT-210: the interceptor refuses a misused @OwnTransactions route before any work › SS-PLAT-210 a controller-level @OwnTransactions is ignored: one request transaction, the POST is audited",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T22:19:00.303Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-212",
+      "file": ".agent/evidence/T-0518/20261228-221900-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tenancy/own-transactions.db.test.ts › SS-PLAT-212: each TenantTx.run checks access again and shows the handler the result › SS-PLAT-212 a role removed while the handler waits: the run and the rest of the handler see the new permissions | apps/api/src/tenancy/own-transactions.db.test.ts › SS-PLAT-212: each TenantTx.run checks access again and shows the handler the result › SS-PLAT-212 a step-up that goes stale while the handler waits is no longer reported as verified | apps/api/src/tenancy/own-transactions.db.test.ts › SS-PLAT-212: each TenantTx.run checks access again and shows the handler the result › SS-PLAT-212 an API token whose owner loses the role meanwhile: 403, a permission_denied audit row, the run’s work not done",
+      "commit": "2a6ebec75fb4-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-28T22:19:00.303Z",
+      "result": "passed"
+    }
+  ]
+}

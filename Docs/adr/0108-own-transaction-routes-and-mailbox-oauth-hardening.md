@@ -161,6 +161,21 @@ above and does not change this ADR's status.
   (`packages/modules/ap/src/mailbox-oauth-hardening.db.test.ts`,
   `bills-mailbox-oauth.db.test.ts`).
 
+## Addendum (2026-12-28, T-0518, security review 1 L7, DL-1855): allow-listed mutating routes
+
+- `@OwnTransactions({ mutating: true })` lets a mutating route without `@SoD` run its own
+  transactions, only when it is on the pinned allow-list `MUTATING_OWN_TRANSACTION_ROUTES`
+  (`own-transactions.check.ts`): today `SalesforceConnectionController.connect` and `.check`, which
+  wait up to 15 s for a Salesforce token exchange. Bootstrap (`ownTransactionsMisuse`) and the
+  interceptor refuse any other mutating route, with or without the flag; a unit test pins the list.
+  Adding a route needs a decision-log entry.
+- The request audit row is not lost: such a handler writes it with `AuditTrail.record(trx, …)`
+  inside the run that makes its change, so the row and the change commit together. The interceptor
+  answers 500 when a mutating own-transactions route recorded none, counting a row only once the run
+  that wrote it has committed (a handler that catches a failed run gets the 500; security review 2
+  of T-0518). `AuditTrail.record` is refused on every other route and outside `TenantTx.run`.
+- Each run repeats the access checks, as before. SoD routes stay excluded.
+
 ## Links
 
-RQ-0190, RQ-0187, ADR-0105, ADR-0023, ADR-0018, DL-0691, DL-0899, T-0243, T-0216; addendum: RQ-0196, DL-0957, DL-1030 … DL-1036, T-0256.
+RQ-0190, RQ-0187, ADR-0105, ADR-0023, ADR-0018, DL-0691, DL-0899, T-0243, T-0216; addendum: RQ-0196, DL-0957, DL-1030 … DL-1036, T-0256; addendum 2: DL-1855, T-0518.

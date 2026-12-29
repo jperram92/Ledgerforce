@@ -1,0 +1,6 @@
+     × raises one event for a certificate within 60 days, none at 61 days, and never twice 221ms
+     × the handler throws a permanent, plain-words error while the certificate is expiring, and settles once it was replaced or disconnected 45ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+Error: not implemented
+Error: not implemented
+      Tests  2 failed (2)

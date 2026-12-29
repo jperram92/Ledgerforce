@@ -1,6 +1,6 @@
--- 0125 — What a recorded BAS said about the days not in LedgerForce (T-0528 AC-3, SS-PLAT-584,
+-- 0126 — What a recorded BAS said about the days not in LedgerForce (T-0528 AC-3, SS-PLAT-584,
 -- DL-1844, DL-1849). Owner: packages/modules/tax (books-start.ts), written by the ar module's
--- recordLodgedBas in the recording transaction. Numbered after T-0516's 0124; the coordinator
+-- recordLodgedBas in the recording transaction. Numbered after T-0518's 0125; the coordinator
 -- renumbers at merge if another migration lands first.
 --
 -- * app.bas_lodgement_books_start: at most one row per lodgement, written only when the period

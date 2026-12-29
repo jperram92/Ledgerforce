@@ -6,6 +6,7 @@
  */
 import type { AppEnv } from '../env.tsx';
 import { AdminApiError } from '../admin/client.ts';
+import type { OldestUnrecordedDays } from './logic.ts';
 
 export interface ReportCompany {
   id: string;
@@ -182,6 +183,14 @@ export interface BasDefaultPeriod {
   settings_start_on: string | null;
   /** T-0516 accounting review 1 M1: with no setting in force today, the first day of a later one. */
   settings_first_from?: string | null;
+  today: string;
+  time_zone: string;
+}
+
+/** GET /tax/bas/oldest-unrecorded-period (apps/api BasController, T-0503). */
+export interface BasOldestUnrecordedPeriod {
+  /** The oldest days no recorded lodgement covers, in the period holding them (DL-1826). */
+  period: OldestUnrecordedDays | null;
   today: string;
   time_zone: string;
 }
@@ -467,6 +476,7 @@ export interface ReportsClient {
   agedReceivables(companyId: string, asOf: string): Promise<Aged>;
   agedPayables(companyId: string, asOf: string): Promise<Aged>;
   basDefaultPeriod(companyId: string): Promise<BasDefaultPeriod>;
+  basOldestUnrecordedPeriod(companyId: string): Promise<BasOldestUnrecordedPeriod>;
   basPreparation(companyId: string, q: { from: string; to: string }): Promise<BasPreparation>;
   recordLodgement(body: RecordLodgement, idempotencyKey: string): Promise<BasLodgement>;
   confirmLodgement(
@@ -565,6 +575,8 @@ export function createReportsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Rep
         ])}`,
       ),
     basDefaultPeriod: (co) => get(`/tax/bas/default-period${query([['company_id', co]])}`),
+    basOldestUnrecordedPeriod: (co) =>
+      get(`/tax/bas/oldest-unrecorded-period${query([['company_id', co]])}`),
     basPreparation: (co, q) =>
       get(
         `/tax/bas/single-supply${query([

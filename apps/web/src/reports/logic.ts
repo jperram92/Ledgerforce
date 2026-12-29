@@ -285,6 +285,17 @@ export function booksStartNotes(
     };
   return null;
 }
+const CHECK_ATO_DATES = 'Check that the ATO gave you a BAS for these dates.';
+
+/** Why a period is cut short (DL-1759): where the settings start, or where they change. */
+const cutWhy = (d: {
+  readonly from: string;
+  readonly settings_change_on: string | null;
+  readonly settings_start_on: string | null;
+}) =>
+  d.settings_start_on
+    ? `the BAS settings start on ${dayWords(d.settings_start_on)}`
+    : `the BAS settings change on ${dayWords(d.settings_change_on ?? d.from)}`;
 
 /**
  * T-0516 accounting review 1 M1 (DL-1844): no setting is in force today, but the company's first
@@ -320,14 +331,78 @@ export function basDefaultNote(d: {
     return `No BAS frequency is in force, so this opened on the last full month, ${asAt}.`;
   const dates = `${dayWords(d.from)} to ${dayWords(d.to)}`;
   const kind = BAS_PERIOD_WORDS[d.frequency];
-  const why = d.settings_start_on
-    ? `the BAS settings start on ${dayWords(d.settings_start_on)}`
-    : `the BAS settings change on ${dayWords(d.settings_change_on ?? d.from)}`;
-  const check = 'Check that the ATO gave you a BAS for these dates.';
+  const why = cutWhy(d);
+  const check = CHECK_ATO_DATES;
   if (!d.ended) {
     const first = `Your first BAS period in LedgerForce, ${dates}, has not ended yet. A lodgement can be recorded once it has ended.`;
     return d.part_of_period ? `${first} It is part of a ${kind}, because ${why}. ${check}` : first;
   }
   if (d.part_of_period) return `Opened on ${dates}, part of a ${kind}, because ${why}. ${check}`;
   return `Opened on the last full ${kind} for the BAS frequency in force, ${asAt}.`;
+}
+
+/** "A to B", "A to B and C to D", "A to B, C to D and E to F". */
+const rangesWords = (rs: readonly { readonly from: string; readonly to: string }[]) => {
+  const words = rs.map((r) => `${dayWords(r.from)} to ${dayWords(r.to)}`);
+  return words.length < 2
+    ? (words[0] ?? '')
+    : `${words.slice(0, -1).join(', ')} and ${words.at(-1) ?? ''}`;
+};
+
+/** GET /tax/bas/oldest-unrecorded-period's `period` (T-0503, DL-1826). */
+export interface OldestUnrecordedDays {
+  readonly from: string;
+  readonly to: string;
+  readonly frequency: 'monthly' | 'quarterly' | 'annual';
+  readonly bas_period: { readonly from: string; readonly to: string };
+  readonly recorded_in_period: readonly { readonly from: string; readonly to: string }[];
+  readonly part_of_period: boolean;
+  readonly settings_change_on: string | null;
+  readonly settings_start_on: string | null;
+  readonly recorded_before: boolean;
+}
+
+/**
+ * T-0503 (DL-1767, DL-1768, DL-1826 after accounting review 1): the link to the oldest days, in an
+ * ended BAS period, that no recorded lodgement covers (`GET /tax/bas/oldest-unrecorded-period`). It
+ * says "not recorded as lodged in LedgerForce", never "not lodged": a BAS lodged with the ATO but
+ * not recorded here is not known to LedgerForce.
+ * - A partly recorded period (M1) names the uncovered days, the part already recorded, and asks the
+ *   preparer to check the dates the lodged BAS covered. LedgerForce cannot change those dates yet,
+ *   so it says not to record a BAS that was not lodged (accounting review 2 n3).
+ * - A period cut at settings (m1) gets the default period's note (DL-1759), starting "This BAS
+ *   period" so it is clear after a sentence about days (n4).
+ * - With nothing recorded before and no part of the period recorded (m3, n1), it says what to do
+ *   with a BAS lodged before LedgerForce, naming T-0464's "Record what was lodged" form (n2).
+ * Nothing when there is none, before the API answers, or when it is the period already shown.
+ */
+export function basOldestUnrecorded(
+  o: { readonly period: OldestUnrecordedDays | null } | undefined,
+  shown: { readonly from: string; readonly to: string },
+): { text: string; link: string; search: { from: string; to: string } } | null {
+  const p = o?.period;
+  if (!p || (p.from === shown.from && p.to === shown.to)) return null;
+  const dates = `${dayWords(p.from)} to ${dayWords(p.to)}`;
+  const recorded = p.recorded_in_period;
+  const parts =
+    recorded.length === 0
+      ? [
+          `The oldest BAS period not recorded as lodged in LedgerForce is ${dates}.`,
+          'It may have been lodged with the ATO without being recorded here.',
+        ]
+      : [
+          `The oldest days not recorded as lodged in LedgerForce are ${dates}, in the BAS period ${dayWords(p.bas_period.from)} to ${dayWords(p.bas_period.to)}: ${rangesWords(recorded)} of it ${recorded.length === 1 ? 'is' : 'are'} already recorded.`,
+          'Check which dates the BAS you lodged covered. If it covered the whole period, LedgerForce cannot change the recorded dates yet; do not record a BAS you did not lodge.',
+          'These days may have been lodged with the ATO without being recorded here.',
+        ];
+  if (p.part_of_period)
+    parts.push(
+      `This BAS period is part of a ${BAS_PERIOD_WORDS[p.frequency]}, because ${cutWhy({ ...p.bas_period, settings_change_on: p.settings_change_on, settings_start_on: p.settings_start_on })}.`,
+      CHECK_ATO_DATES,
+    );
+  if (!p.recorded_before && recorded.length === 0)
+    parts.push(
+      'If you lodged it before you started using LedgerForce, open it, record that lodgement here and then use “Record what was lodged” to enter the BAS as you lodged it, so this link moves on to the next days not recorded.',
+    );
+  return { text: parts.join(' '), link: `Open ${dates}`, search: { from: p.from, to: p.to } };
 }
