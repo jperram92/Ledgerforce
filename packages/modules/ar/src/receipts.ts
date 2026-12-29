@@ -190,22 +190,23 @@ async function targetOf(
   };
 }
 
-const DAY_WORDS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
+const MONTH_WORDS: Record<string, string> = {
+  '01': 'Jan',
+  '02': 'Feb',
+  '03': 'Mar',
+  '04': 'Apr',
+  '05': 'May',
+  '06': 'Jun',
+  '07': 'Jul',
+  '08': 'Aug',
+  '09': 'Sep',
+  '10': 'Oct',
+  '11': 'Nov',
+  '12': 'Dec',
+};
+/** YYYY-MM-DD as "5 Oct 2026" (text only: no number conversion). */
 const dayWords = (d: string) =>
-  `${String(Number(d.slice(8, 10)))} ${DAY_WORDS[Number(d.slice(5, 7)) - 1] ?? ''} ${d.slice(0, 4)}`;
+  `${d.slice(8, 10).replace(/^0/, '')} ${MONTH_WORDS[d.slice(5, 7)] ?? ''} ${d.slice(0, 4)}`;
 
 /** T-0537 (DL-1856): an allocation dated before its invoice is refused, saying what to do. */
 function notBefore(date: string, to: { documentNo: string; documentDate: string }): void {
