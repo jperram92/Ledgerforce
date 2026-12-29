@@ -362,3 +362,34 @@ for every active connection. This record answers:
 - Medium for the Salesforce allocations (S5–S7 are search extracts, not fetched pages).
 - Low for the edition-specific numbers, which Q9 must confirm.
 - F5 compares with no other product yet (ADR-0152's research).
+
+## Addendum 1 (2026-12-29, T-0519 part 5): the won date of an Order, and Opportunity.LastStageChangeDate (DL-1834 (c))
+
+Sources:
+- S-A1: Object Reference for the Salesforce Platform, Order. Search extract only, because
+  developer.salesforce.com is not on this session's network list (2026-12-29):
+  `ActivatedDate`, type `dateTime`, Filter, Nillable, Sort, Update, "Date and time when the order
+  was activated." `ActivatedById` is the User who activated it.
+- S-A2: RQ-0106 S5 (official Order reference read 2026-11-02): `StatusCode` is Draft or Activated;
+  orders are created Draft; `EffectiveDate` is the Order Start Date; `ActivatedDate` exists.
+- S-A3: Field Reference, OrderChangeEvent (search extract): `ActivatedDate` is a `datetime` in the
+  change event as well.
+- S-A4: a search for `Opportunity.LastStageChangeDate` (2026-12-29) found no reference page that
+  gives its type or whether it is read-only.
+
+Findings:
+- **A1. Order.** `ActivatedDate` is a date and time, empty until the order is activated (Nillable).
+  The extract lists it as updatable, so it may be set or edited by integrations. That does not
+  matter here, because DL-1834 takes the decision once, at the first import read, and stores the
+  date it saw.
+  - The won date of an Order is `ActivatedDate`, taken as a calendar day in the company's report
+    time zone, the same day the people using the org see.
+  - When the field is empty, or is not in the queryable fields (field-level security; the describe
+    cache leaves it out), it is `EffectiveDate` (S-A2), as DL-1834 says.
+- **A2. Opportunity.** Not answered: no source confirms `LastStageChangeDate`. `CloseDate` stays,
+  as DL-1834 (c) decided until this was answered. Q9's scratch-org run can check
+  `LastStageChangeDate` with describe. Changing to it later would be a decision of its own: it
+  would not change sources already decided.
+
+Confidence: medium for A1 (search extracts that agree with RQ-0106's fetched page); A2 open, with
+`CloseDate` as the safe choice (the field people edit, read once, stored).

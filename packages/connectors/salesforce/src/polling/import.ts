@@ -58,6 +58,8 @@ export interface ImportProgress {
   startedAt: Date | null;
   finishedAt: Date | null;
   objects: ImportObjectProgress[];
+  /** Won before invoice_from at the first import: never drafted automatically (DL-1834). */
+  leftOut: number;
 }
 
 const importSource = (entity: string) => `import:${entity}`;
@@ -191,7 +193,10 @@ export async function importProgress(trx: Trx, companyId: string): Promise<Impor
   }>`SELECT status, started_at, finished_at FROM app.salesforce_import
       WHERE company_id = ${companyId}`.execute(trx);
   const h = head[0];
-  if (!h) return { status: 'none', startedAt: null, finishedAt: null, objects: [] };
+  if (!h) return { status: 'none', startedAt: null, finishedAt: null, objects: [], leftOut: 0 };
+  const { rows: left } = await sql<{ n: string }>`
+    SELECT count(*)::text AS n FROM app.salesforce_billing_source
+     WHERE company_id = ${companyId} AND import_decision = 'left_out'`.execute(trx);
   const { rows } = await sql<{
     entity_name: string;
     started_at: Date | null;
@@ -216,6 +221,7 @@ export async function importProgress(trx: Trx, companyId: string): Promise<Impor
     status: h.status,
     startedAt: h.started_at,
     finishedAt: h.finished_at,
+    leftOut: Number(left[0]?.n ?? 0),
     objects: rows.map((r) => ({
       entity: r.entity_name,
       state: r.done_at ? 'done' : r.started_at ? 'running' : 'waiting',

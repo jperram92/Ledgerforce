@@ -12,8 +12,10 @@ import { sql, type Transaction } from 'kysely';
 import type { InboundChange, InboundValue, PlannedChange } from '../inbound/inbound-map.ts';
 import type { BillingEntity } from './billing-source.ts';
 import {
+  decideAtFirstImport,
   evaluateBillingSource,
   sfDate,
+  sfDateTime,
   sfNumber,
   type BillingDeps,
   type BillingOutcome,
@@ -48,6 +50,7 @@ const HEADER_COLUMNS: Readonly<Record<string, [string, (v: InboundValue) => unkn
   status: ['status', str],
   status_code: ['status_code', str],
   date: ['source_date', (v) => sfDate(str(v))],
+  activated_at: ['activated_at', (v) => sfDateTime(typeof v === 'number' ? String(v) : str(v))],
   amount: ['amount', (v) => sfNumber(str(v))],
   currency: ['currency', str],
 };
@@ -124,6 +127,11 @@ export async function mirrorBillingChange(
     c,
     cols,
   );
+  // T-0519 part 5 (DL-1834): the first import's read of a source header decides, once, whether a
+  // deal won before invoice_from is left out. Before any evaluation, so its lines never draft it.
+  if (!isLine && c.source === `import:${c.entityName}`) {
+    await decideAtFirstImport(trx, companyId, c.entityName as BillingEntity, c.recordId);
+  }
   const applied = [...plan.values.keys(), ...(c.changeType === 'DELETE' ? ['archived'] : [])];
   const outcome = c.changeType === 'DELETE' ? 'archived' : 'applied';
 

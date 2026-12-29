@@ -43,7 +43,7 @@ import {
 import { polledChange } from '../polling/delta.ts';
 import type { ChangeEventHeader, DecodedEvent } from '../pubsub/avro.ts';
 import { mapToRecords, parseWriteBackPayload } from '../writeback/mapping.ts';
-import { setSalesforceBillingSettings } from './index.ts';
+import { listLeftOutSources, releaseLeftOutSource, setSalesforceBillingSettings } from './index.ts';
 
 type Trx = Transaction<Database>;
 
@@ -627,5 +627,208 @@ describe('SS-UC01-08: Closed Won dated in a hard-locked period follows lock poli
     expect(must(inv[0]).issue_date).toBe('2026-11-01');
     expect(must(inv[0]).note).toMatch(/^Dated 2026-10-30 in period 2026-10 \(hard_locked\)/);
     await setPolicy('reject');
+  });
+});
+
+/**
+ * SS-PLAT-582 — `invoice_from` at the first import (T-0519 part 5, DL-1834, ADR-0152 decision 5).
+ * The import's reads are polled snapshots with the source `import:<Object>`, as `runImportStep`
+ * makes them; the first import is "running" while `app.salesforce_import` says so.
+ */
+describe('SS-PLAT-582: deals won before invoice_from at the first import are left out, never drafted automatically [T-0519 part 5]', () => {
+  let stamp = 0;
+  const importRead = (entity: string, recordId: string, fields: Record<string, unknown>) =>
+    f.inTenant((trx) =>
+      applyInboundChange(
+        trx,
+        ctx(),
+        polledChange(`import:${entity}`, entity, {
+          Id: recordId,
+          SystemModstamp: new Date(Date.UTC(2025, 0, 1) + (stamp += 1) * 1000).toISOString(),
+          ...fields,
+        }),
+      ),
+    );
+  const importOpportunity = async (n: number, fields: Record<string, unknown>) => {
+    await importRead('Opportunity', opp(n), {
+      Name: `Deal ${String(n)}`,
+      AccountId: acc(1),
+      Amount: 1250,
+      ...fields,
+    });
+    await importRead('OpportunityLineItem', oli(n * 10 + 1), {
+      OpportunityId: opp(n),
+      Product2Id: prd(1),
+      Quantity: 1,
+      UnitPrice: 1000,
+      TotalPrice: 1000,
+    });
+    await importRead('OpportunityLineItem', oli(n * 10 + 2), {
+      OpportunityId: opp(n),
+      Product2Id: prd(2),
+      Quantity: 1,
+      UnitPrice: 250,
+      TotalPrice: 250,
+    });
+  };
+  const won = { StageName: 'Closed Won', IsWon: true, IsClosed: true };
+  const setInvoiceFrom = (day: string | null) =>
+    f.inTenant((trx) =>
+      sql`UPDATE app.salesforce_billing_settings SET invoice_from = ${day}::date
+           WHERE company_id = ${f.companyId}`.execute(trx),
+    );
+  const left = () => f.inTenant((trx) => listLeftOutSources(trx, f.companyId));
+  const startImport = () =>
+    f.inTenant((trx) =>
+      sql`INSERT INTO app.salesforce_import (company_id) VALUES (${f.companyId})
+          ON CONFLICT DO NOTHING`.execute(trx),
+    );
+  const finishImport = () =>
+    f.inTenant((trx) =>
+      sql`UPDATE app.salesforce_import SET status = 'done', finished_at = clock_timestamp()
+           WHERE company_id = ${f.companyId} AND status = 'running'`.execute(trx),
+    );
+
+  it('SS-PLAT-582 (a, b, e) at the first import: won before invoice_from (or with no close date) is mirrored and left out, whatever happens to it later; won from invoice_from is drafted but never auto-approved during the import; read as open and won later is drafted', async () => {
+    await f.inTenant(async (trx) => {
+      await setSalesforceBillingSettings(trx, f.companyId, { invoiceTrigger: 'opportunity' });
+      await setArSettings(trx, f.companyId, {
+        autoApprove: true,
+        autoApproveThreshold: '100000.00',
+      });
+    });
+    // November: October is hard-locked by SS-UC01-08 above, so the dates must be open ones.
+    await setInvoiceFrom('2026-11-15');
+    await startImport();
+    const before = await countEntries();
+    await importOpportunity(51, { ...won, CloseDate: '2026-11-10' });
+    await importOpportunity(52, { ...won, CloseDate: '2026-11-20' });
+    await importOpportunity(53, {
+      StageName: 'Prospecting',
+      IsWon: false,
+      CloseDate: '2026-11-02',
+    });
+    await importOpportunity(54, { ...won, CloseDate: null });
+    expect(await invoicesFor(`salesforce:Opportunity:${opp(51)}`)).toEqual([]);
+    expect(await invoicesFor(`salesforce:Opportunity:${opp(54)}`)).toEqual([]);
+    // (e) drafted during the import, auto-approval on and under its threshold: stays a draft.
+    const drafted = await invoicesFor(`salesforce:Opportunity:${opp(52)}`);
+    expect(drafted.map((i) => i.status)).toEqual(['draft']);
+    expect(await countEntries()).toBe(before);
+    expect(await left()).toEqual([
+      expect.objectContaining({
+        entityName: 'Opportunity',
+        recordId: opp(51),
+        name: 'Deal 51',
+        wonDateSeen: '2026-11-10',
+        amount: '1250.0000',
+        accountName: 'Acme Pty Ltd',
+        reason: 'won_before_invoice_from',
+        releasedAt: null,
+      }),
+      expect.objectContaining({
+        recordId: opp(54),
+        wonDateSeen: null,
+        reason: 'won_before_invoice_from',
+      }),
+    ]);
+    await finishImport();
+    // Later edits never draft a left-out deal: a new close date, reopened and won again.
+    await deliver(update('Opportunity', opp(51), { CloseDate: '2026-11-25' }));
+    await deliver(
+      update('Opportunity', opp(51), { StageName: 'Negotiation', IsWon: false, IsClosed: false }),
+    );
+    await deliver(update('Opportunity', opp(51), won));
+    expect(await invoicesFor(`salesforce:Opportunity:${opp(51)}`)).toEqual([]);
+    // (b) read as open by the import, won after it: drafted whatever its close date says (before
+    // invoice_from here), and auto-approved, since the import is done.
+    await deliver(update('Opportunity', opp(53), won));
+    expect((await invoicesFor(`salesforce:Opportunity:${opp(53)}`)).map((i) => i.status)).toEqual([
+      'posted',
+    ]);
+  });
+
+  it('SS-PLAT-582 (d) a later change of invoice_from re-evaluates nothing; a person drafts a left-out deal on purpose, with a reason: once, never auto-approved, recorded who and when', async () => {
+    await setInvoiceFrom('2026-11-01');
+    await deliver(update('Opportunity', opp(51), { Amount: 1250 }));
+    // A second read by an import (a restore with an old watermark, a second worker) keeps the
+    // decision taken at the first read.
+    await importRead('Opportunity', opp(51), {
+      Name: 'Deal 51',
+      AccountId: acc(1),
+      Amount: 1250,
+      StageName: 'Closed Won',
+      IsWon: true,
+      IsClosed: true,
+      CloseDate: '2026-11-10',
+    });
+    expect((await left()).find((x) => x.recordId === opp(51))?.wonDateSeen).toBe('2026-11-10');
+    expect(await invoicesFor(`salesforce:Opportunity:${opp(51)}`)).toEqual([]);
+    const release = (
+      recordId: string,
+      reason = 'Not invoiced in the old system, checked with sales',
+    ) =>
+      f.inTenant((trx) =>
+        releaseLeftOutSource(
+          trx,
+          {
+            companyId: f.companyId,
+            entity: 'Opportunity',
+            recordId,
+            releasedBy: financeAdmin,
+            reason,
+          },
+          { outbox },
+        ),
+      );
+    await expect(release(opp(51), 'short')).rejects.toMatchObject({ code: 'INVALID_REASON' });
+    await expect(release(opp(52))).rejects.toMatchObject({ code: 'NOT_LEFT_OUT' });
+    const outcome = await release(opp(51));
+    expect(outcome.kind).toBe('drafted');
+    const inv = await invoicesFor(`salesforce:Opportunity:${opp(51)}`);
+    expect(inv.map((i) => i.status)).toEqual(['draft']);
+    const again = await release(opp(51));
+    expect(again).toMatchObject({ kind: 'exists', invoiceId: inv[0]?.id });
+    expect(await invoicesFor(`salesforce:Opportunity:${opp(51)}`)).toHaveLength(1);
+    const listed = (await left()).find((s) => s.recordId === opp(51));
+    expect(listed).toMatchObject({ releasedBy: financeAdmin, released: true });
+    expect(listed?.releasedAt).toBeInstanceOf(Date);
+    // The decision and the release are set once.
+    await expect(
+      f.inTenant((trx) =>
+        sql`UPDATE app.salesforce_billing_source SET import_decision = 'eligible'
+             WHERE company_id = ${f.companyId} AND record_id = ${opp(51)}`.execute(trx),
+      ),
+    ).rejects.toThrow(/set once/);
+  });
+
+  it('SS-PLAT-582 (c) an Order’s won date is its ActivatedDate as a day in the report time zone, else EffectiveDate; with no invoice_from every won source is left out', async () => {
+    await f.inTenant((trx) =>
+      setSalesforceBillingSettings(trx, f.companyId, { invoiceTrigger: 'order' }),
+    );
+    await setInvoiceFrom('2026-11-01');
+    const order = (n: number, fields: Record<string, unknown>) =>
+      importRead('Order', ord(n), {
+        AccountId: acc(1),
+        Status: 'Activated',
+        StatusCode: 'Activated',
+        TotalAmount: 1000,
+        ...fields,
+      });
+    // 14:30 UTC on 31 October is 1 November in Sydney (AEDT, UTC+11): from invoice_from.
+    await order(61, { ActivatedDate: '2026-10-31T14:30:00.000+0000', EffectiveDate: '2026-10-01' });
+    // 12:00 UTC on 31 October is 23:00 on 31 October in Sydney: before.
+    await order(62, { ActivatedDate: '2026-10-31T12:00:00.000+0000', EffectiveDate: '2026-11-05' });
+    // Not readable: EffectiveDate.
+    await order(63, { EffectiveDate: '2026-10-20' });
+    const byId = new Map((await left()).map((s) => [s.recordId, s]));
+    expect(byId.has(ord(61))).toBe(false);
+    expect(byId.get(ord(62))).toMatchObject({ wonDateSeen: '2026-10-31' });
+    expect(byId.get(ord(63))).toMatchObject({ wonDateSeen: '2026-10-20' });
+    await setInvoiceFrom(null);
+    await order(64, { ActivatedDate: '2026-12-01T00:00:00.000+0000', EffectiveDate: '2026-12-01' });
+    expect((await left()).find((s) => s.recordId === ord(64))).toMatchObject({
+      reason: 'invoice_from_not_set',
+    });
   });
 });

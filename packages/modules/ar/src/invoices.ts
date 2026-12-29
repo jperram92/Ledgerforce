@@ -102,6 +102,11 @@ export interface DraftInvoiceInput {
   readonly billingFormatId?: string;
   /** A note shown on the document, e.g. the lock-date policy moved the date (design §2). */
   readonly note?: string;
+  /**
+   * `false`: never approve automatically, whatever the auto-approval settings say (T-0519 part 5,
+   * DL-1834 (e): a draft made during the first Salesforce import, or of a left-out deal).
+   */
+  readonly autoApprove?: false;
   readonly lines: readonly DraftLineInput[];
 }
 
@@ -524,7 +529,7 @@ export async function createDraftInvoice(
     { net: priced?.net ?? null, tax: priced?.tax ?? null, gross: priced?.gross ?? null },
     warnings,
   );
-  if (!priced) return draft;
+  if (!priced || input.autoApprove === false) return draft;
   const settings = await trx
     .selectFrom('app.ar_settings')
     .select(['auto_approve', 'auto_approve_threshold'])

@@ -355,3 +355,100 @@ describe('SS-PLAT-581: the first import reads every object in order, in bounded 
     });
   }, 120_000);
 });
+
+describe('SS-PLAT-582: the first import decides invoice_from once, with the invoicing steps wired in [T-0519 part 5]', () => {
+  const opp = (n: number) => sfId('006', n);
+  const oli = (n: number) => sfId('00k', n);
+  const ord = (n: number) => sfId('801', n);
+
+  it('SS-PLAT-582: a won deal before invoice_from is left out and counted in the progress; one from invoice_from is evaluated for invoicing during the import; an Order’s ActivatedDate is read when the org has it', async () => {
+    const s = await setup();
+    s.fake.define('Order', [
+      'AccountId',
+      'Status',
+      'StatusCode',
+      'EffectiveDate',
+      'ActivatedDate',
+      'TotalAmount',
+    ]);
+    await s.f.inTenant((trx) =>
+      sql`INSERT INTO app.salesforce_billing_settings (company_id, invoice_trigger, invoice_from)
+          VALUES (${s.f.companyId}, 'opportunity', '2026-11-01')`.execute(trx),
+    );
+    const won = { StageName: 'Closed Won', IsWon: true, Amount: '100' };
+    // Account 9 is not in the org: a deal that is evaluated for invoicing raises UNKNOWN_ACCOUNT.
+    s.fake.upsert(
+      'Opportunity',
+      opp(1),
+      { Name: 'Old deal', AccountId: acc(9), CloseDate: '2026-10-20', ...won },
+      at(30 * MIN),
+    );
+    s.fake.upsert(
+      'Opportunity',
+      opp(2),
+      { Name: 'New deal', AccountId: acc(9), CloseDate: '2026-11-02', ...won },
+      at(31 * MIN),
+    );
+    for (const n of [1, 2]) {
+      s.fake.upsert(
+        'OpportunityLineItem',
+        oli(n),
+        {
+          OpportunityId: opp(n),
+          Product2Id: prd(1),
+          Quantity: '1',
+          UnitPrice: '100',
+          TotalPrice: '100',
+        },
+        at((40 + n) * MIN),
+      );
+    }
+    s.fake.upsert(
+      'Order',
+      ord(1),
+      {
+        AccountId: acc(1),
+        Status: 'Activated',
+        StatusCode: 'Activated',
+        EffectiveDate: '2026-11-05',
+        ActivatedDate: '2026-10-20T01:00:00.000+0000',
+        TotalAmount: '0',
+      },
+      at(32 * MIN),
+    );
+    const issues: InboundIssue[] = [];
+    const ctx = () => ({
+      ...s.ctx(),
+      reportIssue: async (trx: Transaction<Database>, issue: InboundIssue) => {
+        issues.push(issue);
+        return s.ctx().reportIssue(trx, issue);
+      },
+      billing: { outbox: { publish: async () => undefined } },
+    });
+    for (let i = 0; i < 40; i += 1) {
+      const r = await runImportStep({ ...ctx(), maxPages: 1 });
+      if (r.kind === 'done') break;
+    }
+    expect((await s.progress()).status).toBe('done');
+    expect((await s.progress()).leftOut).toBe(2);
+    const decided = await s.f.inTenant(
+      async (trx) =>
+        (
+          await sql<{ record_id: string; import_decision: string; won_date_seen: string | null }>`
+            SELECT record_id, import_decision, to_char(won_date_seen, 'YYYY-MM-DD') AS won_date_seen
+              FROM app.salesforce_billing_source ORDER BY record_id`.execute(trx)
+        ).rows,
+    );
+    expect(decided).toEqual([
+      { record_id: opp(1), import_decision: 'left_out', won_date_seen: '2026-10-20' },
+      { record_id: opp(2), import_decision: 'eligible', won_date_seen: '2026-11-02' },
+      { record_id: ord(1), import_decision: 'left_out', won_date_seen: '2026-10-20' },
+    ]);
+    // The eligible deal was evaluated (billing wired into the import); the left-out one was not.
+    const messages = issues.map((i) => i.message).filter((m) => m.includes('Opportunity'));
+    expect(
+      messages.some((m) => m.includes(opp(2)) && m.includes('is not a LedgerForce party')),
+    ).toBe(true);
+    expect(messages.some((m) => m.includes(opp(1)))).toBe(false);
+  }, 120_000);
+});

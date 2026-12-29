@@ -17,7 +17,13 @@ export {
 } from './billing-source.ts';
 export { mirrorBillingChange, type MirrorResult } from './mirror.ts';
 export {
+  decideAtFirstImport,
   evaluateBillingSource,
+  listLeftOutSources,
+  releaseLeftOutSource,
+  SalesforceBillingError,
+  sfDateTime,
+  type LeftOutSource,
   getSalesforceBillingSettings,
   INVOICE_DRAFTED_TOPIC,
   INVOICE_POSTED_TOPIC,

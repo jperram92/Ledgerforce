@@ -33,6 +33,8 @@ import {
   billingReadiness,
   DEFAULT_BILLING_SETTINGS,
   invoiceLineFor,
+  isActivated,
+  isWon,
   LINE_ENTITY,
   LINE_SOURCE,
   type BillingEntity,
@@ -59,26 +61,31 @@ export const sourceKeyOf = (entity: BillingEntity, recordId: string) =>
 export type BillingOutcome =
   | { kind: 'drafted' | 'posted'; invoiceId: string; invoice: InvoiceView }
   | { kind: 'exists'; invoiceId: string }
+  /** Won before invoice_from at the first import and not released by a person (DL-1834). */
+  | { kind: 'left_out' }
   | { kind: 'waiting'; readiness: BillingReadiness | { ready: false; reason: 'NO_SOURCE' } }
   | { kind: 'issue'; code: string; message: string };
 
 export async function getSalesforceBillingSettings(
   trx: Trx,
   companyId: string,
-): Promise<BillingSettings & { billingFormatId: string | null }> {
+): Promise<BillingSettings & { billingFormatId: string | null; invoiceFrom: string | null }> {
   const { rows } = await sql<{
     invoice_trigger: BillingSettings['invoiceTrigger'];
     won_stages: string[];
     billing_format_id: string | null;
+    invoice_from: string | null;
   }>`
-    SELECT invoice_trigger, won_stages, billing_format_id::text
+    SELECT invoice_trigger, won_stages, billing_format_id::text,
+           to_char(invoice_from, 'YYYY-MM-DD') AS invoice_from
       FROM app.salesforce_billing_settings WHERE company_id = ${companyId}`.execute(trx);
   const r = rows[0];
-  if (!r) return { ...DEFAULT_BILLING_SETTINGS, billingFormatId: null };
+  if (!r) return { ...DEFAULT_BILLING_SETTINGS, billingFormatId: null, invoiceFrom: null };
   return {
     invoiceTrigger: r.invoice_trigger,
     wonStages: r.won_stages,
     billingFormatId: r.billing_format_id,
+    invoiceFrom: r.invoice_from,
   };
 }
 
@@ -111,6 +118,18 @@ export function sfDate(v: string | null): string | null {
   if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10);
   if (/^-?\d+$/.test(v)) return new Date(Number(v) * 86_400_000).toISOString().slice(0, 10);
   throw new RangeError(`not a date: ${v}`);
+}
+
+/**
+ * A Salesforce date-time value: ISO text (`2026-10-31T14:30:00.000+0000`) or epoch milliseconds
+ * (Avro `timestamp-millis`), as an ISO string; null stays null.
+ */
+export function sfDateTime(v: string | null): string | null {
+  if (v === null) return null;
+  if (/^-?\d+$/.test(v)) return new Date(Number(v)).toISOString();
+  const ms = Date.parse(v.replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+  if (Number.isNaN(ms)) throw new RangeError(`not a date-time: ${v}`);
+  return new Date(ms).toISOString();
 }
 
 /** A Salesforce number value (decimal string from the boundary conversion), or null. */
@@ -151,13 +170,15 @@ export async function evaluateBillingSource(
   const { rows } = await sql<Record<string, unknown>>`
     SELECT id::text, entity_name, record_id, account_record_id, name, stage_name, is_won, status,
            status_code, to_char(source_date, 'YYYY-MM-DD') AS source_date, amount::text, archived,
-           invoice_id::text
+           invoice_id::text, import_decision, released_at
       FROM app.salesforce_billing_source
      WHERE company_id = ${companyId} AND entity_name = ${entity} AND record_id = ${recordId}
        FOR UPDATE`.execute(trx);
   if (!rows[0]) return { kind: 'waiting', readiness: { ready: false, reason: 'NO_SOURCE' } };
   const h = header(rows[0]);
   if (h.invoiceId) return { kind: 'exists', invoiceId: h.invoiceId };
+  const released = rows[0]['released_at'] !== null;
+  if (rows[0]['import_decision'] === 'left_out' && !released) return { kind: 'left_out' };
 
   const settings = await getSalesforceBillingSettings(trx, companyId);
   const lineRows = await sql<Record<string, unknown>>`
@@ -264,6 +285,9 @@ export async function evaluateBillingSource(
         sourceKey: sourceKeyOf(entity, recordId),
         billingFormatId: format.id,
         ...(note ? { note: note.slice(0, 1000) } : {}),
+        // DL-1834 (e): never auto-approved during the first import, nor when a person released a
+        // left-out deal.
+        ...(released || (await firstImportRunning(trx, companyId)) ? { autoApprove: false } : {}),
         lines: active.map((l) => ({ productId: l.productId ?? '', ...invoiceLineFor(l.line) })),
       },
       { outbox: deps.outbox, ...(deps.posting ? { posting: deps.posting } : {}) },
@@ -339,4 +363,186 @@ async function announce(
       },
     },
   });
+}
+
+/** True while the company's first Salesforce import has started and not finished (T-0519). */
+async function firstImportRunning(trx: Trx, companyId: string): Promise<boolean> {
+  const { rows } = await sql<{ status: string }>`
+    SELECT status FROM app.salesforce_import WHERE company_id = ${companyId}`.execute(trx);
+  return rows[0]?.status === 'running';
+}
+
+/**
+ * The first import read this source header (DL-1834, T-0519 part 5): decide once whether it is left
+ * out. Left out: won (Opportunity) or activated (Order) now, and its won date is before
+ * `invoice_from`, unknown, or there is no `invoice_from`. The won date is `CloseDate` for an
+ * Opportunity; for an Order, `ActivatedDate` as a day in the report time zone, else `EffectiveDate`
+ * (RQ-0272 addendum 1). Anything else is eligible: drafted when it is won, as any source. A source
+ * already decided keeps its decision (an old watermark, a second worker).
+ */
+export async function decideAtFirstImport(
+  trx: Trx,
+  companyId: string,
+  entity: BillingEntity,
+  recordId: string,
+): Promise<void> {
+  const { rows } = await sql<Record<string, unknown>>`
+    SELECT id::text, entity_name, record_id, account_record_id, name, stage_name, is_won, status,
+           status_code, to_char(source_date, 'YYYY-MM-DD') AS source_date, amount::text, archived,
+           invoice_id::text, import_decision,
+           to_char((activated_at AT TIME ZONE app.sod_report_timezone())::date, 'YYYY-MM-DD')
+             AS activated_on
+      FROM app.salesforce_billing_source
+     WHERE company_id = ${companyId} AND entity_name = ${entity} AND record_id = ${recordId}
+       FOR UPDATE`.execute(trx);
+  const r = rows[0];
+  if (!r || r['import_decision'] !== null) return;
+  const h = header(r);
+  const settings = await getSalesforceBillingSettings(trx, companyId);
+  const won = entity === 'Opportunity' ? isWon(h, settings.wonStages) : isActivated(h);
+  const wonDate =
+    entity === 'Order' ? ((r['activated_on'] as string | null) ?? h.sourceDate) : h.sourceDate;
+  const reason = !won
+    ? null
+    : settings.invoiceFrom === null
+      ? 'invoice_from_not_set'
+      : wonDate === null || wonDate < settings.invoiceFrom
+        ? 'won_before_invoice_from'
+        : null;
+  await sql`
+    UPDATE app.salesforce_billing_source
+       SET import_decision = ${reason ? 'left_out' : 'eligible'},
+           import_decided_at = clock_timestamp(), left_out_reason = ${reason},
+           won_date_seen = ${won ? wonDate : null}::date, updated_at = clock_timestamp()
+     WHERE id = ${h.id}::uuid`.execute(trx);
+}
+
+export type SalesforceBillingErrorCode =
+  'INVALID_REASON' | 'NOT_LEFT_OUT' | 'NO_SOURCE' | 'CANNOT_DRAFT';
+
+export class SalesforceBillingError extends Error {
+  readonly code: SalesforceBillingErrorCode;
+  constructor(code: SalesforceBillingErrorCode, message: string) {
+    super(message);
+    this.name = 'SalesforceBillingError';
+    this.code = code;
+  }
+}
+
+/**
+ * A person drafts a left-out source on purpose (DL-1834 (d)): records who, when and why, then
+ * drafts it; never auto-approved. Once: a released source with an invoice returns `exists`
+ * (`source_key` uniqueness backs it). A source that cannot be drafted now (an unknown product, a
+ * locked period, …) throws, and nothing is recorded. The caller checks `ar.invoice.create`.
+ */
+export async function releaseLeftOutSource(
+  trx: Trx,
+  input: {
+    companyId: string;
+    entity: BillingEntity;
+    recordId: string;
+    releasedBy: string;
+    reason: string;
+  },
+  deps: BillingDeps,
+): Promise<BillingOutcome> {
+  const reason = input.reason.trim();
+  if (reason.length < 10 || reason.length > 500) {
+    throw new SalesforceBillingError('INVALID_REASON', 'give a reason of 10 to 500 characters');
+  }
+  const { rows } = await sql<{
+    id: string;
+    import_decision: string | null;
+    released_at: Date | null;
+  }>`
+    SELECT id::text, import_decision, released_at FROM app.salesforce_billing_source
+     WHERE company_id = ${input.companyId} AND entity_name = ${input.entity}
+       AND record_id = ${input.recordId}
+       FOR UPDATE`.execute(trx);
+  const r = rows[0];
+  if (!r)
+    throw new SalesforceBillingError('NO_SOURCE', `${input.entity} ${input.recordId} is not known`);
+  if (r.import_decision !== 'left_out') {
+    throw new SalesforceBillingError(
+      'NOT_LEFT_OUT',
+      `${input.entity} ${input.recordId} was not left out at the first import`,
+    );
+  }
+  if (r.released_at === null) {
+    await sql`
+      UPDATE app.salesforce_billing_source
+         SET released_by = ${input.releasedBy}::uuid, released_at = clock_timestamp(),
+             release_reason = ${reason}, updated_at = clock_timestamp()
+       WHERE id = ${r.id}::uuid`.execute(trx);
+  }
+  const outcome = await evaluateBillingSource(
+    trx,
+    input.companyId,
+    input.entity,
+    input.recordId,
+    deps,
+  );
+  if (outcome.kind === 'issue' || outcome.kind === 'waiting' || outcome.kind === 'left_out') {
+    throw new SalesforceBillingError(
+      'CANNOT_DRAFT',
+      outcome.kind === 'issue'
+        ? outcome.message
+        : `${input.entity} ${input.recordId} is not ready to invoice yet`,
+    );
+  }
+  return outcome;
+}
+
+export interface LeftOutSource {
+  entityName: BillingEntity;
+  recordId: string;
+  name: string | null;
+  wonDateSeen: string | null;
+  amount: string | null;
+  accountName: string | null;
+  reason: 'won_before_invoice_from' | 'invoice_from_not_set';
+  decidedAt: Date;
+  released: boolean;
+  releasedBy: string | null;
+  releasedAt: Date | null;
+  invoiceId: string | null;
+}
+
+/** The sources left out at the first import (DL-1834), oldest decision first, for the screen and the API. */
+export async function listLeftOutSources(trx: Trx, companyId: string): Promise<LeftOutSource[]> {
+  const { rows } = await sql<{
+    entity_name: BillingEntity;
+    record_id: string;
+    name: string | null;
+    won_date_seen: string | null;
+    amount: string | null;
+    account_name: string | null;
+    left_out_reason: LeftOutSource['reason'];
+    import_decided_at: Date;
+    released_by: string | null;
+    released_at: Date | null;
+    invoice_id: string | null;
+  }>`
+    SELECT s.entity_name, s.record_id, s.name, to_char(s.won_date_seen, 'YYYY-MM-DD') AS won_date_seen,
+           s.amount::text, p.legal_name AS account_name, s.left_out_reason, s.import_decided_at,
+           s.released_by::text, s.released_at, s.invoice_id::text
+      FROM app.salesforce_billing_source s
+      LEFT JOIN app.party p ON p.tenant_id = s.tenant_id AND p.company_id = s.company_id
+                           AND p.salesforce_account_id = s.account_record_id
+     WHERE s.company_id = ${companyId} AND s.import_decision = 'left_out'
+     ORDER BY s.import_decided_at, s.entity_name, s.record_id`.execute(trx);
+  return rows.map((r) => ({
+    entityName: r.entity_name,
+    recordId: r.record_id,
+    name: r.name,
+    wonDateSeen: r.won_date_seen,
+    amount: r.amount,
+    accountName: r.account_name,
+    reason: r.left_out_reason,
+    decidedAt: r.import_decided_at,
+    released: r.released_at !== null,
+    releasedBy: r.released_by,
+    releasedAt: r.released_at,
+    invoiceId: r.invoice_id,
+  }));
 }

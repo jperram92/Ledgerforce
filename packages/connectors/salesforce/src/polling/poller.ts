@@ -15,6 +15,7 @@
  * `reconcileInbound` replays every mapped object whatever its mode (source `reconcile`) — the
  * inbound half of the nightly reconciliation (SS-PLAT-26; re-push of stale write-backs is T-0070).
  */
+import type { BillingDeps } from '../billing/source.ts';
 import { withTenant, type Database } from '@ledgerforce/db';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { applyInboundChange, lockInbound } from '../inbound/apply.ts';
@@ -114,6 +115,11 @@ export interface PollContext {
   session: QuerySession;
   reportIssue: InboundIssueSink;
   now?: () => Date;
+  /**
+   * Invoice drafting for Opportunities and Orders read by polls and the first import (T-0519 part
+   * 5). Without it the billing sources are mirrored only.
+   */
+  billing?: BillingDeps;
 }
 
 export interface PollOptions extends PollContext {
@@ -249,7 +255,11 @@ export async function pollObject(o: PollOptions): Promise<PollReport> {
         });
         const r = await applyInboundChange(
           trx,
-          { companyId: o.companyId, reportIssue: o.reportIssue },
+          {
+            companyId: o.companyId,
+            reportIssue: o.reportIssue,
+            ...(o.billing ? { billing: o.billing } : {}),
+          },
           c,
         );
         if (r.outcome === 'applied') report.applied += 1;

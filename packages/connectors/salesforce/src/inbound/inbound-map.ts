@@ -102,6 +102,8 @@ export const INBOUND_FIELD_MAP: readonly InboundObjectMap[] = Object.freeze([
       { to: 'status', from: ['Status'] },
       { to: 'status_code', from: ['StatusCode'] },
       { to: 'date', from: ['EffectiveDate'] },
+      // T-0519 part 5 (RQ-0272 addendum 1): the won date of an Order for invoice_from.
+      { to: 'activated_at', from: ['ActivatedDate'] },
       { to: 'amount', from: ['TotalAmount'] },
       { to: 'currency', from: ['CurrencyIsoCode'] },
     ],
