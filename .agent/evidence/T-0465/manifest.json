@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "taskId": "T-0465",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-568",
+      "file": ".agent/evidence/T-0465/20261229-044434-SS-PLAT-568-bas-lodged-period-changes-1440.png",
+      "test": "web/bas-lodged-period-changes-real-api.spec.ts \u203a SS-PLAT-568 a lodged period lists its change since it was recorded, and a later BAS warns @ 1440 and 390 [T-0465]",
+      "commit": "a4b9e1bf4e2a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T04:44:34.111Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-568",
+      "file": ".agent/evidence/T-0465/20261229-044437-SS-PLAT-568-bas-lodged-period-changed-warning-1440.png",
+      "test": "web/bas-lodged-period-changes-real-api.spec.ts \u203a SS-PLAT-568 a lodged period lists its change since it was recorded, and a later BAS warns @ 1440 and 390 [T-0465]",
+      "commit": "a4b9e1bf4e2a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T04:44:37.406Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-568",
+      "file": ".agent/evidence/T-0465/20261229-044442-SS-PLAT-568-bas-lodged-period-changes-390.png",
+      "test": "web/bas-lodged-period-changes-real-api.spec.ts \u203a SS-PLAT-568 a lodged period lists its change since it was recorded, and a later BAS warns @ 1440 and 390 [T-0465]",
+      "commit": "a4b9e1bf4e2a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T04:44:42.404Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-568",
+      "file": ".agent/evidence/T-0465/20261229-044446-SS-PLAT-568-bas-lodged-period-changed-warning-390.png",
+      "test": "web/bas-lodged-period-changes-real-api.spec.ts \u203a SS-PLAT-568 a lodged period lists its change since it was recorded, and a later BAS warns @ 1440 and 390 [T-0465]",
+      "commit": "a4b9e1bf4e2a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T04:44:46.210Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-569",
+      "file": ".agent/evidence/T-0465/20261229-044452-SS-PLAT-569-bas-lodged-change-answered-1440.png",
+      "test": "web/bas-lodged-period-changes-real-api.spec.ts \u203a SS-PLAT-569 the change is answered as included in a later BAS, which lists it and explains it @ 1440 and 390 [T-0465]",
+      "commit": "a4b9e1bf4e2a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T04:44:52.120Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-569",
+      "file": ".agent/evidence/T-0465/20261229-044455-SS-PLAT-569-bas-included-changes-1440.png",
+      "test": "web/bas-lodged-period-changes-real-api.spec.ts \u203a SS-PLAT-569 the change is answered as included in a later BAS, which lists it and explains it @ 1440 and 390 [T-0465]",
+      "commit": "a4b9e1bf4e2a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T04:44:55.637Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-569",
+      "file": ".agent/evidence/T-0465/20261229-044459-SS-PLAT-569-bas-lodged-change-answered-390.png",
+      "test": "web/bas-lodged-period-changes-real-api.spec.ts \u203a SS-PLAT-569 the change is answered as included in a later BAS, which lists it and explains it @ 1440 and 390 [T-0465]",
+      "commit": "a4b9e1bf4e2a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T04:44:59.573Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-569",
+      "file": ".agent/evidence/T-0465/20261229-044503-SS-PLAT-569-bas-included-changes-390.png",
+      "test": "web/bas-lodged-period-changes-real-api.spec.ts \u203a SS-PLAT-569 the change is answered as included in a later BAS, which lists it and explains it @ 1440 and 390 [T-0465]",
+      "commit": "a4b9e1bf4e2a-dirty",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T04:45:03.264Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-568",
+      "file": ".agent/evidence/T-0465/20261229-044723-tests-db.json",
+      "test": "6 test(s): packages/modules/ar/src/bas-lodged-changes.db.test.ts \u203a SS-PLAT-568: a lodged period shows what was lodged and lists the changes since [T-0465] \u203a August (accruals): the record keeps 0.00; the 75.00 decrease posted later is listed; GST over-paid | packages/modules/ar/src/bas-lodged-changes.db.test.ts \u203a SS-PLAT-568: a lodged period shows what was lodged and lists the changes since [T-0465] \u203a October (cash): the reversed refund allocation of 27 Oct is listed; GST under-paid 20.00, as visible | packages/modules/ar/src/bas-lodged-changes.db.test.ts \u203a SS-PLAT-568: a lodged period shows what was lodged and lists the changes since [T-0465] \u203a two sessions: an entry and an allocation reversal that began before the recording and committed after it are listed | packages/modules/ar/src/bas-lodged-changes.db.test.ts \u203a SS-PLAT-568: a lodged period shows what was lodged and lists the changes since [T-0465] \u203a a change and its own reversal are listed together and need no answer; a change without effect is not listed | packages/modules/ar/src/bas-lodged-changes.db.test.ts \u203a SS-PLAT-568: a lodged period shows what was lodged and lists the changes since [T-0465] \u203a a decrease over $75 posted later is carried by the adjustment-note rules and not listed again | packages/modules/ar/src/bas-lodged-changes.db.test.ts \u203a SS-PLAT-568: a lodged period shows what was lodged and lists the changes since [T-0465] \u203a a lodgement recorded before LedgerForce stored what it included falls back to the time, listing too much, and says so",
+      "commit": "a4b9e1bf4e2a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-29T04:47:23.813Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-569",
+      "file": ".agent/evidence/T-0465/20261229-044723-tests-db.json",
+      "test": "4 test(s): packages/modules/ar/src/bas-lodged-changes.db.test.ts \u203a SS-PLAT-569: each change is answered once: included in a later BAS, or the BAS revised [T-0465] \u203a included in September: added there, listed, explained, stored once; changeable until September is recorded | packages/modules/ar/src/bas-lodged-changes.db.test.ts \u203a SS-PLAT-569: each change is answered once: included in a later BAS, or the BAS revised [T-0465] \u203a September entered as lodged without the change: still not dealt with; warns and can be answered again | packages/modules/ar/src/bas-lodged-changes.db.test.ts \u203a SS-PLAT-569: each change is answered once: included in a later BAS, or the BAS revised [T-0465] \u203a revised: only with a revision recorded after the change; one step offered when it equals today, never by itself | packages/modules/ar/src/bas-lodged-changes.db.test.ts \u203a SS-PLAT-569: each change is answered once: included in a later BAS, or the BAS revised [T-0465] \u203a cash: an included change is explained in the later period and the difference in the earlier one",
+      "commit": "a4b9e1bf4e2a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-29T04:47:23.813Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-570",
+      "file": ".agent/evidence/T-0465/20261229-044723-tests-db.json",
+      "test": "2 test(s): packages/modules/ar/src/bas-lodged-changes.db.test.ts \u203a SS-PLAT-570: the included changes keep one count and survive a statement [T-0465, T-0464 re-review 3 conditions] \u203a (a) and (b): September entered with 1B 75 counts the included change in its 1A less 1B check, and a statement that does not send the change keeps it | packages/modules/ar/src/bas-lodged-changes.db.test.ts \u203a SS-PLAT-570: the included changes keep one count and survive a statement [T-0465, T-0464 re-review 3 conditions] \u203a the one count rule: a change included by two lodged records is dealt with twice and warns; a key that is not a change is refused",
+      "commit": "a4b9e1bf4e2a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-29T04:47:23.813Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-568",
+      "file": ".agent/evidence/T-0465/20261229-044754-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas-lodged-changes.db.test.ts \u203a SS-PLAT-568, SS-PLAT-569 over HTTP: a lodged BAS period that changed after it was recorded [T-0465] \u203a the lodged period lists the change, the later BAS warns, and the reconciliation shows it | apps/api/src/tax/bas-lodged-changes.db.test.ts \u203a SS-PLAT-568, SS-PLAT-569 over HTTP: a lodged BAS period that changed after it was recorded [T-0465] \u203a answers: refusals, 201, replay 200, audited; the later BAS then includes the change | apps/api/src/tax/bas-lodged-changes.db.test.ts \u203a SS-PLAT-568, SS-PLAT-569 over HTTP: a lodged BAS period that changed after it was recorded [T-0465] \u203a a statement takes included_changes; malformed 400, not a change 422; the answer is final once included 409",
+      "commit": "a4b9e1bf4e2a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-29T04:47:54.174Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-569",
+      "file": ".agent/evidence/T-0465/20261229-044754-tests-api-db.json",
+      "test": "3 test(s): apps/api/src/tax/bas-lodged-changes.db.test.ts \u203a SS-PLAT-568, SS-PLAT-569 over HTTP: a lodged BAS period that changed after it was recorded [T-0465] \u203a the lodged period lists the change, the later BAS warns, and the reconciliation shows it | apps/api/src/tax/bas-lodged-changes.db.test.ts \u203a SS-PLAT-568, SS-PLAT-569 over HTTP: a lodged BAS period that changed after it was recorded [T-0465] \u203a answers: refusals, 201, replay 200, audited; the later BAS then includes the change | apps/api/src/tax/bas-lodged-changes.db.test.ts \u203a SS-PLAT-568, SS-PLAT-569 over HTTP: a lodged BAS period that changed after it was recorded [T-0465] \u203a a statement takes included_changes; malformed 400, not a change 422; the answer is final once included 409",
+      "commit": "a4b9e1bf4e2a-dirty",
+      "provider": "claude",
+      "timestamp": "2026-12-29T04:47:54.174Z",
+      "result": "passed"
+    }
+  ]
+}

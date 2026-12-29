@@ -124,7 +124,7 @@ afterAll(async () => {
   await (f as LedgerFixture | undefined)?.close();
 });
 
-describe('SS-PLAT-568/569 over HTTP: a lodged BAS period that changed after it was recorded [T-0465]', () => {
+describe('SS-PLAT-568, SS-PLAT-569 over HTTP: a lodged BAS period that changed after it was recorded [T-0465]', () => {
   let aug = '';
   let key = '';
 

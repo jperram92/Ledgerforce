@@ -951,3 +951,23 @@ Accounting re-review 4: `.agent/evidence/T-0464/accounting-review-4.md`. DL-1840
   single claim made before any note was held). The statement form offers that claim for payback.
 - Tests: `bas-claim-count-review5.db.test.ts` (5), the next-step property (lodged BASs' texts,
   the waiting list's carry, the note that never comes), Playwright on the real API (DL-1847).
+
+## Amendment A12 (2026-12-29, T-0465): changes to a lodged period after its record
+
+- **What a record included.** A lodged BAS's record stores its inputs with their counts
+  (migration 0126); a change of its period is an input today's preparation has that the record did
+  not include. Older records fall back to the time of posting and say the list may show too much.
+  A change with no label effect is not a change; a change and its own reversal need no answer.
+- **Shown, never applied.** The lodged page shows what was lodged and each change with the GST it
+  makes under- or over-paid; later BASs not yet lodged warn LODGED_PERIOD_CHANGED until every
+  change is answered (DL-1798).
+- **Answers (DL-1799).** Included in a named later BAS not yet recorded, where the ATO allows
+  (changeable until that BAS is recorded, then final; "left it out" when its record leaves it
+  out), or the BAS revised (a revision recorded after the change; one step offered when the
+  revision equals today's figures). The later BAS adds the change's label moves, lists it and
+  explains it in the GST reconciliation; its record stores it. LedgerForce sends nothing to the ATO.
+- **One count (DL-1800).** As R30 (DL-1836): once by an effective record or a revision; twice warns.
+  The 1A less 1B check counts each included change's effect from the ledger; statements keep the
+  included changes they do not send; the record made at lodgement stores them with its inputs.
+- Tests: `bas-lodged-changes.db.test.ts` (module and API), the T-0488 timing test, the cross-tenant
+  suite, Playwright on the real API (`bas-lodged-period-changes-real-api.spec.ts`).
