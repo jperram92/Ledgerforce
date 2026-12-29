@@ -29,6 +29,8 @@ import { TaxSettingsController } from './settings/tax-settings.controller.ts';
 import { BillingSettingsController } from './settings/billing-settings.controller.ts';
 import { PostingProfilesController } from './setup/posting-profiles.controller.ts';
 import { RemittanceAccountController } from './setup/remittance-account.controller.ts';
+import { SalesforceConnectionController } from './setup/salesforce-connection.controller.ts';
+import { fetchHttpPost, type HttpPost } from '@ledgerforce/connector-salesforce';
 import { BankAccountsSettingsController } from './setup/bank-accounts-settings.controller.ts';
 import { ArCreditNotesController } from './ar/credit-notes.controller.ts';
 import { ArInvoicesController } from './ar/invoices.controller.ts';
@@ -92,6 +94,7 @@ import {
   BILLS_MAILBOX,
   DOCUMENT_OUTBOX,
   MAILBOX_OAUTH,
+  SALESFORCE_TOKEN_HTTP,
   MAILGUN_INBOUND,
   SENDGRID_INBOUND,
   POSTMARK_INBOUND,
@@ -181,6 +184,11 @@ export interface ApiOptions {
    * LF_MAILBOX_ALLOW_PRIVATE_HOSTS; `lookup` / `transport` are test hooks behind the guard.
    */
   billsMailbox?: BillsMailboxOptions;
+  /**
+   * Salesforce token endpoint client (T-0518, ADR-0151 decision 9); default global fetch. Tests
+   * inject the local fake token endpoint.
+   */
+  salesforceTokenHttp?: HttpPost;
   /** Security headers, trusted proxy hops and rate limits (ADR-0054, T-0142). */
   security?: SecurityOptions;
   /** Explicit resolver (tests); otherwise sessions, otherwise refuse-all. */
@@ -247,6 +255,7 @@ export const API_CONTROLLERS: readonly Type[] = [
   TaxSettingsController,
   BillingSettingsController,
   RemittanceAccountController,
+  SalesforceConnectionController,
   BankAccountsSettingsController,
   AuthController,
   LoginController,
@@ -274,6 +283,7 @@ class AppModule {
     sesInbound: SesInboundConfig | null,
     mailboxOAuth: MailboxOAuthOptions | null,
     billsMailbox: BillsMailboxOptions | null,
+    salesforceTokenHttp: HttpPost,
   ): DynamicModule {
     return {
       module: AppModule,
@@ -323,6 +333,7 @@ class AppModule {
         TaxSettingsController,
         BillingSettingsController,
         RemittanceAccountController,
+        SalesforceConnectionController,
         BankAccountsSettingsController,
         ...(sessions ? [AuthController] : []),
         ...(oidc ? [LoginController] : []),
@@ -347,6 +358,7 @@ class AppModule {
         { provide: SES_INBOUND, useValue: sesInbound },
         { provide: MAILBOX_OAUTH, useValue: mailboxOAuth },
         { provide: BILLS_MAILBOX, useValue: billsMailbox },
+        { provide: SALESFORCE_TOKEN_HTTP, useValue: salesforceTokenHttp },
         TenantTx,
         AuditTrail,
         Authz,
@@ -432,6 +444,7 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
       opts.sesInbound ?? null,
       opts.mailboxOAuth ?? null,
       opts.billsMailbox ?? null,
+      opts.salesforceTokenHttp ?? fetchHttpPost,
     ),
     {
       logger: ['error', 'warn'],

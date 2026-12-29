@@ -29,6 +29,7 @@ export {
 } from './issues.ts';
 export {
   applyInboundChange,
+  lockInbound,
   inboundCdcHandlers,
   listInboundChanges,
   logDuplicate,

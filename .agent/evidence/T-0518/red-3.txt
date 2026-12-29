@@ -1,0 +1,11 @@
+     × prepare needs a fresh step-up, settings.setup.manage and an Idempotency-Key; without a key service 503 40ms
+     × prepare answers the certificate only; a replay answers the same key pair; the certificate downloads as an attachment 12ms
+     × check and connect: 201 with org and sandbox; a replay is 200 with the same connection; GET shows no secret and masks the consumer key; the event carries no secret 9ms
+     × a refused exchange is 422 with the code and plain words; nothing is saved 8ms
+     × test connection records the check; another tenant sees 404 9ms
+     × after data has moved, another org is 409 ORG_CHANGE_REFUSED in plain words 6ms
+     × disconnect needs a step-up; it disables the connection, publishes the event and is audited 25ms
+     × GET offers the day of the first connection as the default 3ms
+     × PUT requires a real date, not before the first tax settings, at most a year ahead; a change is audited before and after 20ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  9 failed (9)
