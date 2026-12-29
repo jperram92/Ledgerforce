@@ -616,7 +616,8 @@
       "Customer - Direct": "DOMESTIC_CUSTOMER",
       "Customer - Channel": "DOMESTIC_CUSTOMER",
       "Overseas Customer": "OVERSEAS_CUSTOMER",
-      "Supplier": "DOMESTIC_SUPPLIER"
+      "Supplier": "DOMESTIC_SUPPLIER",
+      "Vendor": "DOMESTIC_SUPPLIER"
     }
   }
 }

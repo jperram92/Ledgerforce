@@ -752,9 +752,11 @@ describe('SS-PLAT-582: deals won before invoice_from at the first import are lef
     await setInvoiceFrom('2026-11-01');
     await deliver(update('Opportunity', opp(51), { Amount: 1250 }));
     // A second read by an import (a restore with an old watermark, a second worker) keeps the
-    // decision taken at the first read.
-    await importRead('Opportunity', opp(51), {
-      Name: 'Deal 51',
+    // decision taken at the first read, and the read applies cleanly (no Sync issue).
+    const reread = await importRead('Opportunity', opp(51), {
+      // Newer than the CDC changes above, so the read is applied, not dropped as stale.
+      SystemModstamp: '2027-01-01T00:00:00.000Z',
+      Name: 'Deal 51 (renamed)',
       AccountId: acc(1),
       Amount: 1250,
       StageName: 'Closed Won',
@@ -762,6 +764,7 @@ describe('SS-PLAT-582: deals won before invoice_from at the first import are lef
       IsClosed: true,
       CloseDate: '2026-11-10',
     });
+    expect(reread.outcome).toBe('applied');
     expect((await left()).find((x) => x.recordId === opp(51))?.wonDateSeen).toBe('2026-11-10');
     expect(await invoicesFor(`salesforce:Opportunity:${opp(51)}`)).toEqual([]);
     const release = (

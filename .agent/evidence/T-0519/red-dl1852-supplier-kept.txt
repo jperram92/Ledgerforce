@@ -1,0 +1,51 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:42327
+ ❯ |db| packages/connectors/salesforce/src/inbound/sf-inbound.idempotency.db.test.ts (10 tests | 2 failed) 1046ms
+     × a customer who is also a supplier: Account changes keep the supplier role and profile; deleting the Account ends the customer role only, and undeleting restores it 28ms
+     × a supplier from Salesforce stays a supplier when its Account is deleted; a customer-only Account is archived as before; Type "Vendor" arrives as a supplier 12ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/inbound/sf-inbound.idempotency.db.test.ts > Salesforce keeps a supplier added in LedgerForce (DL-1852) [T-0519] > a customer who is also a supplier: Account changes keep the supplier role and profile; deleting the Account ends the customer role only, and undeleting restores it
+AssertionError: expected { …(6) } to match object { status: 'active', …(1) }
+(4 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "status": "active",
++   "status": "archived",
+    "supplier_profile_id": "01a2c14e-66f8-7f0b-a437-eda6193a92b8",
+  }
+
+ ❯ packages/connectors/salesforce/src/inbound/sf-inbound.idempotency.db.test.ts:529:44
+    527|
+    528|     await deliver(TOPIC, deleted(id));
+    529|     expect(must((await partyBySf(id))[0])).toMatchObject({
+       |                                            ^
+    530|       status: 'active',
+    531|       supplier_profile_id: supplierProfile,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |db| packages/connectors/salesforce/src/inbound/sf-inbound.idempotency.db.test.ts > Salesforce keeps a supplier added in LedgerForce (DL-1852) [T-0519] > a supplier from Salesforce stays a supplier when its Account is deleted; a customer-only Account is archived as before; Type "Vendor" arrives as a supplier
+AssertionError: expected null not to be null
+ ❯ packages/connectors/salesforce/src/inbound/sf-inbound.idempotency.db.test.ts:562:39
+    560|     );
+    561|     const v = must((await partyBySf(vendor))[0]);
+    562|     expect(v.supplier_profile_id).not.toBeNull();
+       |                                       ^
+    563|     expect(await rolesOf(v.id)).toEqual([{ role: 'supplier', active: t…
+    564|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 8 passed (10)
+   Start at  10:17:46
+   Duration  3.92s (transform 1.44s, setup 0ms, import 1.92s, tests 1.05s, environment 0ms)
+

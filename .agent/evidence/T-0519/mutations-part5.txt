@@ -1,0 +1,14 @@
+M1 no left_out check in evaluate: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 10 passed (12)
+M2 import-running drafts may auto-approve: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 11 passed (12)
+M3 released drafts may auto-approve: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 11 passed (12)
+M4 won day in UTC, not the report time zone: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 11 passed (12)
+M5 boundary: won on invoice_from left out: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 11 passed (12)
+M6 decision re-taken on a second read:       Tests  12 passed (12)
+Supplier rule (DL-1852): the RED run red-dl1852-supplier-kept.txt is the mutation of the delete branch (old code), 2/2 caught.
+M6 again, after the test checks that a newer second import read applies: caught. The second read becomes a Sync issue (the set-once trigger refuses it): 'expected issue to be applied', 1 failed | 11 passed.
+Result: 6/6 caught. M6 survived at first because the test did not check the re-read's outcome, and that re-read was older than the CDC changes so it was dropped as stale. The test now uses a newer SystemModstamp and asserts 'applied'.

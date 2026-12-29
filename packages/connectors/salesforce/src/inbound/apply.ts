@@ -322,6 +322,32 @@ async function mapParty(
     .executeTakeFirst();
   if (c.changeType === 'DELETE') {
     if (!existing) return { outcome: 'ignored', targetType: 'party', targetId: null, applied: [] };
+    // DL-1852 (T-0538): Salesforce never removes the supplier role. A party that is also a
+    // supplier stays active; only the role Salesforce gave it, customer, ends.
+    const supplier = await trx
+      .selectFrom('app.party_role')
+      .select('role')
+      .where('party_id', '=', existing.id)
+      .where('role', '=', 'supplier')
+      .where('active', '=', true)
+      .executeTakeFirst();
+    if (supplier) {
+      const ended = await trx
+        .updateTable('app.party_role')
+        .set({ active: false })
+        .where('party_id', '=', existing.id)
+        .where('role', '=', 'customer')
+        .where('active', '=', true)
+        .executeTakeFirst();
+      return ended.numUpdatedRows > 0n
+        ? {
+            outcome: 'applied',
+            targetType: 'party',
+            targetId: existing.id,
+            applied: ['role.customer'],
+          }
+        : { outcome: 'ignored', targetType: 'party', targetId: existing.id, applied: [] };
+    }
     await trx
       .updateTable('app.party')
       .set({ status: 'archived' })
@@ -384,7 +410,7 @@ async function mapParty(
       applied.push(...Object.keys(set));
     }
     applied.push(...(await upsertBilling(trx, companyId, partyId, billing)));
-    if (profile) {
+    if (profile || c.changeType === 'UNDELETE') {
       await trx
         .insertInto('app.party_role')
         .values({ company_id: companyId, party_id: partyId, role })

@@ -451,3 +451,121 @@ describe('Inbound mapping with field ownership (design §5.5, ADR-0006)', () => 
     expect(mine.rows.length).toBeGreaterThan(0);
   });
 });
+
+/**
+ * DL-1852 (T-0538): suppliers are added in LedgerForce, and an existing customer gets the supplier
+ * role there. Salesforce changes never remove the supplier role or its posting profile (T-0519).
+ */
+describe('Salesforce keeps a supplier added in LedgerForce (DL-1852) [T-0519]', () => {
+  const rolesOf = (partyId: string) =>
+    q(
+      async (trx) =>
+        await trx
+          .selectFrom('app.party_role')
+          .select(['role', 'active'])
+          .where('party_id', '=', partyId)
+          .orderBy('role')
+          .execute(),
+    );
+  /** What T-0538's "give this customer the supplier role" leaves on the party. */
+  const giveSupplierRole = (partyId: string) =>
+    q(async (trx) => {
+      const profile = await trx
+        .selectFrom('app.party_posting_profile')
+        .select('id')
+        .where('company_id', '=', f.companyId)
+        .where('code', '=', 'DOMESTIC_SUPPLIER')
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto('app.party_role')
+        .values({ company_id: f.companyId, party_id: partyId, role: 'supplier' })
+        .execute();
+      await trx
+        .updateTable('app.party')
+        .set({ supplier_profile_id: profile.id })
+        .where('id', '=', partyId)
+        .execute();
+      return profile.id;
+    });
+  const deleted = (id: string) =>
+    change({ entityName: 'Account', recordIds: [id], changeType: 'DELETE' }, {});
+  const undeleted = (id: string, name: string) =>
+    change({ entityName: 'Account', recordIds: [id], changeType: 'UNDELETE' }, { Name: name });
+
+  it('a customer who is also a supplier: Account changes keep the supplier role and profile; deleting the Account ends the customer role only, and undeleting restores it', async () => {
+    const id = acc(81);
+    await deliver(
+      TOPIC,
+      change(
+        { entityName: 'Account', recordIds: [id] },
+        { Name: 'Both Ways Pty Ltd', Type: 'Customer - Direct' },
+      ),
+    );
+    const party = must((await partyBySf(id))[0]);
+    const supplierProfile = await giveSupplierRole(party.id);
+    await deliver(
+      TOPIC,
+      change(
+        {
+          entityName: 'Account',
+          recordIds: [id],
+          changeType: 'UPDATE',
+          changedFields: ['Name', 'Type'],
+        },
+        { Name: 'Both Ways Holdings Pty Ltd', Type: 'Customer - Channel' },
+      ),
+    );
+    expect(must((await partyBySf(id))[0])).toMatchObject({
+      legal_name: 'Both Ways Holdings Pty Ltd',
+      supplier_profile_id: supplierProfile,
+      status: 'active',
+    });
+    expect(await rolesOf(party.id)).toEqual([
+      { role: 'customer', active: true },
+      { role: 'supplier', active: true },
+    ]);
+
+    await deliver(TOPIC, deleted(id));
+    expect(must((await partyBySf(id))[0])).toMatchObject({
+      status: 'active',
+      supplier_profile_id: supplierProfile,
+    });
+    expect(await rolesOf(party.id)).toEqual([
+      { role: 'customer', active: false },
+      { role: 'supplier', active: true },
+    ]);
+
+    await deliver(TOPIC, undeleted(id, 'Both Ways Holdings Pty Ltd'));
+    expect(await rolesOf(party.id)).toEqual([
+      { role: 'customer', active: true },
+      { role: 'supplier', active: true },
+    ]);
+  });
+
+  it('a supplier from Salesforce stays a supplier when its Account is deleted; a customer-only Account is archived as before; Type "Vendor" arrives as a supplier', async () => {
+    const supplier = acc(82);
+    const customer = acc(83);
+    const vendor = acc(84);
+    await deliver(
+      TOPIC,
+      change(
+        { entityName: 'Account', recordIds: [supplier] },
+        { Name: 'Inkwell Pty Ltd', Type: 'Supplier' },
+      ),
+      change({ entityName: 'Account', recordIds: [customer] }, { Name: 'Only Buys Pty Ltd' }),
+      change(
+        { entityName: 'Account', recordIds: [vendor] },
+        { Name: 'Vend Co Pty Ltd', Type: 'Vendor' },
+      ),
+    );
+    const v = must((await partyBySf(vendor))[0]);
+    expect(v.supplier_profile_id).not.toBeNull();
+    expect(await rolesOf(v.id)).toEqual([{ role: 'supplier', active: true }]);
+
+    await deliver(TOPIC, deleted(supplier), deleted(customer));
+    const s = must((await partyBySf(supplier))[0]);
+    expect(s.status).toBe('active');
+    expect(await rolesOf(s.id)).toEqual([{ role: 'supplier', active: true }]);
+    expect(must((await partyBySf(customer))[0]).status).toBe('archived');
+  });
+});
