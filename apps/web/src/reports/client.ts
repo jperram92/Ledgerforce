@@ -197,6 +197,20 @@ export interface BasOldestUnrecordedPeriod {
 
 /** GET /tax/bas/single-supply (apps/api BasController, T-0420). */
 export interface BasPreparation {
+  /** T-0528 (SS-PLAT-584): the books start inside this period; null otherwise. */
+  books_start?: {
+    kind: 'opening_balance' | 'first_entry';
+    starts_on: string;
+    missing_from: string;
+    missing_to: string;
+  } | null;
+  /** T-0528 AC-3: the warning kept with the recorded BAS; null when none was kept. */
+  books_start_recorded?: {
+    kind: 'opening_balance' | 'first_entry';
+    starts_on: string;
+    missing_from: string;
+    missing_to: string;
+  } | null;
   company_id: string;
   from: string;
   to: string;

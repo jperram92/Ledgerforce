@@ -21,6 +21,7 @@ import { DomainError } from '@ledgerforce/shared';
 import {
   BAS_LABELS,
   recordBasLodgement,
+  recordBooksStartAtLodgement,
   type BasLodgement,
   type RecordBasLodgement,
 } from '@ledgerforce/tax';
@@ -164,6 +165,8 @@ export async function recordLodgedBas(trx: Trx, c: RecordBasLodgement): Promise<
   }
   await lock(trx, companyId);
   const prep = await prepareSingleSupplyBas(trx, q);
+  // T-0528 AC-3 (SS-PLAT-584): the days not in LedgerForce, kept with the record (a warning).
+  await recordBooksStartAtLodgement(trx, { ...q, lodgementId: lodgement.lodgementId });
   await insertSnapshot(trx, {
     companyId,
     lodgementId: lodgement.lodgementId,

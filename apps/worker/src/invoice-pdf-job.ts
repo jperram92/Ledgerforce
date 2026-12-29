@@ -34,6 +34,8 @@ import {
   INVOICE_PDF_REQUESTED,
   INVOICE_PDF_STORED,
   insertInvoiceRendition,
+  invoiceEmailPayload,
+  invoiceEmailRouteOf,
   loadInvoiceRenditionSource,
   pdfRendererFromEnv,
   pdfRendererOptionsFromEnv,
@@ -168,13 +170,28 @@ export function invoicePdfHandler(deps: {
       // stored event never emails (T-0470 security review M-2 and L-1, DL-1695, DL-1696).
       const purpose = pdfRequestPurposeOf(event.payload);
       if (purpose === PDF_PURPOSE_REISSUE_ONLY && !stored) return;
-      const partyId = event.payload['partyId'];
+      // A review's request (T-0487) carries the review and whom its person approved the held email
+      // going to; the email handler checks the recipients at the send (T-0508 R-3, DL-1801). The
+      // route builder carries them forward (security review 1 M-1, DL-1835).
+      const received = invoiceEmailRouteOf(event.payload);
+      // A review's request queued by T-0487 code carries no approved recipients: the email event
+      // goes on without the review, and the email handler holds it for a person to confirm whom it
+      // goes to (security review 2 L-b, DL-1843). The builder still refuses a review without them.
+      const route =
+        received &&
+        received.reviewId !== null &&
+        received.recipientsSha256 === null &&
+        purpose !== PDF_PURPOSE_REISSUE_ONLY
+          ? { ...received, reviewId: null }
+          : received;
       await deps.outbox.publish(trx, {
         companyId,
         topic: INVOICE_PDF_STORED,
         aggregateType: event.aggregateType,
         aggregateId: event.aggregateId,
-        payload: { ...(typeof partyId === 'string' ? { partyId } : {}), renditionId, purpose },
+        payload: route
+          ? invoiceEmailPayload({ ...route, purpose }, { renditionId })
+          : { renditionId, purpose },
       });
     },
   };

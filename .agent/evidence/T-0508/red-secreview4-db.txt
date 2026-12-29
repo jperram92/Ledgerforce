@@ -1,0 +1,136 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:33857
+(node:28735) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-pdf-review.db.test.ts (56 tests | 5 failed | 49 skipped) 3626ms
+     × SS-PLAT-571 (L-m) the posting’s first PDF request failed: the invoice was never sent, so it is held (no reminder) and listed — retrying by itself, then its Sync issue to retry; the retry sends it once 408ms
+     × SS-PLAT-571 (L-l) the payment-link job died: never "trying again by itself" — held and listed with its Sync issue to retry, which sends the email once 250ms
+     × SS-PLAT-571 (L-j) the details changed after the review and the new PDF failed REVIEW_OUTDATED: the page lists "review the PDF", not a retry that fails the same way; a new review sends it once 394ms
+     × SS-PLAT-571 (L-j) the same after a confirmation: the email waits for the new PDF (NEW_PDF_PENDING) and the PDF failed REVIEW_OUTDATED — "review the PDF" 275ms
+     × SS-PLAT-571 (L-k) after a review of the held email the page describes the approved email, not the replaced issue: waiting for the PDF, then retrying, never the old issue 300ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 security review 4: one rule over the invoice email’s own chain — any step that failed and was not handled since holds the email and is listed with the action that works [T-0508, DL-1850] > SS-PLAT-571 (L-m) the posting’s first PDF request failed: the invoice was never sent, so it is held (no reminder) and listed — retrying by itself, then its Sync issue to retry; the retry sends it once
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:2194:30
+    2192|       }),
+    2193|     );
+    2194|     expect(await heldNow(x)).toBe(true);
+       |                              ^
+    2195|     expect(await undelivered(x)).toMatchObject({ reason: 'waiting_for_…
+    2196|     const { issueId } = await failAsWorker(x, pdfJob, first);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 security review 4: one rule over the invoice email’s own chain — any step that failed and was not handled since holds the email and is listed with the action that works [T-0508, DL-1850] > SS-PLAT-571 (L-l) the payment-link job died: never "trying again by itself" — held and listed with its Sync issue to retry, which sends the email once
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:2247:30
+    2245|     outbox.events.length = 0;
+    2246|     const { issueId } = await failAsWorker(x, deadLinkJob(outbox), lin…
+    2247|     expect(await heldNow(x)).toBe(true);
+       |                              ^
+    2248|     expect(await undelivered(x)).toMatchObject({
+    2249|       reason: 'payment_link_failed',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 security review 4: one rule over the invoice email’s own chain — any step that failed and was not handled since holds the email and is listed with the action that works [T-0508, DL-1850] > SS-PLAT-571 (L-j) the details changed after the review and the new PDF failed REVIEW_OUTDATED: the page lists "review the PDF", not a retry that fails the same way; a new review sends it once
+AssertionError: expected { reason: 'pdf_failed', …(3) } to match object { reason: 'pdf_needs_review', …(2) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "action": "review_pdf",
++   "action": "retry_issue",
+    "issueId": "01a2beaa-7d6c-7610-ac95-7f8e3b367744",
+-   "reason": "pdf_needs_review",
++   "reason": "pdf_failed",
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:2284:34
+    2282|     const pdf = await failAsWorker(x, pdfJob, request?.id ?? '');
+    2283|     expect(describeFailure(pdf.error).errorCode).toBe('REVIEW_OUTDATED…
+    2284|     expect(await undelivered(x)).toMatchObject({
+       |                                  ^
+    2285|       reason: 'pdf_needs_review',
+    2286|       action: 'review_pdf',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 security review 4: one rule over the invoice email’s own chain — any step that failed and was not handled since holds the email and is listed with the action that works [T-0508, DL-1850] > SS-PLAT-571 (L-j) the same after a confirmation: the email waits for the new PDF (NEW_PDF_PENDING) and the PDF failed REVIEW_OUTDATED — "review the PDF"
+AssertionError: expected { reason: 'pdf_failed', …(3) } to match object { reason: 'pdf_needs_review', …(2) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "action": "review_pdf",
++   "action": "retry_issue",
+    "issueId": "01a2beaa-7e7d-7a2a-89b6-caf6510cd164",
+-   "reason": "pdf_needs_review",
++   "reason": "pdf_failed",
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:2320:36
+    2318|     const mail = await failAsWorker(s.x, s.email, s.confirmed?.id ?? '…
+    2319|     expect(describeFailure(mail.error).errorCode).toBe('NEW_PDF_PENDIN…
+    2320|     expect(await undelivered(s.x)).toMatchObject({
+       |                                    ^
+    2321|       reason: 'pdf_needs_review',
+    2322|       action: 'review_pdf',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 security review 4: one rule over the invoice email’s own chain — any step that failed and was not handled since holds the email and is listed with the action that works [T-0508, DL-1850] > SS-PLAT-571 (L-k) after a review of the held email the page describes the approved email, not the replaced issue: waiting for the PDF, then retrying, never the old issue
+AssertionError: expected { reason: 'pdf_needs_review', …(3) } to deeply equal { reason: 'waiting_for_pdf', …(3) }
+
+- Expected
++ Received
+
+  {
+-   "action": "none",
+-   "issueId": null,
+-   "issueStatus": null,
+-   "reason": "waiting_for_pdf",
++   "action": "review_pdf",
++   "issueId": "01a2beaa-7f9a-7055-a916-1a4f6edccdbd",
++   "issueStatus": "ignored",
++   "reason": "pdf_needs_review",
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:2341:34
+    2339|     const request = outbox.events.find((e) => e.topic === INVOICE_PDF_…
+    2340|     outbox.events.length = 0;
+    2341|     expect(await undelivered(x)).toEqual({
+       |                                  ^
+    2342|       reason: 'waiting_for_pdf',
+    2343|       action: 'none',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 2 passed | 49 skipped (56)
+   Start at  21:59:26
+   Duration  8.73s (transform 1.96s, setup 0ms, import 3.51s, tests 3.63s, environment 0ms)
+

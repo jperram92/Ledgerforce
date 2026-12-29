@@ -9891,6 +9891,8 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   8. Re-review 3 (PASS, two minors, `.agent/evidence/T-0516/accounting-review-3.md`): w1, `confirm_earlier_start` is the date it confirms (the API refuses `true` or another day), and the page clears the tick when the month changes and after a save, so a tick for one month can never confirm another. w2, a save before the first settings date is refused when no financial year covers that day (422 `EARLIER_START_NO_FINANCIAL_YEAR`, "No financial year of this company covers 1 Oct 2006. Add the financial year in Company settings first, or choose a later month."), before the confirmation is asked, because nothing could be posted there and a mistyped year would be permanent.
 - Why: a company whose first period is the next one saw an empty Tax settings page and could move the start of its BAS earlier by accident, which understates that BAS without warning (M1 again).
 - ADR: ADR-0150 item 7 amended · Status: accepted (gate 1 accounting, delegated, DL-0263; accounting re-review 3 PASS, 2026-12-28)
+- Amendment (T-0528 build, 2026-12-28, item 5): built as ruled. A live opening balance is one whose entry is posted and not reversed; the missing days run from the period's first day to the balance date or the period's last day, whichever is earlier. Without one, the first posted entry leaves out opening-balance entries and their reversals, and a company with no entry gets no warning (nothing to compare; such a BAS can only be nil). AC-3: the warning is kept with the recorded BAS in its own immutable table (migration 0126 `tax_bas_lodgement_books_start` (renumbered at the merge of acc3dfaf)), not in the T-0457 snapshot tables, because T-0464 may store the record as a statement instead; written in the recording transaction, never recomputed. Q2 (cash basis): the warning applies with cash words, "payments received and made", because a cash BAS counts payments. Accounting review pending.
+- Correction (accounting review 1 m2, DL-1859): the builder's Q2 note (card, logic.ts comment) said an old invoice paid later "is not missing". In effect it is: its GST belongs to the period of payment on the cash basis and reaches no LedgerForce BAS, because a receipt cannot be matched to an opening invoice (T-0124) and opening items carry no tax code for the cash BAS (T-0125). Both are release conditions; this warning does not cover them.
 
 ### DL-1846 — T-0518: Salesforce connection routes run in the request transaction with no lock during the exchange; the API depends on the Salesforce connector
 - Date: 2026-12-28 · By: claude · Task: T-0518 · Category: security
@@ -9944,12 +9946,287 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
 - Alternatives: leaving these to the API in the first release (a business owner cannot use it); posting GST on every unmatched receipt (wrong for overpayments and security deposits).
 - ADR: none (scope inside the design, delegated by DL-0691) · Status: accepted
 
+### DL-1859 — T-0528 accounting review 1 fixes: the next step depends on the opening balance and on whether the whole period is missing; "kept" only when equal
+- Date: 2026-12-29 · By: claude · Task: T-0528 · Category: accounting
+- Decision: Fixes of `.agent/evidence/T-0528/accounting-review.md` (FAIL, 3 majors). M1: with an opening balance the text never says to enter the old documents (they are inside the opening balance and would count twice). M2: when the books start inside the period the step is "Lodge one BAS for the whole period: add the figures for those days from your old system to the figures here."; "Lodge this BAS from your old system." only when the whole period is missing. Without an opening balance: "If you had any, enter them with their tax codes (cash: their invoices and bills) before you lodge, or add their figures from your old system." M3: "This warning was kept with the BAS when it was recorded as lodged." only when kind and the three dates are equal; otherwise both, the kept one as "When this BAS was recorded: …". m1: the first entry leaves out every reversal and every entry with a posted reversal. m2: DL-1849 amendment and the card corrected (opening invoices paid later are a gap: T-0124, T-0125). m3: the cash heading is "Payments missing from this BAS". m4: a BAS recorded as lodged says "This BAS is recorded as lodged. If the BAS you lodged left out those days, ask your registered tax or BAS agent whether to correct it on a later BAS."
+- Why: the reviewer's probes (bank 7,200.00 against 6,100.00 after following the old text; the old text omitted LedgerForce's own part of the period; a false "kept" line after an opening balance was replaced). The BAS covers the whole tax period, so both systems' parts belong in one lodgement (as `basNotStarted`, DL-1849).
+- Alternatives: keep "enter" with an opening balance plus a warning about double counting (rejected: the step itself is wrong); a separate text per basis for the steps (not needed: only the nouns differ).
+- ADR: none · Status: accepted (gate 1 accounting, delegated, DL-0263), re-review pending
+
 ### DL-1858 — The temp guard accepts the empty lock file Testcontainers leaves (T-0358)
 - Date: 2026-12-28 · By: claude · Task: T-0358 · Category: tooling
 - Decision: `testcontainers-node-<uid>.lock` joins the guard's list of tool leftovers. Only that exact file name: the lock itself (`….lock.lock`), any other Testcontainers name and every folder of our own tests still fail the run.
 - Why: GitHub's browser run on a3516f20 passed all 490 tests and then failed on this file. T-0464 brought the first Playwright specs that start a real database, so on GitHub they start Testcontainers, whose `withFileLock` (12.2.1, build/common/file-lock.js) writes the file into os.tmpdir() and never removes it. No test creates it, and the guard removes it with the run folder.
 - Alternatives: removing the file in the specs (another container start may be using it); running those specs without a database (they exist to test the real API).
 - ADR: none · Status: accepted
+
+### DL-1863 — One test database container per Playwright run, started before the first browser (T-0464)
+- Date: 2026-12-29 · By: claude · Task: T-0464 · Category: testing
+- Decision: with Docker, Playwright's global setup starts one PostgreSQL container and gives its URL to the specs that run the real API; each still creates its own database. Role set-up in the shared server is taken in turn (advisory lock). Without Docker nothing changes.
+- Why: on ba3d269c four BAS browser tests on GitHub saw an empty page for 5 s; 499 passed. Each failure began within seconds of a spec's database container, or its helper container about 10 s later, stopping. A container that starts or stops changes the machine's network, and Chromium then aborts every request in flight. Reproduced here without Docker: 8 of 8 page loads worked on a quiet network; 8 of 8 stayed empty, with ERR_NETWORK_CHANGED, while a temporary network interface came and went. No product code is involved.
+- Alternatives: longer waits or retries (the page never recovers, and they hide real faults); running those specs last (their own pages still meet each other's containers).
+- ADR: none · Status: accepted
+
+### DL-1801 — PDF review: a review is pending only while its PDF request can run; a decision to send is bound to the recipients shown (T-0487 security re-review 2, R-1 and R-3)
+- **Date:** 2026-12-27 · **By:** claude (builder C at 0a9571e0, completed by builder E) · **Task:** T-0508 · Category: security
+- **Decision:**
+  - **R-1.** A `reissue` review counts as pending only while its PDF request can still run.
+    - An ignored or resolved Sync issue of that request (any code) ends it, and so does an open REVIEW_OUTDATED issue. A new decision is then allowed.
+    - An open issue with another code keeps it pending. The view names that issue (`pendingIssueId` / `pending_issue_id`) so the page can point to it.
+  - **R-3.** `invoiceRecipientsDigest({to, cc})` is the SHA-256 of the lower-cased, sorted lists.
+    - The view gives it as `email.recipients_digest`. A reissue that sends the held email must pass it back as `email_recipients_digest`.
+    - The API answers 400 when the digest is malformed. It answers 409 `review_recipient_changed`, recording nothing, when the digest is missing or stale. EMAIL_CHANGED is checked first.
+    - The digest travels on the PDF request (`recipientsSha256`). The email handler sends only when today's recipients have the same digest.
+    - Otherwise the email fails permanently (InvoiceRecipientChangedError). The failure names the masked new recipients, the email stays held (`invoiceEmailHeld` counts RECIPIENT_CHANGED), and nothing is sent until a person retries that Sync issue. A further change asks again.
+- **Why:** the coordinator's rule: an ignored issue must not leave the PDF review stuck, and whoever approves sending an old PDF must have seen the address it goes to; if that address changes before the send, ask again.
+- **Alternatives:**
+  - Re-check the recipients only at decision time. Rejected: the contact can change between the decision and the worker's send.
+  - Send to the recipients shown even when they changed. Rejected: a removed contact would still get the invoice.
+- **Consequence:** additive response and request fields on GET/POST `/ar/invoices/:id/pdf/review`. No migration, no ledger change. Goldens: none.
+- ADR: none (additive fields on the T-0487 endpoints, ADR-0143 unchanged) · Status: accepted (independent security review pending)
+
+### DL-1802 — PDF review page: a decision whose PDF request failed names the Sync issue; a changed recipient is shown before deciding again (T-0508)
+- **Date:** 2026-12-27 · **By:** claude (builder E) · **Task:** T-0508 · Category: ui
+- **Decision:**
+  - With `pending_issue_id` set, the page says the decision was recorded but preparing the PDF failed, so nothing was issued and the email is still held. It links "Open the Sync issue" (`/settings/sync-issues/:id`), to retry it there or ignore it and decide again. Without an issue it keeps the "being carried out" text.
+  - Each decision sends `email_recipients_digest` from the view.
+  - On 409 `review_recipient_changed` the page says who the email goes to changed, reloads the details (the new recipient appears in the email sentence above the form) and takes a new idempotency key, as for `review_email_changed`.
+  - R-2: the per-invoice email lock and the plain email's payment link have tests that fail when the rule is removed. The plain body's own guard sits behind `linkFor`, which already returns no link when nothing is owed. Removing that guard alone changes no output, so the mutation removes both layers (`.agent/evidence/T-0508/mutations-r2.txt`).
+- **Why:** security re-review 2 found the page told a person to wait with nothing left to wait for (R-1). R-3 needs the page to show the new recipient before asking again.
+- ADR: none · Status: accepted
+
+### DL-1835 — Invoice email after a PDF review: the approved recipients travel with every event to the send; changed recipients are confirmed on the PDF page (corrects DL-1801; T-0508 security review 1)
+- **Date:** 2026-12-27 · **By:** claude (builder E) · **Task:** T-0508 · Category: security
+- **Corrects DL-1801:**
+  - its "the digest travels on the PDF request" covered only the direct path;
+  - its "nothing is sent until a person retries that Sync issue" made a retry a confirmation.
+  - Both are superseded here. DL-1801 R-1 and its other R-3 points stand.
+- **Decision:**
+  - **M-1, one builder.**
+    - Every event on the way to the invoice email is built by `invoiceEmailPayload`
+      (`packages/modules/documents/src/invoice-email-route.ts`) from an `InvoiceEmailRoute`
+      {partyId, purpose, reviewId, recipientsSha256}.
+    - That covers: the review's PDF request; the stored PDF (PDF job); the payment link request
+      and the event after the link was prepared (Stripe); the new PDF request when the stored PDF is
+      outdated (email handler).
+    - `recipientsSha256` is a required field. A reviewed invoice-email event without it cannot be
+      built (it throws).
+    - The email handler forwards the recipients it has just checked.
+    - A review that decided while there was no Billing To contact carries `NO_RECIPIENTS_DIGEST`,
+      so a contact added later is asked about.
+  - **L-1.** Once a `reissue` review exists for the invoice, an email event without approved
+    recipients is never sent: SUPERSEDED_BY_REVIEW, permanent. The message points to the PDF page
+    and names no address. This covers the older held request retried after the review ignored its
+    issue.
+  - **L-2.** The review view and the new held-recipients view show recipients in full. Both need
+    `ar.invoice.pdf_review` and its step-up, so only a person who may send there sees them. Sync
+    issue text, logs and audit stay masked or digest-only.
+  - **L-3, L-4.**
+    - `heldRecipientChange` and `confirmHeldEmailRecipients`, with GET and POST
+      `/ar/invoices/:id/pdf/review/recipients` (same permission and step-up as the decision).
+    - The versions list says `email_recipients_changed`, without addresses, and the invoice page
+      shows "Held invoice email", also after its issue was ignored.
+    - The confirmation republishes the stored event with the confirmed digest. The open issue is
+      set to ignored with a note. It is idempotent per key and serialised with the email by its
+      per-invoice lock.
+    - A retry from the Sync issues inbox only checks again (`recipientsConfirmedByRetry` removed).
+  - **L-5.** The RECIPIENT_CHANGED message starts with "check <16 hex>:", so it survives the
+    1000-character cut. It names five per list, then "and N more".
+  - **Info.**
+    - The decision audit and the confirmation audit carry `email_recipients_sha256`; the actor is
+      who approved; never an address.
+    - The plain-body link guard is kept as defence in depth, with its comment.
+  - **Keyed hash: not adopted.**
+    - The digest is computed in the API (review view, decision, confirmation) and in the worker
+      (email handler).
+    - Neither has a server key in every deployment: the KMS is optional on both paths, and the
+      review's digest is computed with `kms: null`. A keyed hash would need a new shared secret,
+      which this fix may not add.
+    - Residual risk: someone with `sync.issues.read` sees the digest in the event payload next to
+      the masked address and could test guesses offline. That person already sees first letter and
+      domain. Info level, recorded for a later keyed digest once a server key exists everywhere.
+- **Tests changed on purpose (not weakened):**
+  - the view expectations went from masked to full addresses (L-2);
+  - "a person's retry sends it" became "a retry checks again; the page confirms" (L-4);
+  - the parallel-delivery test now uses the review's stored payload, since an event without
+    recipients is refused after a review (L-1).
+- **Why:** T-0508 security review 1 (FAIL, 1 Medium, 6 Low;
+  `.agent/evidence/T-0508/security-review-1.md`). The approved recipients were lost on three
+  ordinary routes, and a retry by someone without the review permission confirmed a changed
+  address.
+- **Alternatives:**
+  - Look the digest up from the review's request at send time. Rejected: one more read path to
+    forget, while the route is already on every event.
+  - Keep retry as a confirmation for people with the review permission. Rejected: the Sync issues
+    inbox has no step-up, and the page shows the address in full.
+- **Consequence:**
+  - additive API fields and endpoints;
+  - no migration, no ledger change, goldens none.
+- ADR: none (additive to the T-0487 endpoints, ADR-0143 unchanged) · Status: accepted (independent security re-review pending)
+
+### DL-1843 — Invoice email after a PDF review: without approved recipients it waits on the PDF page and is never refused for good (corrects DL-1835; T-0508 security review 2)
+- **Date:** 2026-12-28 · **By:** claude (builder E), on the coordinator's decisions · **Task:** T-0508 · Category: security
+- **Corrects DL-1835:**
+  - Its **L-1** ("an email event without approved recipients is never sent: SUPERSEDED_BY_REVIEW,
+    permanent") blocked some first emails for good (M-2). It is superseded here.
+  - Its **Keyed hash** residual risk is extended: readers of the audit log (`audit_log.read`) also
+    see the digest (decision and confirmation audit, `email_recipients_sha256`). It sits next to
+    no address there; same Info level and the same later remedy.
+  - The rest of DL-1835 stands.
+- **Decision:**
+  - **M-2.**
+    - Applies to an invoice email event that carries no approved recipients, for an invoice whose
+      PDF a person reviewed and decided to issue again. Examples: the first email still queued or
+      failed during the review; the older held request retried; an event queued by T-0487 code.
+    - The event fails `RECIPIENT_CHANGED`, worded "not yet approved" (permanent, a Sync issue, the
+      address masked, the check reference first).
+    - The PDF page's held-email panel then shows the address in full to a person with the review
+      permission, and sends after their confirmation.
+    - The delivery key `invoice:<id>` still prevents a second email.
+    - `SUPERSEDED_BY_REVIEW` and its class are removed: nothing needs them, because the older
+      request now waits the same way.
+  - **Held.** While it waits the invoice counts as held, so no reminder goes out for an invoice the
+    customer never received. That covers a `RECIPIENT_CHANGED` failure (as before) and, new, a
+    `NO_RECIPIENT` failure after a reissue review.
+  - **L-a.** Retrying the older issue gives the same wait, so the panel stays.
+  - **L-b.**
+    - A review's PDF request queued by T-0487 code without a digest: the PDF job stores the PDF and
+      publishes the email event without the review id, and the email handler holds it as above.
+    - The route builder still refuses a reviewed event without recipients.
+    - A stored email event of T-0487 shape waits the same way.
+    - Correction to the report: migration 0119 is on `main` (PR #20), but nothing is released, so
+      no customer has such events. The fix covers them anyway, with a test for each shape.
+  - **L-c.**
+    - A `NO_RECIPIENT` failure after a reissue review is shown in the panel too. With no contact,
+      it says to add one on the customer's page and come back. Once a contact exists it asks for
+      the confirmation, without a retry of the issue.
+    - `EmailError` now records its code (`errorCode`) for the outbox.
+    - The panel intro names both causes: contacts changed, or nobody approved them yet.
+  - **L-d.** Tests for the four confirmation rules: one at a time under the per-invoice lock (the
+    second waits, then is refused); never after delivery; only this company's failures; a key used
+    for another invoice is refused. Mutations: `.agent/evidence/T-0508/mutations-secreview2.txt`.
+  - **Invariant, property test (fast-check, 100 random orders per run):**
+    - Steps: review, contact change, contact removed or added, retry, ignore, new PDF (another
+      remittance account), payment link (Stripe accepted or not), confirmation, delivery of any
+      queued event.
+    - Checked: an invoice email never delivered is queued, or the invoice page offers it (the
+      review form before a review, the panel after); after a review it goes only to recipients a
+      person approved (review or confirmation); never twice; held while it waits.
+    - At c04d4f96 the property fails within two runs: review before the first delivery, nothing
+      offered.
+  - **Dev tooling:** `fast-check` (already the repo's pinned 4.10.2) added to the worker's
+    devDependencies for the property test.
+- **Tests changed on purpose (not weakened):** the L-1 test now expects the wait
+  (`RECIPIENT_CHANGED`, "not yet approved", no address) instead of the permanent refusal, for both
+  the older request and the request without recipients.
+- **Why:** T-0508 security re-review 2 (FAIL, 1 Medium new, 4 Low;
+  `.agent/evidence/T-0508/security-review-2.md`). A review could block the invoice's first email
+  for good, with no way out in the app, while reminders went out.
+- **Alternatives:**
+  - Send an event without recipients to today's contacts when the review took no email over.
+    Rejected: nobody approved them after the review, which is the rule DL-1801 set.
+  - A resend function (`ar.invoice.send`). Rejected for this fix: the panel already confirms and
+    sends with step-up, and one way is easier to keep safe.
+- **Consequence:** no migration, no ledger change, goldens none. The API is unchanged; the panel
+  covers more cases.
+- ADR: none · Status: accepted (independent security re-review 3 pending)
+
+### DL-1850 — An undelivered invoice email is always on the invoice page; a confirmed email waits for the review's new PDF (T-0508 security re-review 3)
+- **Date:** 2026-12-28 · **Task:** T-0508 · **By:** claude (builder) · **Category:** security
+- **Decision:**
+  - **M-3.** The stored PDF may still be the one that needs review although a person's review
+    already decided to issue the invoice again. Then the invoice email fails with a retryable
+    `NewPdfPendingError` (`NEW_PDF_PENDING`, "the new PDF is not ready yet"), never
+    `REISSUE_NEEDS_REVIEW`. The outbox tries again and the email goes out once the PDF job stores
+    the new PDF, without a person. If the attempts run out, the Sync issue's message names the
+    retry and the invoice page offers it.
+  - **One rule for held emails (L-f, L-g).** `invoicesWithHeldEmail` (AR) decides from the event's
+    state, not the error code. An invoice's email is held when:
+    - no invoice email was delivered; and
+    - an invoice email event failed and has not been handled since (no `outbox_inbox` mark), or a
+      PDF request the email waits for is unhandled.
+
+    So every reason counts: no contact, the PDF needs review, the new PDF is not ready, recipients
+    not approved, the mail server, and failures recorded before error codes existed. An ignored
+    Sync issue does not end the hold.
+  - **The page lists exactly the held emails.** `undeliveredInvoiceEmail` (documents) and
+    `GET /ar/invoices/:id/email/undelivered` (ar.read, no addresses) return the reason and the one
+    action that sends it:
+
+    | Reason | Action |
+    |---|---|
+    | recipients not approved | confirm on the PDF page |
+    | no contact | add one, then retry |
+    | PDF needs review | review it |
+    | new PDF not ready | none while retrying; retry the issue once attempts run out |
+    | PDF job failed | retry its issue |
+    | mail server or other | retry the issue |
+
+    Waiting states (still trying, waiting for the PDF) have no action. The "Invoice email not sent"
+    panel shows the words and a link to the Sync issue, also when no PDF is stored. Reminders stop
+    for exactly the invoices the page lists.
+  - **Issues carried on by a later confirmation** on the PDF page are not listed: the confirmation
+    re-publishes the email, and its own failure is a later issue.
+  - **L-h:** a direct test that a changed-recipient issue is neither shown nor confirmable once
+    the email was delivered.
+  - **L-e:** the parallel-review test starts the second review only after the first holds the
+    lock (a latch).
+  - **L-i:** the lockfile's `postcss` line for `@lwc/style-compiler` is back to 8.5.31.
+- **Property test:**
+  - The invariant is now stated over the page's list: an email that was not delivered is listed
+    with an action other than none, and the invoice is held exactly when it is listed. It is still
+    never sent unapproved after a review and never sent twice.
+  - New steps: mail server failure and renderer failure.
+  - The harness's outbox retries retryable failures up to 3 times before a Sync issue.
+  - The property is not relaxed and its seed is not pinned.
+  - The reviewer's failing seed (-1986900579, path 88) fails at 5f16b994:
+    `.agent/evidence/T-0508/red-secreview3-property-seed.txt`.
+- **Tests changed on purpose:** two tests (N3 and L-d) used a review that "took no email over"
+  after a no-contact failure. Under the one rule that email is held, so the review takes it over
+  with the digest of no recipients. The tests now follow that path and keep their intent: the page
+  offers the email once a contact exists, and one confirmation sends it once.
+- **Why:** T-0508 security re-review 3 (FAIL, M-3 and 5 Low;
+  `.agent/evidence/T-0508/security-review-3.md`). Coordinator: one rule, the page always shows an
+  undelivered invoice email with its reason and the action that sends it.
+- **Alternatives:**
+  - Keep matching error codes and add the missing ones. Rejected: every new failure kind would
+    need another clause, which is how L-f and L-g arose.
+  - Requeue the email from the PDF job when it stores the review's PDF. Rejected: the outbox's own
+    retry does it without new coupling.
+- **Consequence:**
+  - No migration, no ledger change, goldens none.
+  - One new read endpoint (ar.read).
+  - Reminders now also stop for an invoice whose email failed for another reason (for example the
+    mail server or no contact without a review) until it is delivered.
+- ADR: none · Status: accepted. Security re-review 4: PASS
+  (`.agent/evidence/T-0508/security-review-4.md`), with the amendment below.
+- **Amendment 1 (2026-12-28, security re-review 4: L-j, L-k, L-l, L-m, I-1).** On the coordinator's
+  preference, one rule over the invoice email's own chain replaces adding more cases.
+  - **The hold.** The email is held when it was not delivered and either:
+    - a step of its chain failed and that event was not handled since. The steps are the email
+      itself; the PDF job on any PDF request except one only to open the PDF (`reissue_only`),
+      the posting's first request included (L-m); and the payment-link job, which only the email
+      asks for (L-l);
+    - or a PDF request the email waits for is queued.
+    A first request that never ran and never failed (no renderer) still does not hold. A direct
+    test shows that the handled mark ends the hold (I-1).
+  - **The list follows the same chain:**
+    - `payment_link_failed` gives `retry_issue`;
+    - a PDF or email issue that only a review clears (`REISSUE_NEEDS_REVIEW`, or `REVIEW_OUTDATED`
+      after the details changed) gives `review_pdf` while the stored PDF still needs review (L-j);
+    - an issue that a later reissue review replaced (named in its `sync_issue_ids`) is left out, so
+      the page describes the approved email as waiting or retrying (L-k);
+    - a failed and retried first request gives `waiting_for_pdf`;
+    - a PDF issue on a `reissue_only` request counts only for an email waiting on that PDF.
+  - **The property test:**
+    - new steps: the customer's legal name changes, and the payment-link job fails;
+    - after each run, with the failures over, it follows the listed action until nothing is listed;
+      the email must then have gone out exactly once and the invoice must no longer be held;
+    - the harness still retries 3 times before a Sync issue, stricter than the real outbox (10
+      retries over about 14.5 hours).
+  - **Consequence:** reminders also stop while the posting's first PDF or the payment link failed
+    and was not handled. I-2 (a void invoice would stay held) is not built: nothing voids a posted
+    invoice today.
 
 ### DL-1831 — T-0519 plan proposed: how the worker runs the Salesforce inbound path (research only, no product code)
 - **Date:** 2026-12-27 · **By:** claude (builder E) · **Task:** T-0519 · **Research:** RQ-0272 · Category: integration (decision 5 of ADR-0152: accounting)
