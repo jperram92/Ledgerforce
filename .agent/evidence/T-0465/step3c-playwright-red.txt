@@ -1,0 +1,12 @@
+[1/2] [chromium] › tests/e2e/web/bas-lodged-period-changes-real-api.spec.ts:130:1 › SS-PLAT-568 a lodged period lists its change since it was recorded, and a later BAS warns @ 1440 and 390 [T-0465]
+  1) [chromium] › tests/e2e/web/bas-lodged-period-changes-real-api.spec.ts:130:1 › SS-PLAT-568 a lodged period lists its change since it was recorded, and a later BAS warns @ 1440 and 390 [T-0465] 
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('region', { name: 'Changes since this BAS was recorded as lodged' })
+    Error: element(s) not found
+      - Expect "toBeVisible" getByRole('region', { name: 'Changes since this BAS was recorded as lodged' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Changes since this BAS was recorded as lodged' })
+      142 |     const changes = section.getByRole('table', { name: 'Changes since this BAS was recorded' });
+      143 |     const row = changes.getByRole('row', { name: /15 Sep 2026/ });
+[2/2] [chromium] › tests/e2e/web/bas-lodged-period-changes-real-api.spec.ts:166:1 › SS-PLAT-569 the change is answered as included in a later BAS, which lists it and explains it @ 1440 and 390 [T-0465]
+  1 failed
+    [chromium] › tests/e2e/web/bas-lodged-period-changes-real-api.spec.ts:130:1 › SS-PLAT-568 a lodged period lists its change since it was recorded, and a later BAS warns @ 1440 and 390 [T-0465] 

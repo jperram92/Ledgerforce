@@ -24,6 +24,11 @@
  * T-0460 (RQ-0267, DL-1791): after this period's decreases without a note, the decreases of earlier
  * periods still waiting for their note are listed with their period and where they are claimed once
  * held, so that none is forgotten.
+ *
+ * T-0465 (ADR-0140 A12, DL-1798..DL-1800): a lodged BAS lists every change of its period since it
+ * was recorded, with what it does to the GST, and a preparer answers each: included in a named
+ * later BAS, or the lodged BAS revised with the ATO. A later BAS lists the changes it includes and
+ * explains them in the GST reconciliation. LedgerForce sends nothing to the ATO.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -32,6 +37,10 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { PageHead, useAccess } from '../admin/common.tsx';
 import { useServices } from '../env.tsx';
 import type {
+  AnswerLodgedChanges,
+  IncludedChange,
+  LodgedPeriod,
+  LodgedPeriodChange,
   BasLodgementWarning,
   BasPreparation,
   ConfirmationCandidate,
@@ -263,6 +272,15 @@ function Reconciliation({ r, basis }: { r: GstReconciliation; basis: BasPreparat
           ['Less: decreasing adjustments of GST collected reported at 1B', r.adjustment_1b],
         ] as const)
       : []),
+    // T-0465 (ADR-0140 A12): changes of earlier lodged periods this BAS includes.
+    ...(r.included_changes_tax !== undefined && !/^-?0*(\.0*)?$/.test(r.included_changes_tax)
+      ? ([
+          [
+            'Add: GST of changes of earlier lodged periods included in this BAS',
+            r.included_changes_tax,
+          ],
+        ] as const)
+      : []),
     ['Difference not explained by the moved decreases', r.unexplained],
   ];
   return (
@@ -306,6 +324,15 @@ function Reconciliation({ r, basis }: { r: GstReconciliation; basis: BasPreparat
           ))}
         </tbody>
       </table>
+      {r.changes_since_lodgement !== undefined &&
+      !/^-?0*(\.0*)?$/.test(r.changes_since_lodgement) ? (
+        <p className="admin-note">
+          The ledger for this period has changed since its BAS was recorded as lodged: GST of{' '}
+          <Money value={r.changes_since_lodgement.replace(/^-/, '')} />{' '}
+          {r.changes_since_lodgement.startsWith('-') ? 'less' : 'more'} than lodged. See the changes
+          listed above; the figures here are today&apos;s.
+        </p>
+      ) : null}
       {r.moved.length > 0 ? (
         <ul className="bas-moved">
           {r.moved.map((m) => (
@@ -497,6 +524,310 @@ function RecordHistory({ snapshot }: { snapshot: LodgedBasSnapshot }) {
  * T-0464 re-review 2: the corrections of earlier BASs the effective record includes (what this BAS
  * reported for them), so the preparer and an auditor see them with the record.
  */
+const ZERO = /^-?0*(\.0*)?$/;
+
+/** What a change's answer says, in words (T-0465). */
+function changeStatus(c: LodgedPeriodChange): string {
+  const twice =
+    c.count > 1 ? ' Dealt with twice: check it with your registered tax or BAS agent.' : '';
+  const a = c.answer;
+  if (a?.answer === 'included_later' && a.later_from && a.later_to) {
+    const named = `the BAS for ${dayWords(a.later_from)} to ${dayWords(a.later_to)}`;
+    if (a.left_out) return `Left out of ${named} as recorded: answer again.${twice}`;
+    if (a.final) return `Included in ${named}.${twice}`;
+    return `To be included in ${named}.${twice}`;
+  }
+  if (a?.answer === 'revised') return `Dealt with by the revision recorded.${twice}`;
+  if (c.included_in.length > 0) return `Included in a later lodged BAS record.${twice}`;
+  if (c.needs_answer) return 'Needs an answer';
+  return 'Cancels out with its reversal: no answer needed';
+}
+
+/**
+ * T-0465 (ADR-0140 A12, DL-1799): the changes of a lodged BAS's period since it was recorded, and
+ * the form that answers them. Figures are the API's; nothing is added up here.
+ */
+function LodgedPeriodChanges({
+  bas,
+  lp,
+  onDone,
+}: {
+  bas: BasPreparation;
+  lp: LodgedPeriod;
+  onDone: () => void;
+}) {
+  const id = useId();
+  const access = useAccess();
+  if (lp.changes.length === 0) return null;
+  const under = !lp.gst_change.startsWith('-');
+  return (
+    <section className="admin-block bas-warning" aria-labelledby={id}>
+      <h2 id={id}>Changes since this BAS was recorded as lodged</h2>
+      <p className="admin-note">
+        {lp.identified_by === 'inputs'
+          ? 'Each change is found by what the lodgement record included, not by when it was posted: an entry or payment dated in this period that the BAS did not include.'
+          : 'This lodgement was recorded before LedgerForce kept what a BAS included, so changes are found by when they were posted: the list may show too much. Check each against the BAS as lodged.'}{' '}
+        The BAS as lodged is not changed. Answer each change: included in a later BAS, or this BAS
+        revised with the ATO. LedgerForce does not send anything to the ATO.
+      </p>
+      {ZERO.test(lp.gst_change) ? null : (
+        <p>
+          GST {under ? 'under-paid' : 'over-paid'} on this BAS as lodged:{' '}
+          <Money value={lp.gst_change.replace(/^-/, '')} />.{' '}
+          {under
+            ? 'Ask your registered tax or BAS agent whether a later BAS can carry it or this one must be revised.'
+            : 'A later BAS may claim it back, or this one may be revised; ask your registered tax or BAS agent.'}
+        </p>
+      )}
+      <table
+        className="admin-table report-aged bas-lodged-changes"
+        aria-label="Changes since this BAS was recorded"
+      >
+        <thead>
+          <tr>
+            <th scope="col">Entry</th>
+            <th scope="col">Dated</th>
+            <th scope="col" className="num">
+              GST payable
+            </th>
+            <th scope="col">Answer</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lp.changes.map((c) => (
+            <tr key={c.key}>
+              <th scope="row" data-label="Entry">
+                {c.entry_no ?? (c.kind === 'allocation' ? 'Payment applied' : 'Entry')}
+                {c.memo ? `, ${c.memo}` : ''}
+              </th>
+              <td data-label="Dated">{dayWords(c.date)}</td>
+              <td data-label="GST payable" className="num">
+                <Money value={c.gst} />
+              </td>
+              <td data-label="Answer">{changeStatus(c)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {access.can('tax.bas.prepare') ? (
+        <AnswerChangesForm bas={bas} lp={lp} onDone={onDone} />
+      ) : null}
+    </section>
+  );
+}
+
+function AnswerChangesForm({
+  bas,
+  lp,
+  onDone,
+}: {
+  bas: BasPreparation;
+  lp: LodgedPeriod;
+  onDone: () => void;
+}) {
+  const { reports } = useServices();
+  const base = useId();
+  const open = lp.changes.filter(
+    (c) => c.included_in.length === 0 && (c.needs_answer || (c.answer !== null && !c.answer.final)),
+  );
+  const revision = bas.snapshot?.origin === 'revision' ? bas.snapshot.snapshot_id : null;
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
+  const [answer, setAnswer] = useState<AnswerLodgedChanges['answer']>('included_later');
+  const [laterFrom, setLaterFrom] = useState('');
+  const [laterTo, setLaterTo] = useState('');
+  const [reason, setReason] = useState('');
+  const [key, setKey] = useState(() => `bas-answer-${crypto.randomUUID()}`);
+  const m = useMutation({
+    mutationFn: () =>
+      reports.answerLodgedChanges(
+        lp.lodgement_id,
+        {
+          company_id: bas.company_id,
+          keys: open.filter((c) => picked.has(c.key)).map((c) => c.key),
+          answer,
+          ...(answer === 'included_later' ? { later_from: laterFrom, later_to: laterTo } : {}),
+          ...(answer === 'revised' && revision ? { statement_id: revision } : {}),
+          reason: reason.trim(),
+        },
+        key,
+      ),
+    onSuccess: () => {
+      setKey(`bas-answer-${crypto.randomUUID()}`);
+      setPicked(new Set());
+      onDone();
+    },
+    onError: () => {
+      setKey(`bas-answer-${crypto.randomUUID()}`);
+    },
+  });
+  if (open.length === 0) return null;
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    m.mutate();
+  };
+  return (
+    <form className="bas-statement" aria-label="Answer the changes" onSubmit={submit}>
+      <h3>Answer the changes</h3>
+      {lp.revised_matches_today && revision ? (
+        <p className="admin-note" role="note">
+          The revision recorded for this BAS equals today&apos;s figures. If it included these
+          changes, answer them as dealt with by the revision.
+        </p>
+      ) : null}
+      <fieldset>
+        <legend>Changes to answer</legend>
+        <ul className="bas-confirm-list">
+          {open.map((c, i) => (
+            <li key={c.key}>
+              <input
+                id={`${base}-ch-${String(i)}`}
+                type="checkbox"
+                checked={picked.has(c.key)}
+                onChange={(e) => {
+                  const next = new Set(picked);
+                  if (e.target.checked) next.add(c.key);
+                  else next.delete(c.key);
+                  setPicked(next);
+                }}
+              />{' '}
+              <label htmlFor={`${base}-ch-${String(i)}`}>
+                {c.entry_no ?? 'The entry'} dated {dayWords(c.date)}, GST payable{' '}
+                <Money value={c.gst} />
+              </label>
+            </li>
+          ))}
+        </ul>
+      </fieldset>
+      <fieldset>
+        <legend>How it is dealt with</legend>
+        <div>
+          <input
+            id={`${base}-later`}
+            type="radio"
+            name={`${base}-answer`}
+            checked={answer === 'included_later'}
+            onChange={() => {
+              setAnswer('included_later');
+            }}
+          />{' '}
+          <label htmlFor={`${base}-later`}>
+            Included in a later BAS not yet lodged, where the ATO allows (it can be changed until
+            that BAS is recorded as lodged)
+          </label>
+        </div>
+        <div>
+          <input
+            id={`${base}-revised`}
+            type="radio"
+            name={`${base}-answer`}
+            disabled={!revision}
+            checked={answer === 'revised'}
+            onChange={() => {
+              setAnswer('revised');
+            }}
+          />{' '}
+          <label htmlFor={`${base}-revised`}>
+            This BAS was revised with the ATO
+            {revision ? '' : ' (record the revision above first)'}
+          </label>
+        </div>
+      </fieldset>
+      {answer === 'included_later' ? (
+        <div className="bas-statement-labels">
+          <div className="field">
+            <label htmlFor={`${base}-from`}>Later BAS from</label>
+            <input
+              id={`${base}-from`}
+              type="date"
+              value={laterFrom}
+              onChange={(e) => {
+                setLaterFrom(e.target.value);
+              }}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor={`${base}-to`}>Later BAS to</label>
+            <input
+              id={`${base}-to`}
+              type="date"
+              value={laterTo}
+              onChange={(e) => {
+                setLaterTo(e.target.value);
+              }}
+            />
+          </div>
+        </div>
+      ) : null}
+      <div className="field">
+        <label htmlFor={`${base}-reason`}>Reason</label>
+        <textarea
+          id={`${base}-reason`}
+          maxLength={500}
+          rows={2}
+          value={reason}
+          onChange={(e) => {
+            setReason(e.target.value);
+          }}
+        />
+      </div>
+      <div className="actions">
+        <button type="submit" className="secondary" disabled={m.isPending || picked.size === 0}>
+          Record the answer
+        </button>
+      </div>
+      {m.isError ? (
+        <p className="admin-note" role="alert">
+          {reportMessage(m.error)}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+/** T-0465: the changes of earlier lodged periods this BAS includes, as answered there. */
+function IncludedChanges({ list }: { list: readonly IncludedChange[] }) {
+  const id = useId();
+  if (list.length === 0) return null;
+  return (
+    <section className="admin-block" aria-labelledby={id}>
+      <h2 id={id}>Changes of earlier lodged periods included in this BAS</h2>
+      <p className="admin-note">
+        Each was answered on the earlier BAS&apos;s page as included here. They are in the labels
+        above and in the GST reconciliation below.
+      </p>
+      <table
+        className="admin-table report-aged bas-included-changes"
+        aria-label="Changes of earlier lodged periods included"
+      >
+        <thead>
+          <tr>
+            <th scope="col">Dated</th>
+            <th scope="col">From the BAS for</th>
+            <th scope="col" className="num">
+              GST payable
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((c) => (
+            <tr key={`${c.source_lodgement_id}:${c.key}`}>
+              <th scope="row" data-label="Dated">
+                {dayWords(c.date)}
+              </th>
+              <td data-label="From the BAS for">
+                {dayWords(c.source_from)} to {dayWords(c.source_to)}
+              </td>
+              <td data-label="GST payable" className="num">
+                <Money value={c.gst} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 function IncludedCorrections({
   snapshot,
   sources,
@@ -1456,6 +1787,15 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                   </>
                 )}
               </div>
+              {bas.lodged_period ? (
+                <LodgedPeriodChanges
+                  bas={bas}
+                  lp={bas.lodged_period}
+                  onDone={() =>
+                    void qc.invalidateQueries({ queryKey: ['reports', 'bas', co?.id ?? ''] })
+                  }
+                />
+              ) : null}
               {(bas.lodged_bas_warnings ?? []).map((w, i) => (
                 <LodgedWarning
                   key={`${w.code}:${w.from ?? ''}:${String(i)}`}
@@ -1621,6 +1961,7 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
                 </div>
               ) : null}
               <WaitingForNotes bas={bas} />
+              <IncludedChanges list={bas.included_changes ?? []} />
               <Reconciliation r={bas.gst_reconciliation} basis={bas.basis} />
             </>
           ) : null)}

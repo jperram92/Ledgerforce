@@ -185,6 +185,31 @@ try {
     };
   });
 
+  // T-0465 (ADR-0140 A12): with LF_E2E_SEED=lodged-change, a contract receipt dated in September
+  // (GP-040a, GST 1,000) is posted after September was recorded as lodged: a change of a lodged
+  // period. Other specs leave it unset and see the seed above only.
+  if (process.env['LF_E2E_SEED'] === 'lodged-change') {
+    await f.inTenant(async (trx) => {
+      const c = await createSingleSupplyContract(trx, {
+        companyId: f.companyId,
+        partyId: acme,
+        reference: 'LPC-9',
+        contractDate: '2026-09-15',
+        knownNet: '10000.00',
+        confirmedBy: owner,
+        idempotencyKey: 'e2e-lpc-contract',
+      });
+      await recordSingleSupplyReceipt(trx, {
+        companyId: f.companyId,
+        contractId: c.contractId,
+        receiptDate: '2026-09-15',
+        gross: '3300.00',
+        depositTo: { accountId: f.acct['1010'] ?? '' },
+        idempotencyKey: 'e2e-lpc-receipt',
+      });
+    });
+  }
+
   // 4. The API on a free port, with a session for the accountant (step-up fresh).
   const mod = (await import(pathToFileURL(join(out, 'dist', 'app.js')).href)) as {
     createApi: (o: Record<string, unknown>) => Promise<{

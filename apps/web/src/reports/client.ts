@@ -230,6 +230,80 @@ export interface BasPreparation {
   waiting_for_notes_total?: DecreaseTotals;
   /** T-0460: on the cash basis, the held-note rule is a conservative reading. */
   waiting_notice?: string | null;
+  /** T-0465 (ADR-0140 A12): a lodged BAS's period and its changes since it was recorded. */
+  lodged_period?: LodgedPeriod | null;
+  /** T-0465: changes of earlier lodged periods this BAS includes. */
+  included_changes?: IncludedChange[];
+}
+
+/** T-0465: a person's answer to a change of a lodged period. */
+export interface LodgedChangeAnswer {
+  answer: 'included_later' | 'revised';
+  later_from: string | null;
+  later_to: string | null;
+  statement_id: string | null;
+  reason: string;
+  answered_by: string | null;
+  answered_at: string;
+  /** Included in the record of a lodged BAS: it can no longer change. */
+  final: boolean;
+  later_lodgement_id: string | null;
+  /** The named later BAS was recorded without it. */
+  left_out: boolean;
+}
+
+/** T-0465: a change of a lodged period since its record (an entry or a cash allocation). */
+export interface LodgedPeriodChange {
+  key: string;
+  kind: 'entry' | 'allocation';
+  document_entry_id: string;
+  entry_no: string | null;
+  source_type: string;
+  memo: string | null;
+  date: string;
+  recorded_at: string;
+  labels: Record<string, string>;
+  /** GST payable (1A less 1B): positive is under-paid on the BAS as lodged. */
+  gst: string;
+  group: string;
+  needs_answer: boolean;
+  answer: LodgedChangeAnswer | null;
+  /** How often it is dealt with: included by a lodged BAS record, or answered revised. */
+  count: number;
+  included_in: string[];
+}
+
+export interface LodgedPeriod {
+  lodgement_id: string;
+  labels_from: 'snapshot' | 'statement' | 'none';
+  label_form: 'raw' | 'presented' | null;
+  labels: Record<string, string> | null;
+  /** inputs: by what the record included; time: an older record, the list may show too much. */
+  identified_by: 'inputs' | 'time';
+  changes: LodgedPeriodChange[];
+  gst_change: string;
+  revised_matches_today: { statement_id: string } | null;
+}
+
+export interface IncludedChange {
+  source_lodgement_id: string;
+  source_from: string;
+  source_to: string;
+  key: string;
+  date: string;
+  labels: Record<string, string>;
+  gst: string;
+}
+
+/** T-0465: `POST /tax/bas/lodgements/:id/changes/answers`. */
+export interface AnswerLodgedChanges {
+  company_id: string;
+  keys: string[];
+  answer: 'included_later' | 'revised';
+  later_from?: string;
+  later_to?: string;
+  statement_id?: string;
+  reason: string;
 }
 
 /** An earlier decrease still waiting for its adjustment note (T-0460, RQ-0267). */
@@ -433,6 +507,9 @@ export interface GstReconciliation {
   reported_1a: string;
   /** GST-ADJ decreases of GST collected reported at 1B (T-0456); absent from older responses. */
   adjustment_1b?: string;
+  /** T-0465: GST of changes of earlier lodged periods included; of this period since its record. */
+  included_changes_tax?: string;
+  changes_since_lodgement?: string;
   unexplained: string;
   moved: MovedDecrease[];
 }
@@ -478,6 +555,12 @@ export interface ReportsClient {
     body: RecordStatement,
     idempotencyKey: string,
   ): Promise<LodgedBasSnapshot>;
+  /** T-0465: answer changes of a lodged period. */
+  answerLodgedChanges(
+    lodgementId: string,
+    body: AnswerLodgedChanges,
+    idempotencyKey: string,
+  ): Promise<{ lodgement_id: string; keys: string[]; replayed: boolean }>;
 }
 
 /** `?company_id=…&from=…` in the given order, leaving out empty values. */
@@ -578,5 +661,7 @@ export function createReportsClient(env: Pick<AppEnv, 'apiBase' | 'fetch'>): Rep
       post(`/tax/bas/lodgements/${encodeURIComponent(lodgementId)}/confirmation`, body, key),
     recordStatement: (lodgementId, body, key) =>
       post(`/tax/bas/lodgements/${encodeURIComponent(lodgementId)}/statements`, body, key),
+    answerLodgedChanges: (lodgementId, body, key) =>
+      post(`/tax/bas/lodgements/${encodeURIComponent(lodgementId)}/changes/answers`, body, key),
   };
 }
