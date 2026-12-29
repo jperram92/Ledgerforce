@@ -3,15 +3,16 @@
  * SS-PLAT-584; T-0516 accounting review 1 M1, rule of re-review 2 n2, DL-1844, DL-1849).
  * Opening balances carry no tax codes, so the sales and purchases of every day up to the opening
  * balance date are in the old system and in no LedgerForce BAS. This says which days of the period
- * are missing; the screen gives the next step (lodge this BAS from the old system, or enter those
- * documents with their tax codes). A warning, never a refusal.
+ * are missing; the screen gives the next step (apps/web reports/logic.ts booksStartText, accounting
+ * review 1, DL-1859). A warning, never a refusal.
  *
  * - With a live opening balance (its entry posted and not reversed): every period that starts on
  *   or before the balance date (conversion date - 1), the period's last day and periods wholly
  *   before it included (the worst case: the whole period is in the old system).
  * - Only without one: every period that starts before the first posted entry, leaving out
- *   opening-balance entries and their reversals ("any sales and purchases": the business may have
- *   had none). A company with no entry says nothing.
+ *   opening-balance entries, every reversal and every entry with a posted reversal (m1, DL-1859)
+ *   ("any sales and purchases": the business may have had none). A company with no entry says
+ *   nothing.
  * Reads only, under the caller's RLS: another tenant's company reads as none.
  */
 import type { Database } from '@ledgerforce/db';
@@ -69,10 +70,14 @@ export async function booksStartWarning(
       FROM app.journal_entry e
      WHERE e.company_id = ${q.companyId}::uuid AND e.status = 'posted'
        AND e.source_type <> ${OPENING_BALANCE}
-       AND NOT (e.source_type = 'ledger_reversal' AND EXISTS (
-             SELECT 1 FROM app.journal_entry o
-              WHERE o.tenant_id = e.tenant_id AND o.id = e.reversal_of_id
-                AND o.source_type = ${OPENING_BALANCE}))`.execute(trx);
+       -- Accounting review 1 m1 (DL-1859): a reversal is a correction, never where the books
+       -- start, and an entry with a posted reversal is cancelled (whatever its status says).
+       AND e.reversal_of_id IS NULL
+       AND NOT EXISTS (
+             SELECT 1 FROM app.journal_entry r
+              WHERE r.tenant_id = e.tenant_id AND r.reversal_of_id = e.id AND r.status = 'posted')`.execute(
+    trx,
+  );
   const firstEntry = first.rows[0]?.first_entry;
   if (!firstEntry || q.from >= firstEntry) return null;
   return {

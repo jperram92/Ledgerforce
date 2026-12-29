@@ -355,7 +355,7 @@ test.describe('T-0528 the books start inside the BAS period', () => {
         name: 'Sales and purchases missing from this BAS',
       });
       await expect(warning).toContainText(
-        'Your books in LedgerForce start on 1 Dec 2026, so sales and purchases from 1 Oct 2026 to 30 Nov 2026 are not in this BAS. Lodge this BAS from your old system, or enter those sales and purchases with their tax codes first.',
+        'Your books in LedgerForce start on 1 Dec 2026, so sales and purchases from 1 Oct 2026 to 30 Nov 2026 are not in this BAS. Lodge one BAS for the whole period: add the figures for those days from your old system to the figures here.',
       );
       // A warning, not a refusal: the figures are still shown.
       await expect(page.getByRole('table', { name: 'BAS labels' })).toHaveCount(1);

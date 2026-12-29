@@ -52,6 +52,7 @@ import {
   basNotStarted,
   basOldestUnrecorded,
   basPeriod,
+  booksStartHeading,
   booksStartNotes,
   dayWords,
   localToday,
@@ -1128,13 +1129,14 @@ function StoredNote({ snapshot, lodgedOn }: { snapshot: LodgedBasSnapshot; lodge
 }
 
 /** T-0528 (SS-PLAT-584): the books start inside this period; the fact and the next step. */
-function BooksStartWarning({ text, recorded }: { text: string; recorded: string | null }) {
+function BooksStartWarning({ heading, notes }: { heading: string; notes: readonly string[] }) {
   const id = useId();
   return (
     <section className="admin-block bas-warning" aria-labelledby={id}>
-      <h2 id={id}>Sales and purchases missing from this BAS</h2>
-      <p>{text}</p>
-      {recorded ? <p className="admin-note">{recorded}</p> : null}
+      <h2 id={id}>{heading}</h2>
+      {notes.map((n) => (
+        <p key={n}>{n}</p>
+      ))}
     </section>
   );
 }
@@ -1414,9 +1416,13 @@ export function BasPreparationPage({ search }: { search: RangeSearch }) {
             <>
               {/* T-0528: before the lodgement form, so it is read before recording. */}
               {(() => {
-                const notes = booksStartNotes(bas.books_start, bas.books_start_recorded, bas.basis);
+                const notes = booksStartNotes(bas.books_start, bas.books_start_recorded, {
+                  basis: bas.basis,
+                  periodTo: bas.to,
+                  lodged: bas.lodgement !== null,
+                });
                 return notes ? (
-                  <BooksStartWarning text={notes.text} recorded={notes.recorded} />
+                  <BooksStartWarning heading={booksStartHeading(bas.basis)} notes={notes} />
                 ) : null;
               })()}
               <div className="admin-block">

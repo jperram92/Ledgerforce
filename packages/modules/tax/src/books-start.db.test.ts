@@ -170,4 +170,33 @@ describe('SS-PLAT-584 the BAS says when its period starts on or before the books
       missingTo: '2026-11-02',
     });
   });
+
+  it('accounting review 1 m1: a mistake reversed, and its reversal, do not set the first entry', async () => {
+    const co = await f.addCompany('Reversed Mistake Pty Ltd');
+    await quarterly(f, co);
+    await entry(f, co, '2026-11-20');
+    // A mistaken entry dated 5 October, reversed on 5 October.
+    const mistake = await entry(f, co, '2026-10-05');
+    await f.inTenant((trx) =>
+      f.insertEntry(
+        trx,
+        [
+          { code: '3000', debit: '100.0000' },
+          { code: '1010', credit: '100.0000' },
+        ],
+        {
+          company: co,
+          entryDate: '2026-10-05',
+          sourceType: 'ledger_reversal',
+          reversalOf: mistake,
+        },
+      ),
+    );
+    expect(await warning(f, co, OCT)).toEqual({
+      kind: 'first_entry',
+      startsOn: '2026-11-20',
+      missingFrom: '2026-10-01',
+      missingTo: '2026-11-19',
+    });
+  });
 });
