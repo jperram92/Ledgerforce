@@ -7,14 +7,19 @@
  *   dated before the invoice is refused, each in plain words with what to do.
  */
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { recordReceipt } from '@ledgerforce/ar';
+import { createCompanyBankAccount } from '@ledgerforce/bank';
+import { LocalKeyringKms } from '@ledgerforce/shared/crypto';
 import { entrySeriesFor, SOURCE_TYPES } from '@ledgerforce/ledger';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { parseOpenItemsCsv, parseTrialBalanceCsv, postOpeningBalance } from '@ledgerforce/setup';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApi, type Api } from '../app.ts';
 
+const kms = LocalKeyringKms.fromJson(
+  JSON.stringify({ active: 'k1', keys: { k1: randomBytes(32).toString('base64') } }),
+);
 let f: LedgerFixture;
 let api: Api;
 const parties = new Map<string, string>();
@@ -319,5 +324,29 @@ describe('SS-PLAT-591 the same payment entered twice is shown before saving [T-0
       'auditor',
     );
     expect(bad.status).toBe(400);
+  });
+});
+
+describe('SS-PLAT-589 where a payment can be deposited [T-0537]', () => {
+  it('GET /ar/deposit-accounts lists the active bank accounts, masked, with their GL account (ar.receipt.record)', async () => {
+    const id = await f.inTenant((trx) =>
+      createCompanyBankAccount(trx, kms, f.companyId, {
+        name: 'Operating',
+        bsb: '062000',
+        accountNumber: '12345678',
+        accountName: 'Harbour & Co Pty Ltd',
+        currency: 'AUD',
+        glAccountId: f.acct['1010'] ?? '',
+      }),
+    );
+    const res = await call('GET', `/ar/deposit-accounts?company_id=${f.companyId}`, 'arClerk');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      accounts: [
+        { id, name: 'Operating', account_number: '***678', gl_account_id: f.acct['1010'] },
+      ],
+    });
+    const auditor = await call('GET', `/ar/deposit-accounts?company_id=${f.companyId}`, 'auditor');
+    expect(auditor.status).toBe(403);
   });
 });

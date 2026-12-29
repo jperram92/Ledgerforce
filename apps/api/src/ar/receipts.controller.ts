@@ -38,6 +38,7 @@ import {
   type DocumentOutbox,
   type ReceiptView,
 } from '@ledgerforce/ar';
+import { listCompanyBankAccounts } from '@ledgerforce/bank';
 import { requestPaymentLinkCheck } from '@ledgerforce/connector-stripe';
 import { AllocationError, PostingError, type PostingOutbox } from '@ledgerforce/ledger';
 import type { Request, Response } from 'express';
@@ -232,6 +233,27 @@ export class ArReceiptsController {
       }
     }
     return viewOf(r);
+  }
+
+  /**
+   * Where a payment can be deposited (T-0537): the company's active bank accounts, masked, with
+   * the GL account the receipt debits (`deposit_to.account_id`). Undeposited funds is not offered
+   * (RQ-0274 F1: no page banks undeposited receipts yet).
+   */
+  @Get('deposit-accounts')
+  @RequirePermission('ar.receipt.record')
+  async depositAccounts(@Query('company_id') companyId: unknown) {
+    const list = await listCompanyBankAccounts(this.tx.get(), uuid(companyId, 'company_id'));
+    return {
+      accounts: list
+        .filter((a) => a.status === 'active')
+        .map((a) => ({
+          id: a.id,
+          name: a.name,
+          account_number: a.accountNumber,
+          gl_account_id: a.glAccountId,
+        })),
+    };
   }
 
   /** Receipts that may be the same payment (T-0537): same customer and amount, within 7 days. */
