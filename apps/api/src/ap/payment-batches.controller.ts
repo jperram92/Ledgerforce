@@ -51,6 +51,8 @@ import {
   type PaymentBatchNames,
   paymentProposal,
   type PaymentProposal,
+  listBatchRemittances,
+  requestRemittanceResend,
   releasePaymentBatch,
   type PaymentBatchView,
   type PaymentConfirmationView,
@@ -64,7 +66,8 @@ import { contentDispositionAttachment } from '../security/content-disposition.ts
 import { requireKey } from '../settings/settings-common.ts';
 import { InvalidSodSubject, SoD, type SubjectFrom } from '../sod/sod.decorator.ts';
 import { AuditTrail, TenantTx } from '../tenancy/tenant-tx.ts';
-import { KMS, POSTING_OUTBOX } from '../tokens.ts';
+import { DOCUMENT_OUTBOX, KMS, POSTING_OUTBOX } from '../tokens.ts';
+import type { DocumentOutbox } from '@ledgerforce/ar';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const bad = (message: string): never => {
@@ -316,6 +319,7 @@ export class ApPaymentBatchesController {
     private readonly audit: AuditTrail,
     @Inject(KMS) private readonly kms: Kms | null,
     @Inject(POSTING_OUTBOX) private readonly outbox: PostingOutbox | null,
+    @Inject(DOCUMENT_OUTBOX) private readonly documents: DocumentOutbox | null,
   ) {}
 
   @Put(':id')
@@ -408,7 +412,60 @@ export class ApPaymentBatchesController {
         return refusal(e);
       },
     );
-    return namedViewOf(b, await paymentBatchNames(trx, b));
+    const remittances = await listBatchRemittances(trx, uuid(companyId, 'company_id'), b.batchId);
+    return {
+      ...namedViewOf(b, await paymentBatchNames(trx, b)),
+      // T-0531 (ADR-0153 point 4): each advice attempt, recipients masked.
+      remittances: remittances.map((r) => ({
+        party_id: r.partyId,
+        party_name: r.partyName,
+        attempt: r.attempt,
+        origin: r.origin,
+        status: r.status,
+        recipients: r.recipients,
+        sent_by: r.sentBy,
+        created_at: r.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  /**
+   * Ask for one supplier's remittance advice to be sent again (T-0531, ADR-0153 point 4): the
+   * worker sends it with a new dedupe key. 202 when queued; a repeat of the key answers 200.
+   */
+  @Post(':id/remittances/:partyId/resend')
+  @HttpCode(202)
+  @RequirePermission('ap.payment_batch.release')
+  async resend(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Headers('idempotency-key') key: string | undefined,
+    @Param('id') id: string,
+    @Param('partyId') partyId: string,
+    @Query('company_id') companyId: string | undefined,
+  ) {
+    requireKey(key);
+    if (!this.documents) throw new ServiceUnavailableException({ error: 'queue_not_configured' });
+    const by = actorOf(req);
+    const r = await requestRemittanceResend(
+      this.tx.get(),
+      {
+        companyId: uuid(companyId, 'company_id'),
+        batchId: uuid(id, 'id'),
+        partyId: uuid(partyId, 'partyId'),
+        requestKey: key as string,
+        ...(by ? { requestedBy: by } : {}),
+      },
+      { outbox: this.documents },
+    ).catch(refusal);
+    if (r.replayed) res.status(200);
+    else
+      this.audit.describe({
+        entityType: 'payment_batch',
+        entityId: id.toLowerCase(),
+        after: { remittance_resend_requested: partyId.toLowerCase() },
+      });
+    return r;
   }
 
   @Post(':id/release')

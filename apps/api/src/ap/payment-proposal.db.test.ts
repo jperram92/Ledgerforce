@@ -12,7 +12,7 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { seedPayablesCompany, type PayablesFixture } from '@ledgerforce/ap/testing';
-import { ledgerOutbox } from '@ledgerforce/outbox';
+import { enqueue, ledgerOutbox } from '@ledgerforce/outbox';
 import { createLedgerFixture, type LedgerFixture } from '@ledgerforce/ledger/testing';
 import { createOutboxHarness, type OutboxHarness } from '@ledgerforce/outbox/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -76,6 +76,7 @@ beforeAll(async () => {
     databaseUrl: f.tdb.url('lf_app'),
     sessions: {},
     postingOutbox: ledgerOutbox(boss),
+    documentOutbox: { publish: async (trx, e) => void (await enqueue(trx, boss, e)) },
   });
   if (!api.sessions) throw new Error('sessions not configured');
   for (const who of Object.keys(people)) {
@@ -222,5 +223,54 @@ describe('SS-PLAT-588 confirming on a real date and the batches waiting for it',
       days_awaiting_confirmation: null,
       awaiting_confirmation_too_long: false,
     });
+  });
+});
+
+describe('SS-PLAT-588 remittance advices on the batch page', () => {
+  it('SS-PLAT-588 the batch lists its advices; a releaser asks for one to be sent again (202, once per key, audited)', async () => {
+    const list = (await (await call('GET', `/ap/payment-batches?${q()}`, 'viewer')).json()) as {
+      batches: { id: string }[];
+    };
+    const id = list.batches[0]?.id ?? '';
+    const view = (await (
+      await call('GET', `/ap/payment-batches/${id}?${q()}`, 'viewer')
+    ).json()) as {
+      remittances: unknown[];
+      payments: { party_id: string }[];
+    };
+    expect(view.remittances).toEqual([]);
+    const party = view.payments[0]?.party_id ?? '';
+    const path = `/ap/payment-batches/${id}/remittances/${party}/resend?${q()}`;
+    const post = (who: string, key?: string) =>
+      fetch(`${api.url}${path}`, {
+        method: 'POST',
+        headers: {
+          'sec-fetch-site': 'same-origin',
+          cookie: `lf_session=${cookies.get(who) ?? ''}`,
+          ...(key ? { 'idempotency-key': key } : {}),
+        },
+      });
+    expect((await post('releaser')).status).toBe(400);
+    expect((await post('apClerk', 'k-1')).status).toBe(403);
+    const first = await post('releaser', 'k-1');
+    expect(first.status).toBe(202);
+    expect(await first.json()).toEqual({ queued: true, replayed: false });
+    const again = await post('releaser', 'k-1');
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual({ queued: true, replayed: true });
+    const events = await f.admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM app.outbox_event
+        WHERE tenant_id = $1 AND topic = 'ap.remittance.resend_requested' AND aggregate_id = $2`,
+      [f.tenantId, id],
+    );
+    expect(events.rows[0]?.n).toBe(1);
+    const audit = await f.admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM audit.audit_log
+        WHERE tenant_id = $1 AND action = 'POST /ap/payment-batches/:id/remittances/:partyId/resend'
+          AND after ? 'remittance_resend_requested'`,
+      [f.tenantId],
+    );
+    // Every request is audited; the queued one names the supplier.
+    expect(audit.rows[0]?.n).toBe(1);
   });
 });

@@ -9,6 +9,7 @@
  *
  * At start it reports pgboss functions whose search_path pin was lost (pgboss-pins.ts, T-0331).
  */
+import { paymentOutboxHandlers } from '@ledgerforce/ap';
 import { writeFileSync } from 'node:fs';
 import { databaseUrlFromEnv } from '@ledgerforce/db';
 import { reminderEmailHandler, SmtpSender, smtpConfigFromEnv } from '@ledgerforce/email';
@@ -125,9 +126,14 @@ if (!renderer) {
 }
 if (sender) {
   registry.register(reminderEmailHandler({ sender }));
+  // Remittance advices (T-0531, ADR-0153 point 4): only for confirmations made after migration
+  // 0126 (remittance_auto); a supplier without a Remittance contact becomes a Sync issue.
+  for (const handler of paymentOutboxHandlers({ sender, outbox: documentOutbox })) {
+    registry.register(handler);
+  }
 } else {
   console.warn(
-    'LF_SMTP_URL / LF_SMTP_FROM not set: invoice, reminder and security notice emails are not sent',
+    'LF_SMTP_URL / LF_SMTP_FROM not set: invoice, reminder, remittance and security notice emails are not sent',
   );
 }
 // Stripe refunds (security review r14 M1, ADR-0113). The read-only checks and notices are

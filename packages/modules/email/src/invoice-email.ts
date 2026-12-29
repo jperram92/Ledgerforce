@@ -716,6 +716,13 @@ export interface RemittanceAdvice {
     readonly amount: string;
     readonly reference?: string;
   }[];
+  /** The last three characters of the account paid (T-0538, design §6.6); never more. */
+  readonly accountLast3?: string;
+  /**
+   * Which attempt this is for the supplier and reference (T-0531): 1 keeps the original dedupe
+   * key; a later attempt (sent again) has its own key, so it is emailed again.
+   */
+  readonly attempt?: number;
 }
 
 /** "2750.00" → 275000n cents (amounts are cents; extra decimals are not expected here). */
@@ -737,10 +744,13 @@ export async function sendRemittanceAdvice(
   }
   const company = await trx
     .selectFrom('app.company')
-    .select(['name', 'legal_name'])
+    .select(['name', 'legal_name', 'abn'])
     .where('id', '=', a.companyId)
     .executeTakeFirstOrThrow();
   const payer = company.legal_name ?? company.name;
+  const abn = company.abn?.replace(/^(\d{2})(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3 $4');
+  const last3 =
+    a.accountLast3 && /^[0-9A-Za-z-]{1,3}$/.test(a.accountLast3) ? a.accountLast3 : null;
   const total = a.bills.reduce((s, b) => s + cents(b.amount), 0n);
   const lines = a.bills.map(
     (b) =>
@@ -750,7 +760,10 @@ export async function sendRemittanceAdvice(
   return sendOnce(trx, deps.sender, {
     companyId: a.companyId,
     purpose: 'remittance',
-    key: `remittance:${a.partyId}:${a.paymentReference}`,
+    key:
+      (a.attempt ?? 1) > 1
+        ? `remittance:${a.partyId}:${a.paymentReference}:${String(a.attempt)}`
+        : `remittance:${a.partyId}:${a.paymentReference}`,
     message: {
       to: recipients.to,
       cc: recipients.cc,
@@ -758,7 +771,9 @@ export async function sendRemittanceAdvice(
       text:
         `${payer} paid ${formatMoney(fromCents(total))} on ${formatDate(a.paymentDate)} ` +
         `(reference ${a.paymentReference}) for:\n${lines.join('\n')}\n` +
-        `  ${'Total'.padEnd(20)} ${''.padEnd(32)} ${formatMoney(fromCents(total))}\n`,
+        `  ${'Total'.padEnd(20)} ${''.padEnd(32)} ${formatMoney(fromCents(total))}\n` +
+        (last3 ? `\nPaid to your account ending ${last3}.\n` : '') +
+        (abn ? `${payer} ABN ${abn}\n` : ''),
     },
   });
 }

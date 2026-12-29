@@ -90,7 +90,13 @@ Suppliers came only from Salesforce. In practice none arrive: Account Types are 
      add.
    - **Sending again.** `POST /ap/payment-batches/:id/remittances/:partyId/resend`
      (`ap.payment_batch.release`, Idempotency-Key, audited) sends again with a new dedupe key per
-     attempt.
+     attempt. Built 2026-12-29: the API has no email sender, so the route queues an
+     `ap.remittance.resend_requested` event (202; a repeat of the key answers 200 and queues
+     nothing) and the worker sends it, recording who asked.
+   - **No contact, as built.** The supplier's row is `no_recipient` and an
+     `ap.remittance.no_recipient` event is queued in the same transaction; its handler fails
+     permanently (a Sync issue naming the supplier and what to add) until a Remittance contact
+     exists, and then sends the advice. The other suppliers' advices are never held back.
    - The batch view lists the advices.
 5. **Segregation is unchanged** (design §6.5): the four UC-06 rules, and small-team exceptions only
    as `evaluateSod` allows. The pages ask for the exception reason once per action, and only when
