@@ -8,6 +8,10 @@
  * the receipt's open item (customer credit) and can be allocated later with allocateReceipt.
  * An invoice's payment status is derived from its open item — unpaid, partially_paid or paid —
  * so a posted (frozen) invoice row never changes. Money is decimal strings; no floating point.
+ *
+ * T-0124 (DL-1860): an invoice brought over from the old system (an opening AR item, GP-037) is an
+ * allocation target too, named by its opening item id; its open item is the opening balance
+ * entry's AR line of the same line number. The receipt's journal does not change.
  */
 import type { Database } from '@ledgerforce/db';
 import {
@@ -25,7 +29,12 @@ type Trx = Transaction<Database>;
 
 export const RECEIPT_NUMBER_SERIES = 'ar_receipt_document';
 
-export type ReceiptErrorCode = 'INVALID_RECEIPT' | 'OVER_ALLOCATED' | 'RECEIPT_NOT_FOUND';
+export type ReceiptErrorCode =
+  | 'INVALID_RECEIPT'
+  | 'OVER_ALLOCATED'
+  | 'RECEIPT_NOT_FOUND'
+  /** T-0537 (DL-1856): a payment cannot pay an invoice dated after it. */
+  | 'ALLOCATION_BEFORE_INVOICE';
 
 export class ReceiptError extends Error {
   readonly code: ReceiptErrorCode;
@@ -53,8 +62,12 @@ export interface ReceiptInput {
    * payment received through Stripe into the clearing account (GP-003, T-0074).
    */
   readonly sourceType?: 'ar_receipt' | 'payments_stripe_charge';
-  readonly allocations: readonly { readonly invoiceId: string; readonly amount: string }[];
+  readonly allocations: readonly ReceiptAllocation[];
 }
+
+/** What a receipt pays: a LedgerForce invoice, or an invoice from the old system (T-0124). */
+export type AllocationTarget = { readonly invoiceId: string } | { readonly openingItemId: string };
+export type ReceiptAllocation = AllocationTarget & { readonly amount: string };
 
 export interface ReceiptView {
   readonly receiptId: string;
@@ -98,13 +111,118 @@ async function viewOf(
   };
 }
 
+/** The open item an allocation goes to, refused in plain words when it cannot take it. */
+async function targetOf(
+  trx: Trx,
+  companyId: string,
+  partyId: string,
+  t: AllocationTarget,
+): Promise<{ id: string; openAmount: string; documentNo: string; documentDate: string }> {
+  if ('invoiceId' in t) {
+    const inv = await trx
+      .selectFrom('app.sales_invoice')
+      .select(['party_id', 'status', 'entry_id', 'invoice_no'])
+      .select(sql<string>`to_char(issue_date, 'YYYY-MM-DD')`.as('issue_day'))
+      .where('company_id', '=', companyId)
+      .where('id', '=', t.invoiceId)
+      .executeTakeFirst();
+    if (!inv || inv.status !== 'posted' || !inv.entry_id) {
+      throw new ReceiptError(
+        'INVALID_RECEIPT',
+        `invoice ${t.invoiceId} is not a posted invoice of this company`,
+      );
+    }
+    if (inv.party_id !== partyId) {
+      throw new ReceiptError(
+        'INVALID_RECEIPT',
+        `invoice ${t.invoiceId} belongs to another customer`,
+      );
+    }
+    const [to] = await subledgerEntriesOf(trx, inv.entry_id);
+    if (!to) throw new ReceiptError('INVALID_RECEIPT', 'receipt or invoice has no open item');
+    return { ...to, documentNo: inv.invoice_no ?? t.invoiceId, documentDate: inv.issue_day };
+  }
+  const o = (
+    await sql<{
+      kind: string;
+      party_id: string;
+      document_no: string;
+      document_day: string;
+      status: string;
+      sid: string | null;
+      open_amount: string | null;
+    }>`
+      SELECT i.kind, i.party_id::text, i.document_no,
+             to_char(i.document_date, 'YYYY-MM-DD') AS document_day, e.status, s.id::text AS sid,
+             s.open_amount::text
+        FROM app.opening_balance_item i
+        JOIN app.opening_balance ob ON ob.tenant_id = i.tenant_id AND ob.id = i.opening_balance_id
+        JOIN app.journal_entry e ON e.tenant_id = ob.tenant_id AND e.id = ob.entry_id
+        LEFT JOIN app.subledger_entry s
+          ON s.tenant_id = i.tenant_id AND s.entry_id = ob.entry_id AND s.line_no = i.line_no
+       WHERE i.company_id = ${companyId}::uuid AND i.id = ${t.openingItemId}::uuid`.execute(trx)
+  ).rows[0];
+  if (!o)
+    throw new ReceiptError(
+      'INVALID_RECEIPT',
+      `opening item ${t.openingItemId} is not an opening item of this company`,
+    );
+  if (o.kind !== 'ar' || !o.sid || o.open_amount === null)
+    throw new ReceiptError(
+      'INVALID_RECEIPT',
+      `opening item ${o.document_no} is a supplier's bill, not an invoice`,
+    );
+  if (o.status !== 'posted')
+    throw new ReceiptError(
+      'INVALID_RECEIPT',
+      `opening item ${o.document_no} belongs to an opening balance that was reversed`,
+    );
+  if (o.party_id !== partyId)
+    throw new ReceiptError(
+      'INVALID_RECEIPT',
+      `opening item ${o.document_no} belongs to another customer`,
+    );
+  return {
+    id: o.sid,
+    openAmount: o.open_amount,
+    documentNo: o.document_no,
+    documentDate: o.document_day,
+  };
+}
+
+const DAY_WORDS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+const dayWords = (d: string) =>
+  `${String(Number(d.slice(8, 10)))} ${DAY_WORDS[Number(d.slice(5, 7)) - 1] ?? ''} ${d.slice(0, 4)}`;
+
+/** T-0537 (DL-1856): an allocation dated before its invoice is refused, saying what to do. */
+function notBefore(date: string, to: { documentNo: string; documentDate: string }): void {
+  if (date < to.documentDate)
+    throw new ReceiptError(
+      'ALLOCATION_BEFORE_INVOICE',
+      `The payment is dated ${dayWords(date)}, before invoice ${to.documentNo} (dated ${dayWords(to.documentDate)}), so it cannot pay it. Check the payment date, or record the payment without that invoice and allocate it later.`,
+    );
+}
+
 async function applyToInvoice(
   trx: Trx,
   c: {
     companyId: string;
     partyId: string;
     receiptEntryId: string;
-    invoiceId: string;
+    target: AllocationTarget;
     amount: string;
     date: string;
     key: string;
@@ -113,25 +231,10 @@ async function applyToInvoice(
   if (!AMOUNT_RE.test(c.amount) || !new Decimal(c.amount).gt(0)) {
     throw new ReceiptError('INVALID_RECEIPT', 'an allocation must be > 0 with ≤ 2 decimals');
   }
-  const inv = await trx
-    .selectFrom('app.sales_invoice')
-    .select(['party_id', 'status', 'entry_id'])
-    .where('company_id', '=', c.companyId)
-    .where('id', '=', c.invoiceId)
-    .executeTakeFirst();
-  if (!inv || inv.status !== 'posted' || !inv.entry_id) {
-    throw new ReceiptError(
-      'INVALID_RECEIPT',
-      `invoice ${c.invoiceId} is not a posted invoice of this company`,
-    );
-  }
-  if (inv.party_id !== c.partyId) {
-    throw new ReceiptError('INVALID_RECEIPT', `invoice ${c.invoiceId} belongs to another customer`);
-  }
   const [from] = await subledgerEntriesOf(trx, c.receiptEntryId);
-  const [to] = await subledgerEntriesOf(trx, inv.entry_id);
-  if (!from || !to)
-    throw new ReceiptError('INVALID_RECEIPT', 'receipt or invoice has no open item');
+  if (!from) throw new ReceiptError('INVALID_RECEIPT', 'receipt or invoice has no open item');
+  const to = await targetOf(trx, c.companyId, c.partyId, c.target);
+  notBefore(c.date, to);
   const amount = new Decimal(c.amount);
   // A repeat of a key already recorded goes straight to the ledger, which replays it (or refuses
   // IDEMPOTENCY_CONFLICT when the repeat differs); the open amounts no longer cover it (T-0151).
@@ -189,6 +292,18 @@ export async function recordReceipt(
       `allocations ${numeric(allocated)} exceed the receipt ${numeric(c.amount)}`,
     );
   }
+  // Every allocation is checked before anything posts (T-0124, T-0537): its target, and that the
+  // payment is not dated before it.
+  for (const a of c.allocations)
+    notBefore(
+      c.receiptDate,
+      await targetOf(
+        trx,
+        companyId,
+        c.partyId,
+        'invoiceId' in a ? { invoiceId: a.invoiceId } : { openingItemId: a.openingItemId },
+      ),
+    );
   const debitAccount =
     'undeposited' in c.depositTo
       ? (
@@ -239,7 +354,7 @@ export async function recordReceipt(
       companyId,
       partyId: c.partyId,
       receiptEntryId: posted.entryId,
-      invoiceId: a.invoiceId,
+      target: 'invoiceId' in a ? { invoiceId: a.invoiceId } : { openingItemId: a.openingItemId },
       amount: a.amount,
       // DL-1455: on the entry's date; the lock-date policy may have moved it past the receipt date.
       date: posted.entryDate,
@@ -252,10 +367,9 @@ export async function recordReceipt(
 /** Allocate (part of) an existing receipt's unallocated amount to an invoice of the same customer. */
 export async function allocateReceipt(
   trx: Trx,
-  c: {
+  c: AllocationTarget & {
     companyId: string;
     receiptId: string;
-    invoiceId: string;
     amount: string;
     allocationDate: string;
     /**
@@ -289,7 +403,7 @@ export async function allocateReceipt(
     companyId,
     partyId: r.party_id,
     receiptEntryId: r.entry_id,
-    invoiceId: c.invoiceId,
+    target: 'invoiceId' in c ? { invoiceId: c.invoiceId } : { openingItemId: c.openingItemId },
     amount: c.amount,
     date: c.allocationDate,
     key,
@@ -381,4 +495,82 @@ export async function invoicePaymentStatus(
       ? 'unpaid'
       : 'partially_paid';
   return { status, open: numeric(open) };
+}
+
+/** A customer's item still owed: a posted invoice, or an invoice from the old system (T-0124). */
+export interface OpenItem {
+  readonly kind: 'invoice' | 'opening';
+  readonly id: string;
+  readonly documentNo: string;
+  readonly documentDate: string;
+  readonly dueDate: string;
+  readonly partyId: string;
+  readonly partyName: string;
+  readonly amount: string;
+  readonly open: string;
+}
+
+/**
+ * What a customer (or, without partyId, every customer) still owes, oldest first: posted invoices
+ * and the opening AR items of the live opening balance whose open amount is above zero
+ * (T-0124, T-0537). `amount` keeps those with exactly that open amount (the bank page's check).
+ */
+export async function openItemsOf(
+  trx: Trx,
+  q: { companyId: string; partyId?: string; amount?: string },
+): Promise<OpenItem[]> {
+  const companyId = q.companyId.toLowerCase();
+  const party = q.partyId ?? null;
+  const rows = (
+    await sql<{
+      kind: OpenItem['kind'];
+      id: string;
+      document_no: string;
+      document_date: string;
+      due_date: string;
+      party_id: string;
+      party_name: string;
+      amount: string;
+      open: string;
+    }>`
+      SELECT * FROM (
+        SELECT 'invoice' AS kind, v.id::text, v.invoice_no AS document_no,
+               to_char(v.issue_date, 'YYYY-MM-DD') AS document_date,
+               to_char(v.due_date, 'YYYY-MM-DD') AS due_date, v.party_id::text,
+               p.legal_name AS party_name, v.gross_total::text AS amount,
+               (SELECT sum(s.open_amount) FROM app.subledger_entry s
+                 WHERE s.tenant_id = v.tenant_id AND s.entry_id = v.entry_id
+                   AND s.control_role = 'AR_CONTROL')::text AS open
+          FROM app.sales_invoice v
+          JOIN app.party p ON p.tenant_id = v.tenant_id AND p.id = v.party_id
+         WHERE v.company_id = ${companyId}::uuid AND v.status = 'posted' AND v.entry_id IS NOT NULL
+           AND (${party}::uuid IS NULL OR v.party_id = ${party}::uuid)
+        UNION ALL
+        SELECT 'opening', i.id::text, i.document_no, to_char(i.document_date, 'YYYY-MM-DD'),
+               to_char(i.due_date, 'YYYY-MM-DD'), i.party_id::text, p.legal_name,
+               i.amount::text, s.open_amount::text
+          FROM app.opening_balance_item i
+          JOIN app.opening_balance ob ON ob.tenant_id = i.tenant_id AND ob.id = i.opening_balance_id
+          JOIN app.journal_entry e ON e.tenant_id = ob.tenant_id AND e.id = ob.entry_id
+          JOIN app.subledger_entry s
+            ON s.tenant_id = i.tenant_id AND s.entry_id = ob.entry_id AND s.line_no = i.line_no
+          JOIN app.party p ON p.tenant_id = i.tenant_id AND p.id = i.party_id
+         WHERE i.company_id = ${companyId}::uuid AND i.kind = 'ar' AND e.status = 'posted'
+           AND (${party}::uuid IS NULL OR i.party_id = ${party}::uuid)
+      ) x
+      WHERE x.open::numeric > 0
+        AND (${q.amount ?? null}::numeric IS NULL OR x.open::numeric = ${q.amount ?? null}::numeric)
+      ORDER BY x.document_date, x.document_no, x.id`.execute(trx)
+  ).rows;
+  return rows.map((r) => ({
+    kind: r.kind,
+    id: r.id,
+    documentNo: r.document_no,
+    documentDate: r.document_date,
+    dueDate: r.due_date,
+    partyId: r.party_id,
+    partyName: r.party_name,
+    amount: numeric(r.amount),
+    open: numeric(r.open),
+  }));
 }

@@ -5,6 +5,10 @@
  * required since T-0151: a repeat replays, DL-0490); GET /ar/receipts lists receipts with their
  * unallocated amount (ar.read, T-0151);
  * GET /ar/invoices/:id/payment-status reads Paid / Partially paid (ar.read).
+ * T-0124 (DL-1860): an allocation names `invoice_id` or `opening_item_id` (an invoice brought over
+ * from the old system); GET /ar/open-items lists what customers still owe, both kinds (ar.read).
+ * T-0537 (DL-1856): a receipt or allocation dated after today anywhere (UTC+14, no company time
+ * zone is stored) is refused; one dated before its invoice is refused by the ar module.
  */
 import {
   BadRequestException,
@@ -26,8 +30,10 @@ import {
   allocateReceipt,
   invoicePaymentStatus,
   listReceipts,
+  openItemsOf,
   ReceiptError,
   recordReceipt,
+  type AllocationTarget,
   type DocumentOutbox,
   type ReceiptView,
 } from '@ledgerforce/ar';
@@ -37,7 +43,8 @@ import type { Request, Response } from 'express';
 import { principalOf, tokenPrincipalOf } from '../auth/session-tenant-resolver.ts';
 import { RequirePermission } from '../authz/permission.decorator.ts';
 import { AuditTrail, TenantTx } from '../tenancy/tenant-tx.ts';
-import { DOCUMENT_OUTBOX, POSTING_OUTBOX } from '../tokens.ts';
+import type { Clock } from '../auth/session.service.ts';
+import { CLOCK, DOCUMENT_OUTBOX, POSTING_OUTBOX } from '../tokens.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -62,6 +69,21 @@ const uuid = (v: unknown, name: string): string =>
 const str = (v: unknown, name: string): string =>
   typeof v === 'string' ? v : bad(`${name} is required`);
 
+const AMOUNT = /^\d{1,15}(\.\d{1,2})?$/;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayWords = (d: string) =>
+  `${String(Number(d.slice(8, 10)))} ${MONTHS[Number(d.slice(5, 7)) - 1] ?? ''} ${d.slice(0, 4)}`;
+
+/** An allocation's target: exactly one of invoice_id and opening_item_id (T-0124). */
+function targetOf(o: Record<string, unknown>, at: string): AllocationTarget {
+  const inv = o['invoice_id'];
+  const opening = o['opening_item_id'];
+  if (inv !== undefined && opening !== undefined)
+    return bad(`${at} names invoice_id or opening_item_id, not both`);
+  if (opening !== undefined) return { openingItemId: uuid(opening, `${at}opening_item_id`) };
+  return { invoiceId: uuid(inv, `${at}invoice_id`) };
+}
+
 const viewOf = (r: ReceiptView) => ({
   id: r.receiptId,
   receipt_no: r.receiptNo,
@@ -80,7 +102,18 @@ export class ArReceiptsController {
     // T-0501 security review M1 (DL-1794): the receipt's entry raises ledger.entry.posted, so a
     // payment link emailed for the old amount is switched off.
     @Inject(POSTING_OUTBOX) private readonly posting: PostingOutbox | null,
+    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
+
+  /** T-0537: refused when after today anywhere (UTC+14), so a real Australian today never is. */
+  private notFuture(date: string, what: string): void {
+    const latest = new Date(this.clock.now().getTime() + 14 * 3_600_000).toISOString().slice(0, 10);
+    if (date > latest)
+      throw new UnprocessableEntityException({
+        error: 'RECEIPT_DATE_IN_FUTURE',
+        message: `The ${what} ${dayWords(date)} is after today. Enter the day the money arrived.`,
+      });
+  }
 
   @Post('receipts')
   @HttpCode(201)
@@ -99,6 +132,7 @@ export class ArReceiptsController {
       bad(`method must be one of ${METHODS.join(', ')}`);
     const date = str(b['receipt_date'], 'receipt_date');
     if (!DATE.test(date)) bad('receipt_date must be YYYY-MM-DD');
+    this.notFuture(date, 'payment date');
     const deposit = obj(b['deposit_to']);
     const allocations = Array.isArray(b['allocations']) ? (b['allocations'] as unknown[]) : [];
     const createdBy = principalOf(req)?.userId ?? tokenPrincipalOf(req)?.userId;
@@ -118,7 +152,7 @@ export class ArReceiptsController {
         idempotencyKey: key,
         ...(createdBy ? { createdBy } : {}),
         allocations: allocations.map((a) => ({
-          invoiceId: uuid(obj(a)['invoice_id'], 'allocations[].invoice_id'),
+          ...targetOf(obj(a), 'allocations[].'),
           amount: str(obj(a)['amount'], 'allocations[].amount'),
         })),
       },
@@ -171,10 +205,11 @@ export class ArReceiptsController {
     const b = obj(body);
     const date = str(b['allocation_date'], 'allocation_date');
     if (!DATE.test(date)) bad('allocation_date must be YYYY-MM-DD');
+    this.notFuture(date, 'allocation date');
     const r = await allocateReceipt(this.tx.get(), {
       companyId: uuid(b['company_id'], 'company_id'),
       receiptId: uuid(id, 'id'),
-      invoiceId: uuid(b['invoice_id'], 'invoice_id'),
+      ...targetOf(b, ''),
       amount: str(b['amount'], 'amount'),
       allocationDate: date,
       idempotencyKey: key,
@@ -196,6 +231,36 @@ export class ArReceiptsController {
       }
     }
     return viewOf(r);
+  }
+
+  /** What customers still owe (T-0124, T-0537): posted invoices and opening AR items, oldest first. */
+  @Get('open-items')
+  @RequirePermission('ar.read')
+  async openItems(
+    @Query('company_id') companyId: unknown,
+    @Query('party_id') partyId: unknown,
+    @Query('amount') amount: unknown,
+  ) {
+    if (amount !== undefined && (typeof amount !== 'string' || !AMOUNT.test(amount)))
+      bad('amount must be a decimal with at most 2 places');
+    const rows = await openItemsOf(this.tx.get(), {
+      companyId: uuid(companyId, 'company_id'),
+      ...(partyId === undefined ? {} : { partyId: uuid(partyId, 'party_id') }),
+      ...(typeof amount === 'string' ? { amount } : {}),
+    });
+    return {
+      items: rows.map((i) => ({
+        kind: i.kind,
+        id: i.id,
+        document_no: i.documentNo,
+        document_date: i.documentDate,
+        due_date: i.dueDate,
+        party_id: i.partyId,
+        party_name: i.partyName,
+        amount: i.amount,
+        open: i.open,
+      })),
+    };
   }
 
   @Get('invoices/:id/payment-status')
