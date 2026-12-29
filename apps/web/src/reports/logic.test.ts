@@ -4,6 +4,9 @@ import { AdminApiError } from '../admin/client.ts';
 import {
   basDefaultNote,
   basNotStarted,
+  booksStartHeading,
+  booksStartNotes,
+  booksStartText,
   basOldestUnrecorded,
   basPeriod,
   csvAmount,
@@ -380,5 +383,97 @@ describe('SS-PLAT-564 a BAS after a change of GST basis [T-0499]', () => {
     );
     expect(text).toContain('1 Oct 2026');
     expect(text).toContain('registered tax or BAS agent');
+  });
+});
+
+describe('SS-PLAT-584 the BAS says when the books start inside its period [T-0528, accounting review 1]', () => {
+  const OB = {
+    kind: 'opening_balance' as const,
+    starts_on: '2026-12-01',
+    missing_from: '2026-10-01',
+    missing_to: '2026-11-30',
+  };
+  const FIRST = {
+    kind: 'first_entry' as const,
+    starts_on: '2026-10-20',
+    missing_from: '2026-10-01',
+    missing_to: '2026-10-19',
+  };
+  const Q4 = { periodTo: '2026-12-31', lodged: false };
+  it('M1 + M2: with an opening balance inside the period, one BAS for the whole period, the old figures added; never "enter" them', () => {
+    const t = booksStartText(OB, Q4);
+    expect(t).toBe(
+      'Your books in LedgerForce start on 1 Dec 2026, so sales and purchases from 1 Oct 2026 to 30 Nov 2026 are not in this BAS. Lodge one BAS for the whole period: add the figures for those days from your old system to the figures here.',
+    );
+    expect(t).not.toMatch(/enter/i);
+  });
+  it('M2: the whole period missing (opening balance on its last day or later): lodge it from the old system', () => {
+    expect(booksStartText({ ...OB, starts_on: '2027-01-01', missing_to: '2026-12-31' }, Q4)).toBe(
+      'Your books in LedgerForce start on 1 Jan 2027, so sales and purchases from 1 Oct 2026 to 31 Dec 2026 are not in this BAS. Lodge this BAS from your old system.',
+    );
+  });
+  it('without an opening balance: enter them if there were any, or add the old figures', () => {
+    expect(booksStartText(FIRST, Q4)).toBe(
+      'The first entry in LedgerForce is dated 20 Oct 2026, so any sales and purchases from 1 Oct 2026 to 19 Oct 2026 are not in this BAS. If you had any, enter them with their tax codes before you lodge, or add their figures from your old system.',
+    );
+  });
+  it('cash basis: payments received and made; entering them with their invoices and bills only without an opening balance', () => {
+    expect(booksStartText(OB, { ...Q4, basis: 'cash' })).toBe(
+      'Your books in LedgerForce start on 1 Dec 2026, so payments received and made from 1 Oct 2026 to 30 Nov 2026 are not in this BAS. Lodge one BAS for the whole period: add the figures for those days from your old system to the figures here.',
+    );
+    expect(booksStartText(FIRST, { ...Q4, basis: 'cash' })).toBe(
+      'The first entry in LedgerForce is dated 20 Oct 2026, so any payments received and made from 1 Oct 2026 to 19 Oct 2026 are not in this BAS. If you had any, enter them with their invoices and bills before you lodge, or add their figures from your old system.',
+    );
+  });
+  it('m4: a BAS recorded as lodged is not told to lodge again', () => {
+    for (const b of [OB, FIRST]) {
+      const t = booksStartText(b, { ...Q4, lodged: true });
+      expect(t).not.toMatch(/Lodge|enter/);
+      expect(t).toMatch(
+        / are not in this BAS\. This BAS is recorded as lodged\. If the BAS you lodged left out those days, ask your registered tax or BAS agent whether to correct it on a later BAS\.$/,
+      );
+    }
+  });
+  it('m3: the heading names payments on the cash basis', () => {
+    expect(booksStartHeading('accrual')).toBe('Sales and purchases missing from this BAS');
+    expect(booksStartHeading('cash')).toBe('Payments missing from this BAS');
+  });
+});
+
+describe('SS-PLAT-584 the warning kept with a recorded BAS [T-0528 AC-3, accounting review 1 M3]', () => {
+  const W = {
+    kind: 'opening_balance' as const,
+    starts_on: '2026-09-01',
+    missing_from: '2026-07-01',
+    missing_to: '2026-08-31',
+  };
+  const ctx = { periodTo: '2026-09-30', lodged: true };
+  const KEPT = 'This warning was kept with the BAS when it was recorded as lodged.';
+  it('says it was kept only when kind and every date are equal', () => {
+    expect(booksStartNotes(W, W, ctx)).toEqual([booksStartText(W, ctx), KEPT]);
+  });
+  it('M3: another warning now (opening balance replaced): both are shown, the kept one named', () => {
+    const now = { ...W, starts_on: '2026-08-01', missing_to: '2026-07-31' };
+    const notes = booksStartNotes(now, W, ctx);
+    expect(notes).toEqual([
+      booksStartText(now, ctx),
+      `When this BAS was recorded: ${booksStartText(W, ctx)}`,
+    ]);
+    expect(notes).not.toContain(KEPT);
+    for (const d of [
+      { kind: 'first_entry' as const },
+      { missing_from: '2026-07-02' },
+      { starts_on: '2026-09-02' },
+    ]) {
+      expect(booksStartNotes({ ...W, ...d }, W, ctx)).not.toContain(KEPT);
+    }
+  });
+  it('the kept one alone when none applies now; only the present one when none was kept; or nothing', () => {
+    expect(booksStartNotes(null, W, ctx)).toEqual([
+      `When this BAS was recorded: ${booksStartText(W, ctx)}`,
+    ]);
+    expect(booksStartNotes(W, null, ctx)).toEqual([booksStartText(W, ctx)]);
+    expect(booksStartNotes(null, null, ctx)).toBeNull();
+    expect(booksStartNotes(undefined, undefined, ctx)).toBeNull();
   });
 });
