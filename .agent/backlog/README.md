@@ -17,9 +17,9 @@ table below whose `depends_on` are all `done`** (AGENTS.md §2). Rows are in dep
 | done | 4 |
 | in_progress | 1 |
 | review | 166 |
-| todo | 75 |
-| verifying | 122 |
-| **total** | **375** |
+| todo | 74 |
+| verifying | 124 |
+| **total** | **376** |
 
 | Phase | Cards |
 |---|---:|
@@ -452,7 +452,7 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0505](T-0505.md) | R6 on the cash basis by settled share, for the day a split settlement can be recorded | MVP | todo | T-0456 | UC-04, UC-11 | 0 |
 | [T-0503](T-0503.md) | BAS screen: a link to the oldest period not recorded as lodged | MVP | todo | T-0481 | UC-04, UC-11 | 0 |
 | [T-0506](T-0506.md) | BAS coverage warnings: name the periods with the same rule as the default period after a settings change | MVP | todo | T-0481, T-0464 | UC-04, UC-11 | 0 |
-| [T-0508](T-0508.md) | Invoice PDF review: an ignored PDF issue must not leave the review stuck; bind the decision to the recipient shown | MVP | todo | T-0487 | UC-03, UC-11 | 0 |
+| [T-0508](T-0508.md) | Invoice PDF review: an ignored PDF issue must not leave the review stuck; bind the decision to the recipient shown | MVP | verifying | T-0487 | UC-03, UC-11 | 1 |
 | [T-0502](T-0502.md) | Worker clock tests: pass 20 to 44 h without ticking a polling worker; a timed-out test cannot break the next | MVP | verifying | T-0486 | UC-03, UC-08 | 0 |
 | [T-0491](T-0491.md) | Earlier invoice PDF versions: a visible 'replaced' stamp inside the file, and a guided credit-and-reissue after a review finds a mismatch (T-0487 follow-up) | MVP | todo | T-0487 | UC-01, UC-02 | 0 |
 | [T-0497](T-0497.md) | Customer statement and adjustment-note emails: built from the document's snapshot or as-at data, never live company details (T-0489 rule, DL-1733) | MVP | todo | T-0489 | UC-01, UC-04 | 0 |
@@ -464,6 +464,7 @@ Existing T-0095 work saved as WIP at user request:
 | [T-0511](T-0511.md) | Cash-basis BAS: reversing a GST-free receipt in a later month makes G3 negative and the whole BAS is refused | MVP | todo | T-0510 | UC-04, UC-11 | 0 |
 | [T-0509](T-0509.md) | Change of GST basis: report each document crossing the change once (transition rule), from the T-0499 B1 code | MVP | todo | T-0499 | UC-04, UC-11 | 0 |
 | [T-0516](T-0516.md) | First company: a fresh install can create its first company and reach a first invoice, payment and BAS through the product only (release condition) | MVP | verifying | — | UC-01, UC-11 | 0 |
+| [T-0513](T-0513.md) | PostgreSQL minor upgrade to the release that fixes the pgstats segfault (17.13, due 2027-02-11): images, compose, CI (owner's OK) and install guide | MVP | todo | T-0495 | UC-11 | 0 |
 | [T-0517](T-0517.md) | No internal reference numbers (ADR, RQ, DL, T) in texts shown to users | MVP | todo | T-0464 | UC-04 | 0 |
 | [T-0514](T-0514.md) | Reopen a completed bank reconciliation, with a reason, a second approver and an audit trail (T-0500 bank review F3) | MVP | todo | T-0500 | UC-08 | 0 |
 | [T-0518](T-0518.md) | Connect Salesforce from the product: connection API with a sealed key, test and disconnect | MVP | todo | T-0516 | UC-01, UC-12 | 0 |

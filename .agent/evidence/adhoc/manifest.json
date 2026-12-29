@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "taskId": "adhoc",
+  "entries": [
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261229-043358-SS-PLAT-566-bas-waiting-notes-real-api-1440.png",
+      "test": "SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 1440 [T-0460]",
+      "commit": "b1ed9944254b",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T04:33:58.796Z",
+      "result": "passed"
+    },
+    {
+      "scenario": "SS-PLAT-566",
+      "file": ".agent/evidence/T-0460/20261229-043403-SS-PLAT-566-bas-waiting-notes-real-api-390.png",
+      "test": "SS-PLAT-566 real API: November lists the recorded and the unrecorded earlier period @ 390 [T-0460]",
+      "commit": "b1ed9944254b",
+      "provider": "unknown",
+      "timestamp": "2026-12-29T04:34:03.128Z",
+      "result": "passed"
+    }
+  ]
+}

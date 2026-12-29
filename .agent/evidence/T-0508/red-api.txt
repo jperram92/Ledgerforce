@@ -1,0 +1,7 @@
+# RED (T-0508): API fields and refusal before the controller change (base 0a9571e0)
+ × |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts > SS-PLAT-571 the decision is bound to the recipient shown; a failed request names its Sync issue [T-0508] > SS-PLAT-571 the view gives the recipients digest; a decision with a stale one is 409 review_recipient_changed and records nothing; the reloaded view shows the new recipient and its digest is accepted 12ms
+   → expected undefined to match object { sends: true, …(2) }
+ × |api-db| apps/api/src/ar/invoice-pdf-versions.db.test.ts > SS-PLAT-571 the decision is bound to the recipient shown; a failed request names its Sync issue [T-0508] > SS-PLAT-571 while the request’s failure is open the view names the Sync issue to retry; once ignored, the review is no longer pending 2ms
+   → null value in column "event_id" of relation "sync_issue" violates not-null constraint
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 12 passed (14)

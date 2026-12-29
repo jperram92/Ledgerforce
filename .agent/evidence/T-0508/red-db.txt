@@ -1,0 +1,14 @@
+# RED (T-0508): R-1 and R-3 db tests before the implementation (base a9c67d43). R-2 tests cover existing behaviour: proved by mutation.
+ ✓ |db| apps/worker/src/invoice-email-nothing-owed.db.test.ts > SS-PLAT-571 the plain email (PDF without a snapshot) and the per-invoice email lock [T-0508 R-2] > SS-PLAT-571 the plain email offers the payment link only while something is owed 417ms
+ ✓ |db| apps/worker/src/invoice-email-nothing-owed.db.test.ts > SS-PLAT-571 the plain email (PDF without a snapshot) and the per-invoice email lock [T-0508 R-2] > SS-PLAT-571 a second delivery of the same invoice email waits on the per-invoice email lock itself, before it reads anything 301ms
+ × |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 an ignored failure does not leave the review stuck [T-0508 R-1] > SS-PLAT-571 the review’s request failed (REVIEW_OUTDATED), the detail was changed back and the issue ignored: a new decision is allowed and issues the invoice 169ms
+   → expected { …(15) } to match object { pending: false, …(2) }
+ × |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 an ignored failure does not leave the review stuck [T-0508 R-1] > SS-PLAT-571 any other failure of the request: ignored, a new decision is allowed; still open, the view names the issue to retry 173ms
+   → expected { …(15) } to match object { pending: true, …(2) }
+ × |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 the decision is bound to the recipient shown; a change before the send asks again [T-0508 R-3] > SS-PLAT-571 the Billing To contact changed after the page was shown: the decision is refused, nothing recorded, and the page then shows the new recipient 145ms
+   → .toMatch() expects to receive a string, but got undefined
+ × |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 the decision is bound to the recipient shown; a change before the send asks again [T-0508 R-3] > SS-PLAT-571 the contact changes after the decision, before the send: nothing is sent, the email stays held and the issue names the new recipient; a person’s retry then sends it there, and a further change asks again 217ms
+   → expected { …(3) } to match object { purpose: 'invoice_email', …(1) }
+ ✓ |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 the decision is bound to the recipient shown; a change before the send asks again [T-0508 R-3] > SS-PLAT-571 an unchanged contact sends as before; a stored event without a review is not checked 264ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 29 passed (33)

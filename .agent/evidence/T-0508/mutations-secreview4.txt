@@ -1,0 +1,17 @@
+M1 L-m: the hold ignores PDF job failures: CAUGHT Tests  1 failed | 6 passed | 49 skipped (56)
+    × SS-PLAT-571 (L-m) the posting’s first PDF request failed: the invoice was never sent, so it is held (no reminder) and listed — retrying by itself, then its Sy
+M2 L-l: the hold ignores payment-link failures: CAUGHT Tests  1 failed | 6 passed | 49 skipped (56)
+    × SS-PLAT-571 (L-l) the payment-link job died: never "trying again by itself" — held and listed with its Sync issue to retry, which sends the email once 207ms
+M3 I-1: the handled mark no longer ends the hold: CAUGHT Tests  1 failed | 6 passed | 49 skipped (56)
+    × SS-PLAT-571 (I-1) the handled mark ends the hold: a failed invoice email event later handled without a delivery is not held 144ms
+M4 L-m: reissue_only PDF failures hold too: CAUGHT Tests  1 failed | 6 passed | 49 skipped (56)
+    × SS-PLAT-571 (L-m) a PDF request only to open the PDF (reissue_only) that fails does not hold the email 166ms
+M5 L-k: replaced issues are listed again: CAUGHT Tests  1 failed | 6 passed | 49 skipped (56)
+    × SS-PLAT-571 (L-k) after a review of the held email the page describes the approved email, not the replaced issue: waiting for the PDF, then retrying, never th
+M6 L-j: REVIEW_OUTDATED gives the retry: CAUGHT Tests  2 failed | 5 passed | 49 skipped (56)
+    × SS-PLAT-571 (L-j) the details changed after the review and the new PDF failed REVIEW_OUTDATED: the page lists "review the PDF", not a retry that fails the sam
+    × SS-PLAT-571 (L-j) the same after a confirmation: the email waits for the new PDF (NEW_PDF_PENDING) and the PDF failed REVIEW_OUTDATED — "review the PDF" 253ms
+M7 L-l: the payment-link issue is listed as send_failed: CAUGHT Tests  1 failed | 6 passed | 49 skipped (56)
+    × SS-PLAT-571 (L-l) the payment-link job died: never "trying again by itself" — held and listed with its Sync issue to retry, which sends the email once 226ms
+M8 L-m: a failed first request is "retrying" not waiting_for_pdf: CAUGHT Tests  1 failed | 6 passed | 49 skipped (56)
+    × SS-PLAT-571 (L-m) the posting’s first PDF request failed: the invoice was never sent, so it is held (no reminder) and listed — retrying by itself, then its Sy

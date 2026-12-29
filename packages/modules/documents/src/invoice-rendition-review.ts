@@ -33,6 +33,21 @@
  *   (and its email held, so no reminder) until it is credited or another person issues it again; the
  *   invoice page says what to do. A `reissue` resolves them (status ignored, note naming it).
  * - Failures recorded before the error code existed (T-0470 alone) count by their message.
+ *
+ * T-0508 (security re-review 2 of T-0487, DL-1801):
+ * - R-1: a `reissue` is pending only while its PDF request can still run. A failure of that request
+ *   whose Sync issue was ignored or resolved (any error code), or an open REVIEW_OUTDATED one (L-8),
+ *   ends it: a new decision is allowed. An open failure of another kind stays pending (a retry would
+ *   run it) and the view names the issue (`pendingIssueId`) so the page can offer the retry.
+ * - R-3: the decision is bound to whom the held email goes. The view gives the digest of the
+ *   recipients it shows; a `reissue` that would send the held email must carry it and is
+ *   refused when the recipients changed (RECIPIENT_CHANGED). The digest goes with the PDF request
+ *   and its stored event, and the email handler sends only to recipients with that digest; if they
+ *   changed before the send it asks again (a Sync issue naming the new masked recipients). Security
+ *   review 1 (DL-1835): every event on the way to the send carries it (`invoice-email-route.ts`);
+ *   the recipients shown here are in full (the viewer may send there); a person confirms changed
+ *   recipients on the PDF page with this permission (`invoice-email-recipients.ts`), not by a
+ *   retry of the issue.
  */
 import { invoiceEmailHeld } from '@ledgerforce/ar';
 import type { Database } from '@ledgerforce/db';
@@ -55,6 +70,7 @@ import {
   invoiceEmailRecipients,
   type InvoiceAmounts,
 } from './invoice-amounts.ts';
+import { invoiceEmailPayload, NO_RECIPIENTS_DIGEST } from './invoice-email-route.ts';
 import {
   checkInvoiceRendition,
   CUSTOMER_INVOICE,
@@ -219,8 +235,17 @@ export type RenditionReviewRefusal =
   | 'NEEDS_ANOTHER_PERSON'
   /** A decision to issue it again is being carried out. */
   | 'PENDING'
+  /**
+   * Confirming recipients (`confirmHeldEmailRecipients`): no held invoice email of this invoice
+   * waits for its changed recipients to be confirmed (T-0508 security review 1 L-3).
+   */
+  | 'NOT_HELD'
+  /** Confirming recipients: the customer has no Billing To contact now. */
+  | 'NO_RECIPIENT'
   /** What happens to the email differs from what the page promised (re-review 1 L-6). */
-  | 'EMAIL_CHANGED';
+  | 'EMAIL_CHANGED'
+  /** The held email would go to other recipients than the page showed (T-0508 R-3). */
+  | 'RECIPIENT_CHANGED';
 
 export class RenditionReviewRefused extends Error {
   readonly reason: RenditionReviewRefusal;
@@ -264,7 +289,7 @@ export interface InvoiceReviewView {
   /** The invoice email is held and would be sent once after a `reissue` decision. */
   readonly emailHeld: boolean;
   /**
-   * What a `reissue` decision does about the email: `held` sends it once (to the masked
+   * What a `reissue` decision does about the email: `held` sends it once (to the
    * recipients), whatever is owed: when nothing is, it says so and gives no way to pay (re-review 1
    * K-1, DL-1760); `no_recipient` sends none until the customer has a Billing To contact (L-10);
    * `not_held` sends none (already sent, or the invoice was never emailed by LedgerForce).
@@ -274,10 +299,20 @@ export interface InvoiceReviewView {
     readonly reason: 'held' | 'not_held' | 'no_recipient';
     readonly to: readonly string[];
     readonly cc: readonly string[];
+    /**
+     * SHA-256 of the unmasked recipients shown (`invoiceRecipientsDigest`); null when no email is
+     * sent. A `reissue` that sends must carry it (T-0508 R-3).
+     */
+    readonly recipientsDigest: string | null;
   };
   readonly amounts: InvoiceAmounts;
   /** A `reissue` decision is being carried out: no other decision now. */
   readonly pending: boolean;
+  /**
+   * While pending: the open Sync issue of the decision's PDF request that a person must retry for
+   * it to run again (T-0508 R-1); null when the request is waiting to run or none failed.
+   */
+  readonly pendingIssueId: string | null;
   /** The viewer recorded a mismatch for this PDF. */
   readonly mismatchByViewer: boolean;
   /** The viewer may record `reissue` now (not pending, no mismatch of theirs). */
@@ -417,7 +452,12 @@ export async function invoiceReviewView(
   const amounts = await invoiceAmountOwed(trx, input.companyId, input.invoiceId);
   const reviews = await reviewsOf(trx, input.companyId, rendition.id);
   const latestReview = reviews[0] ?? null;
-  const pending = await isPending(trx, input.companyId, latestReview, digest);
+  const { pending, issueId: pendingIssueId } = await pendingState(
+    trx,
+    input.companyId,
+    latestReview,
+    digest,
+  );
   const mismatchByViewer = input.viewerId
     ? await mismatchRecordedBy(trx, input.companyId, rendition.id, input.viewerId)
     : false;
@@ -434,6 +474,7 @@ export async function invoiceReviewView(
     email: promise,
     amounts,
     pending,
+    pendingIssueId,
     mismatchByViewer,
     reissueAllowed: !pending && !mismatchByViewer,
     latestReview,
@@ -451,32 +492,46 @@ async function emailPromise(
   invoiceId: string,
   held: boolean,
 ): Promise<InvoiceReviewView['email']> {
-  if (!held) return { sends: false, reason: 'not_held', to: [], cc: [] };
-  const r = await invoiceEmailRecipients(trx, companyId, await partyOf(trx, companyId, invoiceId));
-  if (r.to.length === 0) return { sends: false, reason: 'no_recipient', to: [], cc: [] };
-  return { sends: true, reason: 'held', to: r.to, cc: r.cc };
+  if (!held) return { sends: false, reason: 'not_held', to: [], cc: [], recipientsDigest: null };
+  // In full: only a person with the review permission sees this (security review 1 L-2).
+  const r = await invoiceEmailRecipients(trx, companyId, await partyOf(trx, companyId, invoiceId), {
+    full: true,
+  });
+  if (r.to.length === 0 || r.digest === null)
+    return { sends: false, reason: 'no_recipient', to: [], cc: [], recipientsDigest: null };
+  return { sends: true, reason: 'held', to: r.to, cc: r.cc, recipientsDigest: r.digest };
 }
 
 /**
- * A `reissue` review whose request will render: its digest is still today's and its request has
- * not failed for a change of details (an open REVIEW_OUTDATED Sync issue: a detail changed and was
- * changed back after the failure; re-review 1 L-8). A new decision then replaces it.
+ * Whether a `reissue` review's PDF request can still run (see the file comment, R-1): its digest is
+ * still today's, and its request has no Sync issue that ends it — ignored or resolved (any error
+ * code; a person gave it up, T-0508 R-1), or open with REVIEW_OUTDATED (a detail changed and was
+ * changed back after the failure; re-review 1 L-8). A new decision then replaces it. An open issue
+ * of another kind keeps it pending (a retry runs the request) and is returned for the page.
  */
-async function isPending(
+async function pendingState(
   trx: Trx,
   companyId: string,
   latest: RenditionReview | null,
   digest: string,
-): Promise<boolean> {
-  if (latest?.outcome !== 'reissue' || latest.snapshotSha256 !== digest) return false;
-  const { rows } = await sql<{ n: number }>`
-    SELECT count(*)::int AS n FROM app.sync_issue si
+): Promise<{ pending: boolean; issueId: string | null }> {
+  if (latest?.outcome !== 'reissue' || latest.snapshotSha256 !== digest)
+    return { pending: false, issueId: null };
+  const { rows } = await sql<{ id: string; status: string; error_code: string | null }>`
+    SELECT si.id::text, si.status, si.error_code FROM app.sync_issue si
       JOIN app.outbox_event e ON e.tenant_id = si.tenant_id AND e.id = si.event_id
      WHERE e.company_id = ${companyId} AND e.topic = ${INVOICE_PDF_REQUESTED}
        AND e.payload ->> 'reviewId' = ${latest.id}
-       AND si.handler = ${INVOICE_PDF_JOB_HANDLER} AND si.status = 'open'
-       AND si.error_code = 'REVIEW_OUTDATED'`.execute(trx);
-  return (rows[0]?.n ?? 0) === 0;
+       AND si.handler = ${INVOICE_PDF_JOB_HANDLER}
+     ORDER BY si.id`.execute(trx);
+  const ended = rows.some(
+    (r) =>
+      r.status === 'ignored' ||
+      r.status === 'resolved' ||
+      (r.status === 'open' && r.error_code === 'REVIEW_OUTDATED'),
+  );
+  if (ended) return { pending: false, issueId: null };
+  return { pending: true, issueId: rows.find((r) => r.status === 'open')?.id ?? null };
 }
 
 async function mismatchRecordedBy(
@@ -523,6 +578,11 @@ export interface RecordRenditionReviewInput {
    * L-6). When given and no longer true, the decision is refused (EMAIL_CHANGED).
    */
   emailPromised?: boolean;
+  /**
+   * The recipients digest the page showed (`email.recipientsDigest`; T-0508 R-3). When the held
+   * email would be sent and `emailPromised` is given, it must equal today's (RECIPIENT_CHANGED).
+   */
+  emailRecipientsDigest?: string | null;
 }
 
 /**
@@ -555,7 +615,13 @@ export async function recordRenditionReview(
   trx: Trx,
   outbox: ReissueOutbox,
   input: RecordRenditionReviewInput,
-): Promise<{ review: RenditionReview; created: boolean; requested: PdfRequestPurpose | null }> {
+): Promise<{
+  review: RenditionReview;
+  created: boolean;
+  requested: PdfRequestPurpose | null;
+  /** The recipients digest the decision approved for the held email (audit), or null. */
+  recipientsSha256?: string | null;
+}> {
   const prior = await trx
     .selectFrom('app.document_rendition_review')
     .select([...REVIEW_COLUMNS, 'document_id'])
@@ -598,7 +664,7 @@ export async function recordRenditionReview(
     );
   }
   const { digest } = await todaysDocument(trx, input.companyId, input.invoiceId);
-  if (await isPending(trx, input.companyId, latest, digest)) {
+  if ((await pendingState(trx, input.companyId, latest, digest)).pending) {
     throw new RenditionReviewRefused(
       'PENDING',
       'a decision to issue this invoice again is being carried out; wait for the new PDF',
@@ -621,8 +687,8 @@ export async function recordRenditionReview(
     );
   }
   const held = await invoiceEmailHeld(trx, input.companyId, input.invoiceId);
+  const now = await emailPromise(trx, input.companyId, input.invoiceId, held);
   if (input.emailPromised !== undefined && input.outcome === 'reissue') {
-    const now = await emailPromise(trx, input.companyId, input.invoiceId, held);
     if (now.sends !== input.emailPromised) {
       throw new RenditionReviewRefused(
         'EMAIL_CHANGED',
@@ -633,6 +699,12 @@ export async function recordRenditionReview(
                 ? 'the customer has no Billing To contact'
                 : 'it is no longer waiting for this check') +
               '); reload the page and check again',
+      );
+    }
+    if (now.sends && input.emailRecipientsDigest !== now.recipientsDigest) {
+      throw new RenditionReviewRefused(
+        'RECIPIENT_CHANGED',
+        'the held invoice email would now go to other recipients than the page showed; reload the page and check who it goes to',
       );
     }
   }
@@ -676,12 +748,16 @@ export async function recordRenditionReview(
   // The held email goes out once whatever is owed: when nothing is, it says so and gives no way to
   // pay (re-review 1 K-1, L-5, DL-1760; supersedes DL-1736's "nothing owed, no email").
   const purpose = held ? PDF_PURPOSE_INVOICE_EMAIL : PDF_PURPOSE_REISSUE_ONLY;
+  // T-0508 R-3: whom the person saw it going to; the email handler checks it at the send. No
+  // Billing To contact now: the digest of no recipients, so a contact added later is asked about
+  // (security review 1 M-1 route c, DL-1835).
+  const recipientsSha256 = held ? (now.recipientsDigest ?? NO_RECIPIENTS_DIGEST) : null;
   await outbox.publish(trx, {
     companyId: input.companyId,
     topic: INVOICE_PDF_REQUESTED,
     aggregateType: 'sales_invoice',
     aggregateId: input.invoiceId,
-    payload: { partyId, purpose, reviewId: review.id },
+    payload: invoiceEmailPayload({ partyId, purpose, reviewId: review.id, recipientsSha256 }),
   });
-  return { review, created: true, requested: purpose };
+  return { review, created: true, requested: purpose, recipientsSha256 };
 }

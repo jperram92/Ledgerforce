@@ -21,6 +21,20 @@
  * whether the held email goes out, to whom (masked) and what is still owed (nothing owed: no
  * email); after the person's own mismatch, "They match" stays disabled (another person decides);
  * while a decision is carried out, no form is offered.
+ *
+ * T-0508 security review 1 (DL-1835): the recipients are shown in full to the person who decides
+ * (L-2). "Held invoice email": when the email a review decided to send was not sent because the
+ * customer's Billing contacts changed, the page says so, also after its Sync issue was ignored, and
+ * a person with the review permission sees the new recipients after a fresh sign-in and confirms
+ * them here (L-3, L-4). A retry in the Sync issues inbox only checks again. Security review 2
+ * (DL-1843): the same panel holds an email that nobody approved recipients for after the review, and
+ * one that failed for want of a contact (it says to add one, then asks without a retry).
+ *
+ * T-0508 security re-review 3 (DL-1850): "Invoice email not sent" — one rule: whenever the posted
+ * invoice email was not delivered, whatever the reason (no contact, the PDF, its new PDF not ready,
+ * the payment link (re-review 4), the mail server, an ignored Sync issue), the page says why in plain words and names the one
+ * action that sends it (usually the Sync issue to retry). It shows even when no PDF is stored. A
+ * wait for whom it goes to is the "Held invoice email" panel's, so it is not repeated.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -31,7 +45,13 @@ import { Failure, Loading, useFailureRouting } from '../admin/common.tsx';
 import { timeLabel } from '../admin/dates.ts';
 import { useServices } from '../env.tsx';
 import { isStepUp, StepUpPrompt, useMutationFailureRouting } from '../purchases/StepUpPrompt.tsx';
-import type { PdfReview, PdfReviewDecision, PdfVersion } from './client.ts';
+import type {
+  HeldEmailRecipients,
+  PdfReview,
+  PdfReviewDecision,
+  PdfVersion,
+  UndeliveredEmail,
+} from './client.ts';
 
 /** Why a version exists, in plain words. */
 export function versionReasonText(v: Pick<PdfVersion, 'reason' | 'version'>): string {
@@ -81,7 +101,8 @@ function EmailOutcome({ review }: { review: PdfReview }) {
       ) : e.reason === 'no_recipient' ? (
         <p>
           The customer has no Billing To contact, so no email can be sent. Add one on the customer’s
-          page; the held invoice email is then sent when its Sync issue is retried.
+          page; this page then asks someone allowed to check this PDF to confirm whom the held
+          invoice email goes to before it is sent.
         </p>
       ) : (
         <p>No email is sent: this invoice’s email is not waiting for this check.</p>
@@ -96,6 +117,9 @@ const reviewRefusalText = (e: unknown): string | null => {
     return 'The invoice details changed since this page was loaded. Compare them again below.';
   if (e.status === 409 && e.code === 'review_email_changed')
     return 'What happens to the email changed since this page was loaded. Check it again below.';
+  // T-0508 R-3 (DL-1801): whoever approves the send must have seen the address it goes to.
+  if (e.status === 409 && e.code === 'review_recipient_changed')
+    return 'Who the invoice email goes to changed since this page was loaded. Check the new recipient, shown above, before you decide.';
   if (
     (e.status === 409 || e.status === 422 || e.status === 404) &&
     typeof e.body['message'] === 'string'
@@ -103,6 +127,256 @@ const reviewRefusalText = (e: unknown): string | null => {
     return e.body['message'];
   return null;
 };
+
+/** Whom the held email would go to now, in words. */
+const recipientsText = (to: readonly string[], cc: readonly string[]) =>
+  to.join(', ') + (cc.length > 0 ? `, with a copy to ${cc.join(', ')}` : '');
+
+/** The confirmation of a held email's changed recipients, once they are loaded (L-3). */
+function ConfirmRecipients({
+  view,
+  invoiceId,
+  companyId,
+  onSent,
+}: {
+  view: Extract<HeldEmailRecipients, { held: true }>;
+  invoiceId: string;
+  companyId: string;
+  onSent: () => void;
+}) {
+  const { sales } = useServices();
+  const queryClient = useQueryClient();
+  const [key, setKey] = useState(() => `held-email-${crypto.randomUUID()}`);
+  const confirm = useMutation({
+    mutationFn: (digest: string) =>
+      sales.confirmHeldEmailRecipients(companyId, invoiceId, digest, key),
+    onSuccess: onSent,
+    onError: async (e) => {
+      if (e instanceof AdminApiError && e.code === 'review_recipient_changed') {
+        setKey(`held-email-${crypto.randomUUID()}`);
+        await queryClient.invalidateQueries({
+          queryKey: ['ar', 'invoice', invoiceId, 'pdf', 'held-recipients', companyId],
+        });
+      }
+    },
+  });
+  useMutationFailureRouting(confirm.error);
+  const changed =
+    confirm.error instanceof AdminApiError && confirm.error.code === 'review_recipient_changed';
+  const otherRefusal =
+    confirm.error instanceof AdminApiError &&
+    !changed &&
+    confirm.error.status === 409 &&
+    typeof confirm.error.body['message'] === 'string'
+      ? confirm.error.body['message']
+      : null;
+  if (confirm.isSuccess) {
+    return (
+      <p className="admin-state" role="status">
+        The invoice email is being sent to {recipientsText(view.to, view.cc)}.
+      </p>
+    );
+  }
+  return (
+    <>
+      {view.recipients_digest === null ? (
+        <p className="admin-note">
+          The customer has no Billing To contact now. Add one on the customer’s page, then come back
+          here to confirm whom the email goes to.
+        </p>
+      ) : (
+        <p className="admin-note">
+          It would now go to {recipientsText(view.to, view.cc)}
+          {view.reference ? ` (check ${view.reference})` : ''}. Check these addresses with the
+          customer’s contacts before you send it.
+        </p>
+      )}
+      {view.issue_status === 'ignored' ? (
+        <p className="admin-note">Its Sync issue was ignored; you can still send it from here.</p>
+      ) : null}
+      {confirm.error && isStepUp(confirm.error) ? (
+        <StepUpPrompt
+          error={confirm.error}
+          why="Sending the invoice email decides who receives the customer’s invoice."
+          onCancel={() => confirm.reset()}
+        />
+      ) : null}
+      {view.recipients_digest !== null ? (
+        <div className="gl-actions">
+          <button
+            type="button"
+            className="primary"
+            disabled={confirm.isPending}
+            onClick={() => {
+              if (view.recipients_digest) confirm.mutate(view.recipients_digest);
+            }}
+          >
+            Send it to these recipients
+          </button>
+        </div>
+      ) : null}
+      {changed || otherRefusal ? (
+        <p className="refusal" role="alert">
+          {changed
+            ? 'Who the invoice email goes to changed since this page was loaded. Check the new recipients, shown above, before you send.'
+            : otherRefusal}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** The held invoice email whose recipients changed after the PDF review (L-3, L-4). */
+/** The words for each reason and action (see the file comment). */
+function undeliveredWords(u: UndeliveredEmail): string {
+  switch (u.reason) {
+    case 'no_contact':
+      return u.action === 'add_contact'
+        ? 'The invoice email was not sent: the customer has no Billing To contact. Add one on the customer’s page, then retry the Sync issue.'
+        : 'The invoice email was not sent because the customer had no Billing To contact. One has been added since: retry the Sync issue to send it.';
+    case 'pdf_needs_review':
+      return 'The invoice email was not sent: its PDF must be checked first. Compare it with today’s details below; the email goes out with the new PDF.';
+    case 'new_pdf_not_ready':
+      return u.action === 'retry_issue'
+        ? 'The invoice email was not sent because the new PDF was not ready in time. Once the new PDF shows above, retry the Sync issue to send it.'
+        : 'The invoice email waits for the new PDF, which is being prepared. It is sent by itself when the PDF is ready.';
+    case 'pdf_failed':
+      return 'The invoice email was not sent: preparing its PDF failed. Retry the Sync issue to prepare the PDF again; the email then goes out.';
+    case 'payment_link_failed':
+      return 'The invoice email was not sent: preparing its online payment link failed. Retry the Sync issue to prepare the link again; the email then goes out.';
+    case 'send_failed':
+      return 'The invoice email could not be sent: the mail server did not accept it. Retry the Sync issue to send it.';
+    case 'waiting_for_pdf':
+      return 'The invoice email waits for a new PDF, which is being prepared. It is sent by itself when the PDF is ready.';
+    case 'retrying':
+      return 'The invoice email has not been sent yet. LedgerForce is trying again by itself.';
+    case 'recipients_not_approved':
+      return 'The invoice email was not sent: a person must confirm whom it goes to.';
+  }
+}
+
+function UndeliveredEmailPanel({ invoiceId, companyId }: { invoiceId: string; companyId: string }) {
+  const { sales } = useServices();
+  const headingId = useId();
+  const q = useQuery({
+    queryKey: ['ar', 'invoice', invoiceId, 'email', 'undelivered', companyId],
+    queryFn: async () => {
+      try {
+        return (await sales.undeliveredEmail(companyId, invoiceId)).undelivered;
+      } catch (e) {
+        if (e instanceof AdminApiError && e.status === 404) return null;
+        throw e;
+      }
+    },
+    enabled: !!companyId,
+  });
+  const u = q.data ?? null;
+  if (q.isError) {
+    return (
+      <section className="admin-block" aria-labelledby={headingId}>
+        <h2 id={headingId}>Invoice email not sent</h2>
+        <Failure
+          heading="We could not check whether the invoice email was sent"
+          error={q.error}
+          onRetry={() => void q.refetch()}
+        />
+      </section>
+    );
+  }
+  // Waiting for whom it goes to: the "Held invoice email" panel says so.
+  if (!u || u.action === 'confirm_recipients') return null;
+  return (
+    <section className="admin-block" aria-labelledby={headingId}>
+      <h2 id={headingId}>Invoice email not sent</h2>
+      <div className="admin-state" role="status">
+        <p>{undeliveredWords(u)}</p>
+        {u.issue_status === 'ignored' ? (
+          <p>Its Sync issue was ignored; retrying it still sends it.</p>
+        ) : null}
+        {u.issue_id && (u.action === 'retry_issue' || u.action === 'add_contact') ? (
+          <p>
+            <Link to="/settings/sync-issues/$issueId" params={{ issueId: u.issue_id }}>
+              Open the Sync issue
+            </Link>
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function HeldEmail({
+  invoiceId,
+  companyId,
+  canReview,
+}: {
+  invoiceId: string;
+  companyId: string;
+  canReview: boolean;
+}) {
+  const { sales } = useServices();
+  const queryClient = useQueryClient();
+  const headingId = useId();
+  const [started, setStarted] = useState(false);
+  const [sent, setSent] = useState(false);
+  const queryKey = ['ar', 'invoice', invoiceId, 'pdf', 'held-recipients', companyId];
+  const held = useQuery({
+    queryKey,
+    queryFn: () => sales.heldEmailRecipients(companyId, invoiceId),
+    enabled: canReview && started,
+    retry: false,
+  });
+  useFailureRouting(isStepUp(held.error) ? null : held.error);
+  return (
+    <section className="admin-block" aria-labelledby={headingId}>
+      <h2 id={headingId}>Held invoice email</h2>
+      <p className="admin-note" hidden={sent}>
+        The invoice email was not sent: since the PDF was checked, a person must confirm whom it
+        goes to, because the customer’s Billing contacts changed or nobody has approved them yet.
+        {canReview
+          ? ' Check whom it would go to now and send it from here. This needs a fresh sign-in.'
+          : ' An Owner, Finance Admin or Approver must check whom it goes to and send it from this page.'}
+      </p>
+      {!canReview ? null : !started ? (
+        <div className="gl-actions">
+          <button type="button" className="primary" onClick={() => setStarted(true)}>
+            Check whom it goes to
+          </button>
+        </div>
+      ) : held.isPending ? (
+        <Loading what="whom the invoice email goes to" />
+      ) : isStepUp(held.error) ? (
+        <StepUpPrompt
+          error={held.error}
+          why="Whom the invoice email goes to is shown after a fresh sign-in."
+          onCancel={() => {
+            setStarted(false);
+            queryClient.removeQueries({ queryKey });
+          }}
+        />
+      ) : held.isError ? (
+        <Failure
+          heading="We could not load whom the invoice email goes to"
+          error={held.error}
+          onRetry={() => void held.refetch()}
+        />
+      ) : !held.data.held ? (
+        <p className="admin-state" role="status">
+          The invoice email is no longer waiting for its recipients to be confirmed.
+        </p>
+      ) : (
+        // Not keyed by the digest: after a refusal the newer recipients load into the same form,
+        // which keeps saying why they changed (and uses a new Idempotency-Key).
+        <ConfirmRecipients
+          view={held.data}
+          invoiceId={invoiceId}
+          companyId={companyId}
+          onSent={() => setSent(true)}
+        />
+      )}
+    </section>
+  );
+}
 
 function VersionsTable({
   versions,
@@ -187,6 +461,7 @@ function ReviewForm({
           buyer_matches: buyer,
           lines_match: lines,
           email_sends: review.email.sends,
+          email_recipients_digest: review.email.recipients_digest ?? null,
         },
         key,
       ),
@@ -196,7 +471,9 @@ function ReviewForm({
     onError: async (e) => {
       if (
         e instanceof AdminApiError &&
-        (e.code === 'review_details_changed' || e.code === 'review_email_changed')
+        (e.code === 'review_details_changed' ||
+          e.code === 'review_email_changed' ||
+          e.code === 'review_recipient_changed')
       ) {
         setKey(`pdf-review-${crypto.randomUUID()}`);
         await queryClient.invalidateQueries({ queryKey: ['ar', 'invoice', invoiceId, 'pdf'] });
@@ -217,7 +494,7 @@ function ReviewForm({
         {decide.data.requested === 'invoice_email'
           ? review.email.sends
             ? ', and will then send the held invoice email to the customer once.'
-            : '. The held invoice email is sent once the customer has a Billing To contact and its Sync issue is retried.'
+            : '. Once the customer has a Billing To contact, this page asks someone allowed to check this PDF to confirm whom the held invoice email goes to.'
           : '. No email is sent: this invoice’s email was not waiting for it.'}
       </p>
     ) : (
@@ -457,15 +734,16 @@ export function InvoicePdfVersions({
     queryKey: ['ar', 'invoice', invoiceId, 'pdf', 'versions', companyId],
     queryFn: async () => {
       try {
-        return (await sales.pdfVersions(companyId, invoiceId)).versions;
+        return await sales.pdfVersions(companyId, invoiceId);
       } catch (e) {
-        if (e instanceof AdminApiError && e.status === 404) return [];
+        if (e instanceof AdminApiError && e.status === 404)
+          return { versions: [] as PdfVersion[], email_recipients_changed: false };
         throw e;
       }
     },
     enabled: !!companyId,
   });
-  const needsReview = versions.data?.[0]?.state === 'needs_review';
+  const needsReview = versions.data?.versions[0]?.state === 'needs_review';
   // Loaded only when the person asks: the view needs a fresh sign-in (step-up).
   const [started, setStarted] = useState(false);
   const review = useQuery({
@@ -492,16 +770,16 @@ export function InvoicePdfVersions({
             error={versions.error}
             onRetry={() => void versions.refetch()}
           />
-        ) : versions.data.length === 0 ? (
+        ) : versions.data.versions.length === 0 ? (
           <p className="admin-note">No PDF of this invoice has been stored yet.</p>
         ) : (
           <>
             <VersionsTable
-              versions={versions.data}
+              versions={versions.data.versions}
               hrefOf={hrefOf}
               canDownload={canDownloadEarlier}
             />
-            {versions.data.length > 1 || needsReview ? (
+            {versions.data.versions.length > 1 || needsReview ? (
               <p className="admin-note">
                 {canDownloadEarlier
                   ? 'Earlier versions are kept as records of what was sent. They may show a bank account that is no longer in use: never send them to the customer.'
@@ -511,6 +789,10 @@ export function InvoicePdfVersions({
           </>
         )}
       </section>
+      <UndeliveredEmailPanel invoiceId={invoiceId} companyId={companyId} />
+      {versions.data?.email_recipients_changed === true ? (
+        <HeldEmail invoiceId={invoiceId} companyId={companyId} canReview={canReview} />
+      ) : null}
       {needsReview ? (
         <section className="admin-block" aria-labelledby={reviewHeadingId}>
           <h2 id={reviewHeadingId}>Check this PDF</h2>
@@ -552,6 +834,23 @@ export function InvoicePdfVersions({
               error={review.error}
               onRetry={() => void review.refetch()}
             />
+          ) : review.data.pending && review.data.pending_issue_id ? (
+            // T-0508 R-1 (DL-1802): the decision's PDF request failed; name the way out.
+            <div className="admin-state" role="status">
+              <p>
+                A decision to issue this invoice again was recorded, but preparing the PDF again
+                failed, so nothing was issued and the email is still held.
+              </p>
+              <p>
+                <Link
+                  to="/settings/sync-issues/$issueId"
+                  params={{ issueId: review.data.pending_issue_id }}
+                >
+                  Open the Sync issue
+                </Link>
+                : retry it there to prepare the PDF again, or ignore it to make a new decision here.
+              </p>
+            </div>
           ) : review.data.pending ? (
             <p className="admin-state" role="status">
               A decision to issue this invoice again is being carried out: it is being issued again

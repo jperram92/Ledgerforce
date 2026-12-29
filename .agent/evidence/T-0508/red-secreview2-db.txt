@@ -1,0 +1,179 @@
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:37383
+(node:15163) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-pdf-review.db.test.ts (40 tests | 7 failed | 33 skipped) 3112ms
+     × SS-PLAT-571 (M-2, N3) the first email failed for want of a contact before a review that took no email over; the contact is added: the PDF page offers the email at once (L-c), a retry waits as not yet approved, the confirmation sends it once 395ms
+     × SS-PLAT-571 (M-2, N4) the first email was still queued during the review: it waits as not yet approved, counts as held, and the confirmation sends it once 231ms
+     × SS-PLAT-571 (L-a, N5) retrying the older held issue after a recipient change keeps the confirmation on the page; it sends once to the confirmed recipient 242ms
+     × SS-PLAT-571 (L-b, N6) a review’s PDF request queued by T-0487 code without approved recipients stores the PDF and its email waits for confirmation 223ms
+     × SS-PLAT-571 (L-b) a stored email event queued by T-0487 code (review, no recipients) waits for confirmation instead of being refused for good 209ms
+     × SS-PLAT-571 (L-c, N2) no contact at the decision: the email waits, and once a contact is added the page offers it without a retry 217ms
+     × SS-PLAT-571 (L-d) the confirmation rules: one at a time under the per-invoice lock, never after the email was delivered, only this company’s failures, and a key used for another invoice is refused 200ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 a review never blocks the first email: without approved recipients it waits on the PDF page [T-0508 security review 2 M-2, L-a to L-d, DL-1843] > SS-PLAT-571 (M-2, N3) the first email failed for want of a contact before a review that took no email over; the contact is added: the PDF page offers the email at once (L-c), a retry waits as not yet approved, the confirmation sends it once
+AssertionError: expected EmailError: invoice 01a2ba44-c228-79ba-b4… { code: '…' } to match object { code: 'NO_RECIPIENT', …(1) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+- {
++ EmailError {
+    "code": "NO_RECIPIENT",
+-   "errorCode": "NO_RECIPIENT",
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1562:19
+    1560|     const email = storedInvoiceEmailHandler({ sender, kms, outbox: rec…
+    1561|     const { error, issueId } = await failAsWorker(x, email, first);
+    1562|     expect(error).toMatchObject({ code: 'NO_RECIPIENT', errorCode: 'NO…
+       |                   ^
+    1563|     const { stored } = await reviewWithoutEmail(x, reviewer);
+    1564|     await run(x, email, stored?.id ?? '');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 a review never blocks the first email: without approved recipients it waits on the PDF page [T-0508 security review 2 M-2, L-a to L-d, DL-1843] > SS-PLAT-571 (M-2, N4) the first email was still queued during the review: it waits as not yet approved, counts as held, and the confirmation sends it once
+AssertionError: expected InvoiceEmailSupersededError: invoice 01a2… { …(3) } to match object { errorCode: 'RECIPIENT_CHANGED' }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- {
+-   "errorCode": "RECIPIENT_CHANGED",
++ InvoiceEmailSupersededError {
++   "errorCode": "SUPERSEDED_BY_REVIEW",
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1593:19
+    1591|     const email = storedInvoiceEmailHandler({ sender, kms, outbox: rec…
+    1592|     const { error } = await failAsWorker(x, email, first);
+    1593|     expect(error).toMatchObject({ errorCode: 'RECIPIENT_CHANGED' });
+       |                   ^
+    1594|     expect((error as Error).message).toContain('a•••@acme.example');
+    1595|     expect(sender.sent).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 a review never blocks the first email: without approved recipients it waits on the PDF page [T-0508 security review 2 M-2, L-a to L-d, DL-1843] > SS-PLAT-571 (L-a, N5) retrying the older held issue after a recipient change keeps the confirmation on the page; it sends once to the confirmed recipient
+AssertionError: expected InvoiceEmailSupersededError: invoice 01a2… { …(3) } to match object { errorCode: 'RECIPIENT_CHANGED' }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- {
+-   "errorCode": "RECIPIENT_CHANGED",
++ InvoiceEmailSupersededError {
++   "errorCode": "SUPERSEDED_BY_REVIEW",
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1621:17
+    1619|     await setIssueStatus(held.issueId, 'retried', reviewer);
+    1620|     const old = await failAgainAsWorker(x, email, held.storedEvent, he…
+    1621|     expect(old).toMatchObject({ errorCode: 'RECIPIENT_CHANGED' });
+       |                 ^
+    1622|     expect(await heldChange(x)).toMatchObject({
+    1623|       issueId: held.issueId,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 a review never blocks the first email: without approved recipients it waits on the PDF page [T-0508 security review 2 M-2, L-a to L-d, DL-1843] > SS-PLAT-571 (L-b, N6) a review’s PDF request queued by T-0487 code without approved recipients stores the PDF and its email waits for confirmation
+Error: review 01a2ba44-c606-707f-9699-4618a66b3dd8: an invoice email a review decided to send must carry the approved recipients
+ ❯ invoiceEmailPayload packages/modules/documents/src/invoice-email-route.ts:69:11
+     67|     route.recipientsSha256 === null
+     68|   ) {
+     69|     throw new Error(
+       |           ^
+     70|       `review ${route.reviewId}: an invoice email a review decided to …
+     71|     );
+ ❯ Object.handle apps/worker/src/invoice-pdf-job.ts:183:13
+ ❯ packages/outbox/src/deliver.ts:222:5
+ ❯ node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/kysely.js:690:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/.pnpm/kysely@0.29.7/node_modules/kysely/dist/driver/default-connection-provider.js:10:20
+ ❯ deliver packages/outbox/src/deliver.ts:246:17
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1645:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 a review never blocks the first email: without approved recipients it waits on the PDF page [T-0508 security review 2 M-2, L-a to L-d, DL-1843] > SS-PLAT-571 (L-b) a stored email event queued by T-0487 code (review, no recipients) waits for confirmation instead of being refused for good
+AssertionError: expected InvoiceEmailSupersededError: invoice 01a2… { …(3) } to match object { errorCode: 'RECIPIENT_CHANGED' }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- {
+-   "errorCode": "RECIPIENT_CHANGED",
++ InvoiceEmailSupersededError {
++   "errorCode": "SUPERSEDED_BY_REVIEW",
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1675:19
+    1673|     const email = storedInvoiceEmailHandler({ sender, kms, outbox });
+    1674|     const { error } = await failAsWorker(x, email, older);
+    1675|     expect(error).toMatchObject({ errorCode: 'RECIPIENT_CHANGED' });
+       |                   ^
+    1676|     expect(sender.sent).toEqual([]);
+    1677|     expect(await heldNow(x)).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 a review never blocks the first email: without approved recipients it waits on the PDF page [T-0508 security review 2 M-2, L-a to L-d, DL-1843] > SS-PLAT-571 (L-c, N2) no contact at the decision: the email waits, and once a contact is added the page offers it without a retry
+AssertionError: expected EmailError: invoice 01a2ba44-c739-7d92-a9… { code: '…' } to match object { errorCode: 'NO_RECIPIENT' }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- {
+-   "errorCode": "NO_RECIPIENT",
++ EmailError {
++   "message": "invoice 01a2ba44-c739-7d92-a94a-eea636a75b38: the customer has no Billing To contact",
++   "code": "NO_RECIPIENT",
++   "name": "EmailError",
+  }
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1699:19
+    1697|     const email = storedInvoiceEmailHandler({ sender, kms, outbox });
+    1698|     const { error, issueId } = await failAsWorker(x, email, stored?.id…
+    1699|     expect(error).toMatchObject({ errorCode: 'NO_RECIPIENT' });
+       |                   ^
+    1700|     expect(await heldChange(x)).toMatchObject({ issueId, to: [], recip…
+    1701|     await contactRoles(x, true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |db| apps/worker/src/invoice-pdf-review.db.test.ts > SS-PLAT-571 a review never blocks the first email: without approved recipients it waits on the PDF page [T-0508 security review 2 M-2, L-a to L-d, DL-1843] > SS-PLAT-571 (L-d) the confirmation rules: one at a time under the per-invoice lock, never after the email was delivered, only this company’s failures, and a key used for another invoice is refused
+AssertionError: expected null to match object { Object (issueId) }
+
+- Expected:
+{
+  "issueId": "01a2ba44-c86c-7ad4-a1c1-b3d266c8cf53",
+}
+
++ Received:
+null
+
+ ❯ apps/worker/src/invoice-pdf-review.db.test.ts:1735:19
+    1733|     await contactRoles(x, true);
+    1734|     const shown = await heldChange(x);
+    1735|     expect(shown).toMatchObject({ issueId });
+       |                   ^
+    1736|     // One at a time: B waits on the per-invoice lock while A's confir…
+    1737|     const outbox = recordingOutbox();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 33 skipped (40)
+   Start at  01:29:49
+   Duration  10.30s (transform 5.17s, setup 0ms, import 6.06s, tests 3.11s, environment 0ms)
+

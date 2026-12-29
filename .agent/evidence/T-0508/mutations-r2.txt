@@ -1,0 +1,97 @@
+# T-0508 R-2 mutation runs (2026-12-27), file restored after each run
+## (a) lf.invoice_email lock removed from storedInvoiceEmailHandler only — expected: caught
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:41799
+(node:3625) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-nothing-owed.db.test.ts (7 tests | 1 failed) 13449ms
+     × SS-PLAT-571 a second delivery of the same invoice email waits on the per-invoice email lock itself, before it reads anything 10179ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-nothing-owed.db.test.ts > SS-PLAT-571 the plain email (PDF without a snapshot) and the per-invoice email lock [T-0508 R-2] > SS-PLAT-571 a second delivery of the same invoice email waits on the per-invoice email lock itself, before it reads anything
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ apps/worker/src/invoice-email-nothing-owed.db.test.ts:391:66
+    389|       await sending;
+    390|       b = run(x, handler, await event(x, INVOICE_PDF_STORED));
+    391|       await expect.poll(waitingOnEmailLock, { timeout: 10_000 }).toBe(…
+       |                                                                  ^
+    392|     } finally {
+    393|       release();
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ apps/worker/src/invoice-email-nothing-owed.db.test.ts:391:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  05:36:07
+   Duration  16.55s (transform 1.43s, setup 0ms, import 2.24s, tests 13.45s, environment 2ms)
+
+
+## (b1) plainBody offers the link when nothing is owed (plainBody guard only) — survived: linkFor already returns null when nothing is owed, so the plainBody guard is a second layer no handler input can reach
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:45403
+(node:3461) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  05:35:59
+   Duration  6.72s (transform 1.54s, setup 0ms, import 2.34s, tests 3.54s, environment 0ms)
+
+
+## (b2) both layers removed (linkFor's owed check and the plainBody guard) — expected: caught
+
+ RUN  v4.1.12 /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b
+
+[db] test PostgreSQL ready (local) on 127.0.0.1:34113
+(node:3949) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ |db| apps/worker/src/invoice-email-nothing-owed.db.test.ts (7 tests | 1 failed) 3178ms
+     × SS-PLAT-571 the plain email offers the payment link only while something is owed 251ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |db| apps/worker/src/invoice-email-nothing-owed.db.test.ts > SS-PLAT-571 the plain email (PDF without a snapshot) and the per-invoice email lock [T-0508 R-2] > SS-PLAT-571 the plain email offers the payment link only while something is owed
+AssertionError: text has the link: expected 'Please find attached invoice INV-0000…' not to contain 'https://pay.example/…'
+
+- Expected
++ Received
+
+- https://pay.example/…
++ Please find attached invoice INV-000001.
++ The attached invoice shows who it is from. If you are not expecting it, phone them on a number you already know.
++ Nothing is owed on this invoice, so there is nothing to pay.
++ Pay online: https://pay.example/…
++
+
+ ❯ apps/worker/src/invoice-email-nothing-owed.db.test.ts:356:49
+    354|     for (const [where, body] of parts(m)) {
+    355|       expect(body, where).toContain(NOTHING_OWED);
+    356|       expect(body, `${where} has the link`).not.toContain(LINK);
+       |                                                 ^
+    357|       expect(body, `${where} offers to pay online`).not.toContain('Pay…
+    358|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  05:36:41
+   Duration  6.07s (transform 1.34s, setup 0ms, import 2.11s, tests 3.18s, environment 0ms)
+

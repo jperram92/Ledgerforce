@@ -1,0 +1,17 @@
+digest ignores cc -> CAUGHT ['Tests  1 failed | 59 passed (60)']
+digest ignores order -> CAUGHT ['Tests  1 failed | 59 passed (60)']
+hold ignores RECIPIENT_CHANGED -> CAUGHT ['Tests  2 failed | 58 passed (60)']
+resolved keeps pending -> CAUGHT ['Tests  1 failed | 59 passed (60)']
+builder drops digest -> CAUGHT ['Tests  17 failed | 43 passed (60)']
+builder guard off -> CAUGHT ['Tests  1 failed | 59 passed (60)']
+no-recipient digest dropped -> CAUGHT ['Tests  2 failed | 58 passed (60)']
+send check off -> CAUGHT ['Tests  6 failed | 54 passed (60)']
+L-1 superseded off -> CAUGHT ['Tests  1 failed | 59 passed (60)']
+stripe drops route -> CAUGHT ['Tests  2 failed | 58 passed (60)']
+confirm skips digest check -> CAUGHT ['Tests  2 failed | 58 passed (60)']
+confirm ignores ignored issues -> CAUGHT ['Tests  1 failed | 59 passed (60)']
+confirm no replay -> SURVIVES ['Tests  60 passed (60)']
+L-5 more count off -> CAUGHT ['Tests  1 failed | 59 passed (60)']
+full address off -> CAUGHT ['Tests  3 failed | 57 passed (60)']
+DONE
+Note: 'confirm no replay' survives alone because the same replay lookup runs again after the per-invoice lock (double check); removing both is the real gap and the second lookup is what serialised replays rely on.

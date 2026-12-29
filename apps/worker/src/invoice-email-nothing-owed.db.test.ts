@@ -17,7 +17,7 @@
  *   details; unpaid: the amount due with the payment details. The attached PDF is the stored one in
  *   every case (the document of record is not changed by the email).
  */
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   approveCreditNote,
   CREDIT_NOTE_NUMBER_SERIES,
@@ -28,6 +28,7 @@ import {
 } from '@ledgerforce/ar';
 import { withTenant, type Database } from '@ledgerforce/db';
 import {
+  CUSTOMER_INVOICE,
   formatMoney,
   INVOICE_PDF_REQUESTED,
   INVOICE_PDF_STORED,
@@ -302,5 +303,97 @@ describe('SS-PLAT-526 the amount the email states cannot change while it is sent
     await paying;
     expect(sender.sent).toHaveLength(1);
     expect(sender.sent[0]?.text).toContain(`Amount due: ${formatMoney('1375.0000')}`);
+  }, 60_000);
+});
+
+/**
+ * A posted invoice whose stored PDF has no snapshot (stored before 0118) and is served because the
+ * company never had a remittance account (it provably printed none), with Stripe accepted: its
+ * email uses the plain body (T-0470 re-review M-3).
+ */
+async function plainInvoice(): Promise<PostedInvoiceFixture> {
+  seq++;
+  const x = await createPostedInvoiceFixture(
+    `01900000-0000-7000-8000-0000005262${seq.toString(16).padStart(2, '0')}`,
+    { tdb: base.f.tdb },
+  );
+  fixtures.push(x);
+  await x.f.inTenant((trx) =>
+    setInvoiceSettings(trx, x.f.companyId, { acceptedPaymentMethods: ['stripe'] }),
+  );
+  const content = Buffer.from('%PDF-1.7\nstored before 0118, no account\n%%EOF');
+  await x.f.inTenant((trx) =>
+    trx
+      .insertInto('app.document_rendition')
+      .values({
+        company_id: x.f.companyId,
+        document_type: CUSTOMER_INVOICE,
+        document_id: x.invoiceId,
+        file_name: `${x.invoiceNo}.pdf`,
+        content_type: 'application/pdf',
+        size_bytes: content.length,
+        sha256: createHash('sha256').update(content).digest('hex'),
+        content,
+        source_event_id: null,
+      })
+      .execute(),
+  );
+  return x;
+}
+
+describe('SS-PLAT-571 the plain email (PDF without a snapshot) and the per-invoice email lock [T-0508 R-2]', () => {
+  it('SS-PLAT-571 the plain email offers the payment link only while something is owed', async () => {
+    const owing = await plainInvoice();
+    const unpaid = await email(owing);
+    expect(unpaid.subject).toBe(`Invoice ${owing.invoiceNo}`);
+    expect(unpaid.text).toContain(LINK);
+    const paid = await plainInvoice();
+    await pay(paid, '1375.00');
+    const m = await email(paid);
+    expect(m.subject).toBe(`Invoice ${paid.invoiceNo}`);
+    for (const [where, body] of parts(m)) {
+      expect(body, where).toContain(NOTHING_OWED);
+      expect(body, `${where} has the link`).not.toContain(LINK);
+      expect(body, `${where} offers to pay online`).not.toContain('Pay online');
+    }
+  }, 60_000);
+
+  it('SS-PLAT-571 a second delivery of the same invoice email waits on the per-invoice email lock itself, before it reads anything', async () => {
+    const x = await storedInvoice();
+    const sender = new CapturingSender();
+    let release = (): void => undefined;
+    sender.gate = new Promise<void>((r) => (release = r));
+    let handedOver = (): void => undefined;
+    const sending = new Promise<void>((r) => (handedOver = r));
+    sender.onSend = () => handedOver();
+    const handler = storedInvoiceEmailHandler({
+      sender,
+      kms,
+      outbox: recordingOutbox(),
+      paymentLinks: links,
+    });
+    const a = run(x, handler, await event(x, INVOICE_PDF_STORED));
+    let b: Promise<unknown> | undefined;
+    // The lock key as the email handler builds it, compared with the waiting lock's two halves.
+    const emailKey = ['lf', `invoice_email:${x.invoiceId}`].join('.');
+    const waitingOnEmailLock = async () =>
+      (
+        await base.f.admin.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM pg_locks
+            WHERE locktype = 'advisory' AND NOT granted AND objsubid = 1
+              AND ((classid::bigint << 32) | objid::bigint) = hashtextextended($1, 0)`,
+          [emailKey],
+        )
+      ).rows[0]?.n ?? 0;
+    try {
+      await sending;
+      b = run(x, handler, await event(x, INVOICE_PDF_STORED));
+      await expect.poll(waitingOnEmailLock, { timeout: 10_000 }).toBe(1);
+    } finally {
+      release();
+    }
+    await a;
+    await b;
+    expect(sender.sent).toHaveLength(1);
   }, 60_000);
 });
