@@ -9,12 +9,12 @@
 >
 > **In progress, each on its own branch**
 > - Merged into the working branch since PR #23: T-0464 (migration 0123), T-0516 first company (0124), T-0503 oldest unrecorded BAS, T-0518 connect Salesforce (0125), the temp guard entry (DL-1858), one database container per Playwright run (DL-1863: containers starting and stopping made BAS browser tests see an empty page on GitHub).
-> - T-0528 (`feat/T-0528-bas-books-start`, adfc5b85): fixes of accounting review 1 done, re-review running; its migration is 0126. Same builder next: T-0124 customer side with T-0537, T-0125 (RQ-0275), T-0540. T-0465 (`feat/T-0465-lodged-period-changes`): page being built, then accounting review.
-> - T-0508 PDF review leftovers, `fix/T-0508-pdf-review-leftovers` (ed3a3bfd): security re-review 4 PASS; Lows L-j to L-m under way, then the lead reads and merges.
+> - T-0528 (migration 0126) and T-0508 merged into the working branch 2026-12-29, reviews PASS. Builder F next: T-0124 customer side with T-0537, T-0125 (RQ-0275), T-0540 (with T-0528 re-review n1, n2). T-0465 (`feat/T-0465-lodged-period-changes`): page being built, then accounting review.
+> - The next PR (`main` from 20fe9054) holds T-0464, T-0516, T-0503, T-0518; T-0528 and T-0508 go in the one after.
 > - T-0519 (`feat/T-0519-salesforce-inbound-worker`) follows T-0508 by the same builder.
 > - Not started: T-0529 (undo a posted mistake; nothing in the app can), T-0531 (remittance emails), T-0532 (CSV statements, match rules), T-0537 (record a customer payment), T-0538 (pay suppliers end to end), T-0540 (unmatched payments on the BAS page), T-0530 AC-3 (reachability test); DL-1848, DL-1851.
 > - T-0538 with T-0531 and T-0124 AC-2 (`feat/T-0538-pay-suppliers`), pay suppliers and opening bills: being built, two parts (part 2: returned payment, GP-063); suppliers are added in LedgerForce (DL-1852).
-> - Free ids: DL-1864, T-0542, RQ-0276, SS-PLAT-596, ADR-0154. Migrations: 0125 is the last merged; an unmerged branch is renumbered at merge.
+> - Free ids: DL-1864, T-0542, RQ-0276, SS-PLAT-596, ADR-0154. Migrations: 0126 is the last merged; an unmerged branch is renumbered at merge.
 >
 > **Next actions**
 > 1. Review and merge the branches above.

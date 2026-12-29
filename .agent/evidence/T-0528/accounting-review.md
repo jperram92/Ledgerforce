@@ -140,3 +140,48 @@ m1, m3 and m4 are advised.
   [s 29-5](https://classic.austlii.edu.au/au/legis/cth/consol_act/antsasta1999402/s29.5.html),
   [s 29-10](https://www.austlii.edu.au/cgi-bin/viewdoc/au/legis/cth/consol_act/antsasta1999402/s29.10.html).
 - The supplier side of R1 was read, not run. Evidence screenshots not opened. No Playwright run, no verify.sh.
+
+---
+
+# Re-review 2 (2026-12-29 UTC), adfc5b85
+
+> The disclosure at the top applies: an AI accounting review by the builder's own provider, not a registered
+> practitioner and not the cross-provider gate.
+
+Scope: commit adfc5b85 (fixes, DL-1859), and the summary of merge 0216a3cb (migration 0125 became 0126).
+
+## Verdict: PASS (no blocker, no major; two minors, optional)
+
+| Earlier finding | Result | How checked |
+|---|---|---|
+| M1 | Fixed | Opening balance at 30 Nov: neither basis says "enter" any more |
+| M2 | Fixed | Part of the period: "Lodge one BAS for the whole period: add the figures ..."; ended on the balance date: "Lodge this BAS from your old system." |
+| M3 | Fixed | Same dates: "kept" line. Opening balance reversed: only the kept warning. Replaced at 31 Jul: both, the kept one named, with 31 Aug |
+| R1 | Tracked | T-0124 and T-0125 are rows in release-conditions.md |
+| m1 | Fixed | Mistake of 5 Oct reversed on 5 Oct, 10 Dec or 5 Jan: the first entry is 20 Nov each time |
+| m2 | Fixed | DL-1849 correction and the logic.ts comment read |
+| m3 | Fixed | Cash heading: "Payments missing from this BAS" |
+| m4 | Fixed | A recorded BAS is not told to lodge; it is sent to a registered agent |
+
+**Reversal in a later period.** With the reversal on 5 Jan the Oct-Dec BAS still contains the mistake (G1 2,200.00)
+and Jan-Mar takes it out. That is the ledger's normal treatment. The warning covers 1 Oct to 19 Nov, the safe side.
+If the reversed mistake is the only entry, no warning is given, as for empty books.
+
+**Text without an opening balance: correct.** "If you had any" suits a new business with nothing to enter. Entering
+the documents counts nothing twice, as there is no opening balance, and the warning clears once an entry is dated
+on the period's first day (probed). Adding figures instead is the right alternative, and "or" stops both being done.
+On the cash basis "with their invoices and bills" is right, as the tax codes sit on them.
+
+**Record of what was lodged.** M2's step means the lodged figures differ from LedgerForce's. The page already covers
+that: the form says to record the BAS even if it differs, then use "Record what was lodged" (read, not run).
+
+## Minors (optional)
+- n1. Someone who still means to bring over opening balances can follow "enter them" and then be refused
+  (`PRIOR_ENTRIES`, probed). The refusal is clear and nothing is misstated. A sentence would prevent it: "If you will
+  bring over opening balances, do that first."
+- n2. When the kept warning differs from the present one, "This BAS is recorded as lodged. If the BAS you lodged
+  left out those days ..." appears twice. Give the kept one its fact only.
+
+## Run and limits
+- 6 probes (zz-t528r2.db.test.ts, in my agent folder), all completed as described; targeted tests: 5 files, 62 passed.
+- Not run: Playwright, verify.sh. New screenshots not opened. The rest of the merge was not reviewed.
