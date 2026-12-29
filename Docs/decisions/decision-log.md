@@ -10035,4 +10035,32 @@ says `Supersedes DL-NNNN`, and the old entry gets a trailing `Superseded by DL-M
   - One new read endpoint (ar.read).
   - Reminders now also stop for an invoice whose email failed for another reason (for example the
     mail server or no contact without a review) until it is delivered.
-- ADR: none · Status: accepted (independent security re-review 4 pending)
+- ADR: none · Status: accepted. Security re-review 4: PASS
+  (`.agent/evidence/T-0508/security-review-4.md`), with the amendment below.
+- **Amendment 1 (2026-12-28, security re-review 4: L-j, L-k, L-l, L-m, I-1).** On the coordinator's
+  preference, one rule over the invoice email's own chain replaces adding more cases.
+  - **The hold.** The email is held when it was not delivered and either:
+    - a step of its chain failed and that event was not handled since. The steps are the email
+      itself; the PDF job on any PDF request except one only to open the PDF (`reissue_only`),
+      the posting's first request included (L-m); and the payment-link job, which only the email
+      asks for (L-l);
+    - or a PDF request the email waits for is queued.
+    A first request that never ran and never failed (no renderer) still does not hold. A direct
+    test shows that the handled mark ends the hold (I-1).
+  - **The list follows the same chain:**
+    - `payment_link_failed` gives `retry_issue`;
+    - a PDF or email issue that only a review clears (`REISSUE_NEEDS_REVIEW`, or `REVIEW_OUTDATED`
+      after the details changed) gives `review_pdf` while the stored PDF still needs review (L-j);
+    - an issue that a later reissue review replaced (named in its `sync_issue_ids`) is left out, so
+      the page describes the approved email as waiting or retrying (L-k);
+    - a failed and retried first request gives `waiting_for_pdf`;
+    - a PDF issue on a `reissue_only` request counts only for an email waiting on that PDF.
+  - **The property test:**
+    - new steps: the customer's legal name changes, and the payment-link job fails;
+    - after each run, with the failures over, it follows the listed action until nothing is listed;
+      the email must then have gone out exactly once and the invoice must no longer be held;
+    - the harness still retries 3 times before a Sync issue, stricter than the real outbox (10
+      retries over about 14.5 hours).
+  - **Consequence:** reminders also stop while the posting's first PDF or the payment link failed
+    and was not handled. I-2 (a void invoice would stay held) is not built: nothing voids a posted
+    invoice today.

@@ -952,6 +952,25 @@ test.describe('T-0508 security re-review 3', () => {
     await axe(page, 1440);
     await evidence('SS-PLAT-571', 'invoice-email-undelivered-new-pdf-waiting-1440');
 
+    // Security re-review 4 L-l: the payment-link job failed; never "trying again by itself".
+    fake.undelivered.set(UND, {
+      reason: 'payment_link_failed',
+      action: 'retry_issue',
+      issue_id: UND_ISSUE,
+      issue_status: 'open',
+    });
+    await page.reload();
+    await expect(region).toContainText(
+      'The invoice email was not sent: preparing its online payment link failed. Retry the Sync issue to prepare the link again; the email then goes out.',
+    );
+    await expect(region).not.toContainText('by itself');
+    await expect(region.getByRole('link', { name: 'Open the Sync issue' })).toHaveAttribute(
+      'href',
+      `/settings/sync-issues/${UND_ISSUE}`,
+    );
+    await axe(page, 1440);
+    await evidence('SS-PLAT-571', 'invoice-email-undelivered-payment-link-1440');
+
     // Waiting for a confirmation: the held-email panel says so; no second panel.
     await open(page, `/sales/invoices/${HELD}`, 1440);
     await expect(page.getByRole('region', { name: 'Held invoice email' })).toBeVisible();

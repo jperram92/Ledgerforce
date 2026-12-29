@@ -1,0 +1,57 @@
+
+Running 1 test using 1 worker
+
+  ✘  1 [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:916:3 › T-0508 security re-review 3 › SS-PLAT-571: each reason in plain words with its one action: no contact, the new PDF not ready, still trying [T-0508 security re-review 3 L-f, M-3] (21.1s)
+
+
+  1) [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:916:3 › T-0508 security re-review 3 › SS-PLAT-571: each reason in plain words with its one action: no contact, the new PDF not ready, still trying [T-0508 security re-review 3 L-f, M-3] 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Invoice email not sent' })
+    Expected substring: "The invoice email was not sent: preparing its online payment link failed. Retry the Sync issue to prepare the link again; the email then goes out."
+    Received string:    "Invoice email not sentOpen the Sync issue"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Invoice email not sent' }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Invoice email not sent' })
+        12 × locator resolved to <section class="admin-block" aria-labelledby="_r_7_">…</section>
+           - unexpected value "Invoice email not sentOpen the Sync issue"
+
+
+      961 |     });
+      962 |     await page.reload();
+    > 963 |     await expect(region).toContainText(
+          |                          ^
+      964 |       'The invoice email was not sent: preparing its online payment link failed. Retry the Sync issue to prepare the link again; the email then goes out.',
+      965 |     );
+      966 |     await expect(region).not.toContainText('by itself');
+        at /home/user/Ledgerforce/.claude/worktrees/agent-a98d1d6946a62969b/tests/e2e/web/invoice-pdf-versions.spec.ts:963:26
+
+    attachment #1: SS-PLAT-571-invoice-email-undelivered-no-contact-1440 (image/png) ───────────────
+    test-results/web-invoice-pdf-versions-T-2f25b-curity-re-review-3-L-f-M-3--chromium/attachments/SS-PLAT-571-invoice-email-undelivered-no-contact-1440-a73d50078382fccdf63df102d164245a66b8716a.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: SS-PLAT-571-invoice-email-undelivered-new-pdf-retry-1440 (image/png) ────────────
+    test-results/web-invoice-pdf-versions-T-2f25b-curity-re-review-3-L-f-M-3--chromium/attachments/SS-PLAT-571-invoice-email-undelivered-new-pdf-retry-1440-5554d1612d0fecb46ac0e1cf68626d7408de83b5.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: SS-PLAT-571-invoice-email-undelivered-new-pdf-waiting-1440 (image/png) ──────────
+    test-results/web-invoice-pdf-versions-T-2f25b-curity-re-review-3-L-f-M-3--chromium/attachments/SS-PLAT-571-invoice-email-undelivered-new-pdf-waiting-1440-ecddf8ee7078ce7000d8ec814925f25899ca5455.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/web-invoice-pdf-versions-T-2f25b-curity-re-review-3-L-f-M-3--chromium/error-context.md
+
+    Error Context: test-results/web-invoice-pdf-versions-T-2f25b-curity-re-review-3-L-f-M-3--chromium/error-context.md
+
+    attachment #6: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/web-invoice-pdf-versions-T-2f25b-curity-re-review-3-L-f-M-3--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/web-invoice-pdf-versions-T-2f25b-curity-re-review-3-L-f-M-3--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › tests/e2e/web/invoice-pdf-versions.spec.ts:916:3 › T-0508 security re-review 3 › SS-PLAT-571: each reason in plain words with its one action: no contact, the new PDF not ready, still trying [T-0508 security re-review 3 L-f, M-3] 

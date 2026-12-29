@@ -303,6 +303,7 @@ export interface UndeliveredEmail {
     | 'pdf_needs_review'
     | 'new_pdf_not_ready'
     | 'pdf_failed'
+    | 'payment_link_failed'
     | 'send_failed'
     | 'waiting_for_pdf'
     | 'retrying';

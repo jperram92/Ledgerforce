@@ -66,6 +66,7 @@ import {
   enqueue,
   HandlerRegistry,
   recordDeliveryFailure,
+  type OutboxEvent,
   type OutboxHandler,
 } from '@ledgerforce/outbox';
 import { createOutboxHarness, type OutboxHarness } from '@ledgerforce/outbox/testing';
@@ -2145,6 +2146,247 @@ describe('SS-PLAT-571 security review 3: a confirmed email waits for the new PDF
   }, 60_000);
 });
 
+/** A posted invoice whose first PDF (the posting's request, no purpose) is not stored yet. */
+async function unprintedScenario() {
+  seq++;
+  const x = await createPostedInvoiceFixture(
+    `01900000-0000-7000-8000-0000005114${seq.toString(16).padStart(2, '0')}`,
+    { tdb: base.f.tdb },
+  );
+  fixtures.push(x);
+  return { x, reviewer: await x.f.addUser('approver') };
+}
+
+/** A payment-link job that fails every time (Stripe could not be reached). */
+const deadLinkJob = (outbox: InvoiceEventOutbox): OutboxHandler => {
+  const real = stripePaymentLinkPrepareHandler({ client: null, outbox });
+  return {
+    name: real.name,
+    topics: real.topics,
+    handle: async () => {
+      throw new Error('payment provider unreachable');
+    },
+  };
+};
+
+describe('SS-PLAT-571 security review 4: one rule over the invoice email’s own chain — any step that failed and was not handled since holds the email and is listed with the action that works [T-0508, DL-1850]', () => {
+  it('SS-PLAT-571 (L-m) the posting’s first PDF request failed: the invoice was never sent, so it is held (no reminder) and listed — retrying by itself, then its Sync issue to retry; the retry sends it once', async () => {
+    const { x, reviewer } = await unprintedScenario();
+    const first = await event(x, INVOICE_PDF_REQUESTED);
+    // Never rendered and never failed (no renderer configured): not held, as before.
+    expect(await heldNow(x)).toBe(false);
+    expect(await undelivered(x)).toBeNull();
+    const outbox = recordingOutbox();
+    const render = flakyRenderer();
+    render.failures = 2;
+    const pdfJob = invoicePdfHandler({ renderer: render, outbox, kms });
+    const error = await run(x, pdfJob, first).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    await inApp(x, (trx) =>
+      recordDeliveryFailure(trx, {
+        eventId: first,
+        handler: pdfJob.name,
+        attempt: 1,
+        failure: describeFailure(error),
+      }),
+    );
+    expect(await heldNow(x)).toBe(true);
+    expect(await undelivered(x)).toMatchObject({ reason: 'waiting_for_pdf', action: 'none' });
+    const { issueId } = await failAsWorker(x, pdfJob, first);
+    expect(await heldNow(x)).toBe(true);
+    expect(await undelivered(x)).toMatchObject({
+      reason: 'pdf_failed',
+      action: 'retry_issue',
+      issueId,
+    });
+    await setIssueStatus(issueId, 'retried', reviewer);
+    await run(x, pdfJob, first);
+    const stored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    const sender = new CapturingSender();
+    await run(x, storedInvoiceEmailHandler({ sender, kms, outbox }), stored?.id ?? '');
+    expect(sender.sent).toHaveLength(1);
+    expect(await undelivered(x)).toBeNull();
+    expect(await heldNow(x)).toBe(false);
+  }, 60_000);
+
+  it('SS-PLAT-571 (L-m) a PDF request only to open the PDF (reissue_only) that fails does not hold the email', async () => {
+    const { x } = await unprintedScenario();
+    const render = flakyRenderer();
+    render.failures = 1;
+    const pdfJob = invoicePdfHandler({ renderer: render, outbox: recordingOutbox(), kms });
+    await failAsWorker(
+      x,
+      pdfJob,
+      await event(x, INVOICE_PDF_REQUESTED, { purpose: 'reissue_only' }),
+    );
+    expect(await heldNow(x)).toBe(false);
+    expect(await undelivered(x)).toBeNull();
+  }, 60_000);
+
+  it('SS-PLAT-571 (L-l) the payment-link job died: never "trying again by itself" — held and listed with its Sync issue to retry, which sends the email once', async () => {
+    const { x, reviewer } = await freshScenario();
+    await base.f.admin.query(
+      `UPDATE app.ar_settings SET accepted_payment_methods = ARRAY['bank_transfer', 'stripe']
+        WHERE company_id = $1`,
+      [x.f.companyId],
+    );
+    const sender = new CapturingSender();
+    const outbox = recordingOutbox();
+    const email = storedInvoiceEmailHandler({
+      sender,
+      kms,
+      outbox,
+      paymentLinkStore: { lookup: async () => ({ kind: 'missing' as const }) },
+    });
+    await run(x, email, await event(x, INVOICE_PDF_STORED));
+    const link = outbox.events.find((e) => e.topic === INVOICE_PAYMENT_LINK_REQUESTED);
+    expect(link).toBeDefined();
+    outbox.events.length = 0;
+    const { issueId } = await failAsWorker(x, deadLinkJob(outbox), link?.id ?? '');
+    expect(await heldNow(x)).toBe(true);
+    expect(await undelivered(x)).toMatchObject({
+      reason: 'payment_link_failed',
+      action: 'retry_issue',
+      issueId,
+    });
+    await setIssueStatus(issueId, 'ignored', reviewer);
+    expect(await undelivered(x)).toMatchObject({ action: 'retry_issue', issueStatus: 'ignored' });
+    await setIssueStatus(issueId, 'retried', reviewer);
+    await run(x, stripePaymentLinkPrepareHandler({ client: null, outbox }), link?.id ?? '');
+    const after = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    await run(x, email, after?.id ?? '');
+    expect(sender.sent).toHaveLength(1);
+    expect(await undelivered(x)).toBeNull();
+    expect(await heldNow(x)).toBe(false);
+  }, 60_000);
+
+  it('SS-PLAT-571 (L-j) the details changed after the review and the new PDF failed REVIEW_OUTDATED: the page lists "review the PDF", not a retry that fails the same way; a new review sends it once', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const sender = new CapturingSender();
+    const held = await holdEmail(x, sender);
+    const outbox = recordingOutbox();
+    const v = await view(x);
+    await decide(x, outbox, {
+      ...reissueDecision(reviewer, v.digest),
+      emailPromised: v.email.sends,
+      emailRecipientsDigest: v.email.recipientsDigest,
+    });
+    const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    outbox.events.length = 0;
+    await base.f.admin.query(
+      `UPDATE app.party SET legal_name = 'Other Buyer Pty Ltd' WHERE id = $1`,
+      [x.partyId],
+    );
+    const pdfJob = invoicePdfHandler({ renderer, outbox, kms });
+    const pdf = await failAsWorker(x, pdfJob, request?.id ?? '');
+    expect(describeFailure(pdf.error).errorCode).toBe('REVIEW_OUTDATED');
+    expect(await undelivered(x)).toMatchObject({
+      reason: 'pdf_needs_review',
+      action: 'review_pdf',
+      issueId: pdf.issueId,
+    });
+    expect(await heldNow(x)).toBe(true);
+    const again = await view(x);
+    const second = await x.f.addUser('approver');
+    await decide(x, outbox, {
+      ...reissueDecision(second, again.digest),
+      emailPromised: again.email.sends,
+      emailRecipientsDigest: again.email.recipientsDigest,
+    });
+    const request2 = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    outbox.events.length = 0;
+    await run(x, pdfJob, request2?.id ?? '');
+    const stored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    await run(x, storedInvoiceEmailHandler({ sender, kms, outbox }), stored?.id ?? '');
+    expect(sender.sent).toHaveLength(1);
+    expect(await undelivered(x)).toBeNull();
+    expect(held.issueId).not.toBe(pdf.issueId);
+  }, 90_000);
+
+  it('SS-PLAT-571 (L-j) the same after a confirmation: the email waits for the new PDF (NEW_PDF_PENDING) and the PDF failed REVIEW_OUTDATED — "review the PDF"', async () => {
+    const s = await confirmedBeforeNewPdf();
+    await base.f.admin.query(
+      `UPDATE app.party SET legal_name = 'Other Buyer Pty Ltd' WHERE id = $1`,
+      [s.x.partyId],
+    );
+    const pdf = await failAsWorker(
+      s.x,
+      invoicePdfHandler({ renderer, outbox: s.outbox, kms }),
+      s.request?.id ?? '',
+    );
+    const mail = await failAsWorker(s.x, s.email, s.confirmed?.id ?? '');
+    expect(describeFailure(mail.error).errorCode).toBe('NEW_PDF_PENDING');
+    expect(await undelivered(s.x)).toMatchObject({
+      reason: 'pdf_needs_review',
+      action: 'review_pdf',
+      issueId: pdf.issueId,
+    });
+  }, 90_000);
+
+  it('SS-PLAT-571 (L-k) after a review of the held email the page describes the approved email, not the replaced issue: waiting for the PDF, then retrying, never the old issue', async () => {
+    const { x, reviewer } = await legacyScenario();
+    const sender = new CapturingSender();
+    const held = await holdEmail(x, sender);
+    const outbox = recordingOutbox();
+    const v = await view(x);
+    await decide(x, outbox, {
+      ...reissueDecision(reviewer, v.digest),
+      emailPromised: v.email.sends,
+      emailRecipientsDigest: v.email.recipientsDigest,
+    });
+    expect((await issueOf(held.issueId))?.status).toBe('ignored');
+    const request = outbox.events.find((e) => e.topic === INVOICE_PDF_REQUESTED);
+    outbox.events.length = 0;
+    expect(await undelivered(x)).toEqual({
+      reason: 'waiting_for_pdf',
+      action: 'none',
+      issueId: null,
+      issueStatus: null,
+    });
+    await run(x, invoicePdfHandler({ renderer, outbox, kms }), request?.id ?? '');
+    const stored = outbox.events.find((e) => e.topic === INVOICE_PDF_STORED);
+    expect(await undelivered(x)).toEqual({
+      reason: 'retrying',
+      action: 'none',
+      issueId: null,
+      issueStatus: null,
+    });
+    expect(await heldNow(x)).toBe(true);
+    await run(x, storedInvoiceEmailHandler({ sender, kms, outbox }), stored?.id ?? '');
+    expect(sender.sent).toHaveLength(1);
+    expect(await undelivered(x)).toBeNull();
+  }, 90_000);
+
+  it('SS-PLAT-571 (I-1) the handled mark ends the hold: a failed invoice email event later handled without a delivery is not held', async () => {
+    const { x } = await freshScenario();
+    const e = await event(x, INVOICE_PDF_STORED);
+    await inApp(x, (trx) =>
+      recordDeliveryFailure(trx, {
+        eventId: e,
+        handler: 'email.invoice_posted',
+        attempt: 1,
+        failure: {
+          errorName: 'Error',
+          errorKind: null,
+          errorCode: null,
+          httpStatus: null,
+          retryable: true,
+          message: 'mail server unreachable',
+        },
+      }),
+    );
+    expect(await heldNow(x)).toBe(true);
+    await base.f.admin.query(
+      `INSERT INTO app.outbox_inbox (tenant_id, event_id, handler) VALUES ($1, $2, 'email.invoice_posted')`,
+      [x.f.tenantId, e],
+    );
+    expect(await heldNow(x)).toBe(false);
+    expect(await undelivered(x)).toBeNull();
+  }, 60_000);
+});
+
 /**
  * T-0508 security review 2 (DL-1843), stated over the invoice page's list in security review 3
  * (DL-1850): one invariant for any order of review, contact change, retry, ignore, new PDF, payment
@@ -2167,7 +2409,9 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
     | { k: 'newPdf' }
     | { k: 'confirm' }
     | { k: 'mailFail' }
-    | { k: 'renderFail' };
+    | { k: 'renderFail' }
+    | { k: 'linkFail' }
+    | { k: 'rename' };
   const step: fc.Arbitrary<Step> = fc.oneof(
     fc.record({ k: fc.constant('deliver' as const), i: fc.nat(5) }),
     fc.record({ k: fc.constant('deliver' as const), i: fc.nat(5) }),
@@ -2188,6 +2432,9 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
     // The mail server or the renderer fails for every attempt of the next delivery that needs it.
     fc.constant({ k: 'mailFail' as const }),
     fc.constant({ k: 'renderFail' as const }),
+    fc.constant({ k: 'linkFail' as const }),
+    // The customer's legal name changes (and back): a review's snapshot no longer matches (L-j).
+    fc.constant({ k: 'rename' as const }),
   );
   /** Attempts the harness's outbox makes for a retryable failure before it becomes a Sync issue. */
   const ATTEMPTS = 3;
@@ -2212,6 +2459,20 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
           const sender = new FlakySender();
           const render = flakyRenderer();
           const outbox = recordingOutbox();
+          const realLink = stripePaymentLinkPrepareHandler({ client: null, outbox });
+          const link = {
+            failures: 0,
+            name: realLink.name,
+            topics: realLink.topics,
+            handle: async (trx: Transaction<Database>, e: OutboxEvent) => {
+              if (link.failures > 0) {
+                link.failures -= 1;
+                throw new Error('payment provider unreachable');
+              }
+              return realLink.handle(trx, e);
+            },
+          };
+          let renamed = false;
           const tries = new Map<string, number>();
           const pending: string[] = [await event(x, INVOICE_PDF_STORED)];
           const topics = new Map<string, string>([[pending[0] ?? '', INVOICE_PDF_STORED]]);
@@ -2224,7 +2485,7 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
               : topic === INVOICE_PDF_REQUESTED
                 ? invoicePdfHandler({ renderer: render, outbox, kms })
                 : topic === INVOICE_PAYMENT_LINK_REQUESTED
-                  ? stripePaymentLinkPrepareHandler({ client: null, outbox })
+                  ? link
                   : null;
           /** Events a committed step published join the queue. */
           const take = (from: number) => {
@@ -2310,6 +2571,65 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
               expect(approved.has(digest), `sent to ${JSON.stringify(m?.to)}`).toBe(true);
             }
           };
+          /** A person's reissue decision on the PDF page as shown now; false when refused. */
+          const review = async (who: string): Promise<boolean> => {
+            const v = await view(x).catch(() => null);
+            if (!v || v.pending) return false;
+            const before = outbox.events.length;
+            const ok = await decide(x, outbox, {
+              ...reissueDecision(who, v.digest),
+              emailPromised: v.email.sends,
+              emailRecipientsDigest: v.email.recipientsDigest,
+            }).then(
+              () => true,
+              () => false,
+            );
+            if (!ok) {
+              outbox.events.length = before;
+              return false;
+            }
+            reviewed = true;
+            if (v.email.sends && v.email.recipientsDigest) approved.add(v.email.recipientsDigest);
+            // The review resolves the issues it names (ignored with a note).
+            for (const i of issues) {
+              const row = await issueOf(i.issueId);
+              if (row) i.status = row.status;
+            }
+            take(before);
+            return true;
+          };
+          /** A person confirms whom the held email goes to, as the PDF page shows; false if not. */
+          const confirmShown = async (): Promise<boolean> => {
+            const shown = await heldChange(x);
+            if (!shown?.recipientsDigest) return false;
+            const before = outbox.events.length;
+            const ok = await confirm(x, outbox, reviewer, shown.recipientsDigest).then(
+              () => true,
+              () => false,
+            );
+            if (!ok) {
+              outbox.events.length = before;
+              return false;
+            }
+            approved.add(shown.recipientsDigest);
+            take(before);
+            return true;
+          };
+          const retryIssue = async (issueId: string) => {
+            const it = issues.find((i) => i.issueId === issueId);
+            if (!it) return false;
+            await setIssueStatus(it.issueId, 'retried', reviewer);
+            it.status = 'retried';
+            tries.delete(it.eventId);
+            pending.push(it.eventId);
+            return true;
+          };
+          const drain = async () => {
+            for (let n = 0; pending.length > 0 && n < 80; n += 1) {
+              await deliverOne(pending.shift() ?? '');
+            }
+            expect(pending).toEqual([]);
+          };
           const actionable = () =>
             issues.filter((i) => i.status === 'open' || i.status === 'ignored');
           for (const st of steps) {
@@ -2318,29 +2638,7 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
               const [id] = pending.splice(st.i % pending.length, 1);
               await deliverOne(id ?? '');
             } else if (st.k === 'review') {
-              const v = await view(x).catch(() => null);
-              if (!v || v.pending) continue;
-              const before = outbox.events.length;
-              const ok = await decide(x, outbox, {
-                ...reissueDecision(reviewer, v.digest),
-                emailPromised: v.email.sends,
-                emailRecipientsDigest: v.email.recipientsDigest,
-              }).then(
-                () => true,
-                () => false,
-              );
-              if (!ok) {
-                outbox.events.length = before;
-                continue;
-              }
-              reviewed = true;
-              if (v.email.sends && v.email.recipientsDigest) approved.add(v.email.recipientsDigest);
-              // The review resolves the issues it names (ignored with a note).
-              for (const i of issues) {
-                const row = await issueOf(i.issueId);
-                if (row) i.status = row.status;
-              }
-              take(before);
+              await review(reviewer);
             } else if (st.k === 'contact') {
               await changeBillingTo(x, st.email);
             } else if (st.k === 'roles') {
@@ -2349,11 +2647,11 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
               const list = actionable().filter((i) => st.k === 'retry' || i.status === 'open');
               const it = list[st.i % Math.max(list.length, 1)];
               if (!it) continue;
-              await setIssueStatus(it.issueId, st.k === 'retry' ? 'retried' : 'ignored', reviewer);
-              it.status = st.k === 'retry' ? 'retried' : 'ignored';
               if (st.k === 'retry') {
-                tries.delete(it.eventId);
-                pending.push(it.eventId);
+                await retryIssue(it.issueId);
+              } else {
+                await setIssueStatus(it.issueId, 'ignored', reviewer);
+                it.status = 'ignored';
               }
             } else if (st.k === 'mailFail') {
               sender.failures = ATTEMPTS;
@@ -2363,27 +2661,20 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
               // The other remittance account each time: the stored PDF becomes outdated.
               designated = designated === aud ? aud2 : aud;
               await designateRemittanceAccount(x, designated);
+            } else if (st.k === 'linkFail') {
+              link.failures = ATTEMPTS;
+            } else if (st.k === 'rename') {
+              renamed = !renamed;
+              await base.f.admin.query(`UPDATE app.party SET legal_name = $2 WHERE id = $1`, [
+                x.partyId,
+                renamed ? 'Other Buyer Pty Ltd' : 'Acme Pty Ltd',
+              ]);
             } else {
-              const shown = await heldChange(x);
-              if (!shown?.recipientsDigest) continue;
-              const before = outbox.events.length;
-              const ok = await confirm(x, outbox, reviewer, shown.recipientsDigest).then(
-                () => true,
-                () => false,
-              );
-              if (!ok) {
-                outbox.events.length = before;
-                continue;
-              }
-              approved.add(shown.recipientsDigest);
-              take(before);
+              await confirmShown();
             }
           }
           // The worker drains its queue (bounded: each event is delivered at most a few times).
-          for (let n = 0; pending.length > 0 && n < 80; n += 1) {
-            await deliverOne(pending.shift() ?? '');
-          }
-          expect(pending).toEqual([]);
+          await drain();
           // Never lost: an invoice email that was not delivered is on the invoice page, with its
           // reason and the one action that sends it; and only then is the invoice held.
           const listed = await undelivered(x);
@@ -2398,6 +2689,37 @@ describe('SS-PLAT-571 property: a held invoice email is never lost, never sent u
             expect(listed, await why()).toBeNull();
           }
           expect(await heldNow(x), await why()).toBe(listed !== null);
+          // The listed action works (security re-review 4): with the mail server, the renderer
+          // and the payment provider back, a person follows what the page lists until nothing is
+          // listed; then the email went out exactly once and the invoice is no longer held.
+          sender.failures = 0;
+          render.failures = 0;
+          link.failures = 0;
+          const followed: string[] = [];
+          for (let n = 0; n < 8; n += 1) {
+            const now = await undelivered(x);
+            if (!now) break;
+            followed.push(`${now.reason}:${now.action}`);
+            const trail = async () => `followed=${JSON.stringify(followed)} ${await why()}`;
+            if (now.action === 'retry_issue') {
+              expect(await retryIssue(now.issueId ?? ''), await trail()).toBe(true);
+            } else if (now.action === 'confirm_recipients') {
+              expect(await confirmShown(), await trail()).toBe(true);
+            } else if (now.action === 'add_contact') {
+              await changeBillingTo(x, 'ap@acme.example');
+              await contactRoles(x, true);
+            } else if (now.action === 'review_pdf') {
+              expect(await review(await x.f.addUser('approver')), await trail()).toBe(true);
+            } else {
+              // "Still trying by itself" is only true while something is queued.
+              expect(pending.length, await trail()).toBeGreaterThan(0);
+            }
+            await drain();
+          }
+          const end = async () => `followed=${JSON.stringify(followed)} ${await why()}`;
+          expect(await undelivered(x), await end()).toBeNull();
+          expect(sender.sent, await end()).toHaveLength(1);
+          expect(await heldNow(x), await end()).toBe(false);
         },
       ),
       {

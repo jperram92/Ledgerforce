@@ -32,7 +32,7 @@
  *
  * T-0508 security re-review 3 (DL-1850): "Invoice email not sent" — one rule: whenever the posted
  * invoice email was not delivered, whatever the reason (no contact, the PDF, its new PDF not ready,
- * the mail server, an ignored Sync issue), the page says why in plain words and names the one
+ * the payment link (re-review 4), the mail server, an ignored Sync issue), the page says why in plain words and names the one
  * action that sends it (usually the Sync issue to retry). It shows even when no PDF is stored. A
  * wait for whom it goes to is the "Held invoice email" panel's, so it is not repeated.
  */
@@ -242,6 +242,8 @@ function undeliveredWords(u: UndeliveredEmail): string {
         : 'The invoice email waits for the new PDF, which is being prepared. It is sent by itself when the PDF is ready.';
     case 'pdf_failed':
       return 'The invoice email was not sent: preparing its PDF failed. Retry the Sync issue to prepare the PDF again; the email then goes out.';
+    case 'payment_link_failed':
+      return 'The invoice email was not sent: preparing its online payment link failed. Retry the Sync issue to prepare the link again; the email then goes out.';
     case 'send_failed':
       return 'The invoice email could not be sent: the mail server did not accept it. Retry the Sync issue to send it.';
     case 'waiting_for_pdf':
